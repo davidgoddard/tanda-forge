@@ -599,6 +599,7 @@ export const de: TranslationMap = {
       "Automatisches Fullen und Erzeugen wiederholen ein Orchester nicht innerhalb dieses Intervalls. Mit 0 wird die Regel deaktiviert.",
     playlistStatsTitle: "Playlist-Vielfalt",
     playlistStatsOrchestra: "Sekunden pro Orchester",
+    playlistStatsTempoTimeline: "Tempoverlauf",
     playlistStatsYear: "Jahresverteilung",
     playlistStatsTempo: "Tempoverteilung",
     playlistStatsNoData: "Keine Daten",

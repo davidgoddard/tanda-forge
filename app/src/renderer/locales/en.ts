@@ -590,6 +590,7 @@ export const en: TranslationMap = {
       "Auto-fill and auto-generation will not repeat an orchestra inside this interval. Set to 0 to disable the rule.",
     playlistStatsTitle: "Playlist diversity",
     playlistStatsOrchestra: "Orchestra seconds",
+    playlistStatsTempoTimeline: "Tempo timeline",
     playlistStatsYear: "Year distribution",
     playlistStatsTempo: "Tempo distribution",
     playlistStatsNoData: "No data",

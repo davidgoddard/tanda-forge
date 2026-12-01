@@ -42,12 +42,14 @@ test("BPM setup, confirmed tap correction, disable and restart preserve entered 
     await page.locator('button[data-action="edit-track"]:visible').first().click();
     await expect(page.locator("#track-editor")).toHaveAttribute("aria-hidden","false");
     await expect(page.locator("#track-editor-bpm")).toHaveValue("66");
-    // Exercise the existing tap button; then use a deterministic corrected figure.
+    // Tap into the main field, then restore it before testing a separate correction.
+    const derivedBeforeTap = await page.locator("#track-editor-derived-bpm").inputValue();
     await page.locator("#track-editor-tap").click();
     await page.waitForTimeout(500);
     await page.locator("#track-editor-tap").click();
-    await expect(page.locator("#track-editor-derived-bpm")).not.toHaveValue("");
-    await expect(page.locator("#track-editor-bpm")).toHaveValue("66");
+    await expect(page.locator("#track-editor-bpm")).not.toHaveValue("66");
+    await expect(page.locator("#track-editor-derived-bpm")).toHaveValue(derivedBeforeTap);
+    await page.locator("#track-editor-bpm").fill("66");
     await page.locator("#track-editor-derived-bpm").fill("72.7");
     await page.locator("#track-editor-derived-bpm").blur();
     await expect(page.locator("#track-editor-derived-bpm")).toHaveValue("73");

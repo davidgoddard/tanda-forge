@@ -23,7 +23,7 @@ type Dependencies = {
   };
   getStyleFamilies: () => StyleFamily[];
   getAvailableStyles: () => string[];
-  getBpmController: () => Pick<ReturnType<typeof import("./bpm-controller.js").createBpmController>, "fill" | "dirty" | "tap"> | null;
+  getBpmController: () => Pick<ReturnType<typeof import("./bpm-controller.js").createBpmController>, "fill" | "dirty"> | null;
   renderPathHints: (track: TrackRow) => void;
   confirmDiscard: (message: string) => Promise<boolean>;
   translate: (key: string) => string;
@@ -188,7 +188,7 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
     trackEditorState.taps.push(now);
     const bpm = computeTapTempoBpm(trackEditorState.taps);
     if (bpm !== null) {
-      if (!deps.getBpmController()?.tap(bpm)) trackEditorBpmInput.value = `${bpm}`;
+      trackEditorBpmInput.value = `${bpm}`;
     }
     if (trackEditorState.tapTimeoutId !== null) {
       window.clearTimeout(trackEditorState.tapTimeoutId);

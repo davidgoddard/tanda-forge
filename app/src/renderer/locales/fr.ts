@@ -598,6 +598,7 @@ export const fr: TranslationMap = {
       "Le remplissage et la generation automatiques ne repetent pas un orchestre dans cet intervalle. Utilisez 0 pour desactiver la regle.",
     playlistStatsTitle: "Diversite de la playlist",
     playlistStatsOrchestra: "Secondes par orchestre",
+    playlistStatsTempoTimeline: "Evolution du tempo",
     playlistStatsYear: "Repartition par annee",
     playlistStatsTempo: "Repartition des tempos",
     playlistStatsNoData: "Aucune donnee",

@@ -596,6 +596,7 @@ export const es: TranslationMap = {
       "El autocompletado y la generacion automatica no repetiran una orquesta dentro de este intervalo. Use 0 para desactivar la regla.",
     playlistStatsTitle: "Diversidad de la lista",
     playlistStatsOrchestra: "Segundos por orquesta",
+    playlistStatsTempoTimeline: "Evolucion del tempo",
     playlistStatsYear: "Distribucion por ano",
     playlistStatsTempo: "Distribucion de tempo",
     playlistStatsNoData: "Sin datos",
