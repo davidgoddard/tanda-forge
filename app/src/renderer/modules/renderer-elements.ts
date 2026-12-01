@@ -264,6 +264,8 @@ export const queryRendererElements = () => {
     document.querySelector<HTMLDivElement>("#playlist-stats-orchestra");
   const playlistStatsPurityEl =
     document.querySelector<HTMLDivElement>("#playlist-stats-purity");
+  const playlistStatsTempoTimelineEl =
+    document.querySelector<HTMLDivElement>("#playlist-stats-tempo-timeline");
   const playlistStatsYearEl =
     document.querySelector<HTMLDivElement>("#playlist-stats-year");
   const playlistStatsTempoEl =
@@ -622,6 +624,7 @@ export const queryRendererElements = () => {
     playlistStatsCloseBtn,
     playlistStatsOrchestraEl,
     playlistStatsPurityEl,
+    playlistStatsTempoTimelineEl,
     playlistStatsYearEl,
     playlistStatsTempoEl,
     clipboardNewLimitInput,

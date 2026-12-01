@@ -8,6 +8,14 @@ export const createStatisticsCharts = (
   t: (key: string, params?: Record<string, string | number>) => string,
   formatTime: (seconds: number) => string,
 ) => {
+  type TempoTimelinePoint = {
+    elapsedSeconds: number;
+    bpm: number;
+    style: string;
+    title: string;
+    playlistIndex: number;
+    trackId: string;
+  };
   const renderMiniChart = (
     root: HTMLDivElement | null,
     rows: { label: string; value: number }[],
@@ -138,6 +146,152 @@ export const createStatisticsCharts = (
     }
     // Dot-ish checker for unknown
     return "repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 2px, rgba(255,255,255,0) 2px 5px), repeating-linear-gradient(90deg, rgba(0,0,0,0.12) 0 2px, rgba(255,255,255,0) 2px 5px)";
+  };
+
+  const renderTempoTimeline = (
+    root: HTMLDivElement | null,
+    points: TempoTimelinePoint[],
+    totalSeconds: number,
+    onSelect: (point: TempoTimelinePoint) => void,
+    { startSeconds, formatClockTime }: {
+      startSeconds: number;
+      formatClockTime: (minutes: number) => string;
+    },
+  ) => {
+    if (!root) return;
+    root.replaceChildren();
+    const data = points.filter((point) =>
+      Number.isFinite(point.elapsedSeconds) && Number.isFinite(point.bpm) && point.bpm > 0,
+    );
+    if (data.length === 0 || totalSeconds <= 0) {
+      const empty = document.createElement("div");
+      empty.className = "mini-chart-empty";
+      empty.textContent = t("playlistStatsNoData");
+      root.appendChild(empty);
+      return;
+    }
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const width = 1000;
+    const height = 230;
+    const plot = { left: 58, right: 18, top: 16, bottom: 38 };
+    const bpms = data.map((point) => point.bpm);
+    const rawMin = Math.min(...bpms);
+    const rawMax = Math.max(...bpms);
+    const padding = Math.max(5, Math.round((rawMax - rawMin) * 0.1));
+    const minBpm = Math.max(0, Math.floor((rawMin - padding) / 5) * 5);
+    const maxBpm = Math.ceil((rawMax + padding) / 5) * 5 || minBpm + 10;
+    const x = (seconds: number) =>
+      plot.left + Math.min(1, Math.max(0, seconds / totalSeconds)) * (width - plot.left - plot.right);
+    const y = (bpm: number) =>
+      plot.top + (1 - (bpm - minBpm) / Math.max(1, maxBpm - minBpm)) * (height - plot.top - plot.bottom);
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", t("playlistStatsTempoTimeline"));
+    svg.classList.add("tempo-timeline-svg");
+
+    for (let tick = 0; tick <= 4; tick += 1) {
+      const bpm = minBpm + ((maxBpm - minBpm) * tick) / 4;
+      const tickY = y(bpm);
+      const line = document.createElementNS(svgNs, "line");
+      line.setAttribute("x1", `${plot.left}`);
+      line.setAttribute("x2", `${width - plot.right}`);
+      line.setAttribute("y1", `${tickY}`);
+      line.setAttribute("y2", `${tickY}`);
+      line.classList.add("tempo-timeline-grid-line");
+      const label = document.createElementNS(svgNs, "text");
+      label.setAttribute("x", `${plot.left - 10}`);
+      label.setAttribute("y", `${tickY + 4}`);
+      label.setAttribute("text-anchor", "end");
+      label.textContent = `${Math.round(bpm)}`;
+      svg.append(line, label);
+    }
+
+    const startLabel = document.createElementNS(svgNs, "text");
+    startLabel.setAttribute("x", `${plot.left}`);
+    startLabel.setAttribute("y", `${height - 10}`);
+    startLabel.setAttribute("text-anchor", "start");
+    startLabel.textContent = formatClockTime(Math.floor(startSeconds / 60));
+    svg.appendChild(startLabel);
+
+    const quarterHour = 15 * 60;
+    const hour = 4 * quarterHour;
+    const endSeconds = startSeconds + totalSeconds;
+    const firstTick = (Math.floor(startSeconds / quarterHour) + 1) * quarterHour;
+    for (let seconds = firstTick; seconds <= endSeconds; seconds += quarterHour) {
+      const tickX = x(seconds - startSeconds);
+      const line = document.createElementNS(svgNs, "line");
+      line.setAttribute("x1", `${tickX}`);
+      line.setAttribute("x2", `${tickX}`);
+      line.setAttribute("y1", `${plot.top}`);
+      line.setAttribute("y2", `${height - plot.bottom}`);
+      line.classList.add("tempo-timeline-time-line");
+      svg.appendChild(line);
+      if (seconds % hour === 0 && tickX - plot.left >= 35) {
+        const label = document.createElementNS(svgNs, "text");
+        label.setAttribute("x", `${tickX}`);
+        label.setAttribute("y", `${height - 10}`);
+        label.setAttribute("text-anchor", tickX > width - 35 ? "end" : "middle");
+        label.textContent = formatClockTime(seconds / 60);
+        svg.appendChild(label);
+      }
+    }
+    const endLabel = document.createElementNS(svgNs, "text");
+    endLabel.setAttribute("x", `${width - plot.right}`);
+    endLabel.setAttribute("y", `${height - 10}`);
+    endLabel.setAttribute("text-anchor", "end");
+    endLabel.textContent = formatClockTime(Math.floor(endSeconds / 60));
+    const lastHour = Math.max(startSeconds, Math.floor(endSeconds / hour) * hour);
+    if (x(totalSeconds) - x(lastHour - startSeconds) >= 55) svg.appendChild(endLabel);
+
+    data.forEach((point, index) => {
+      if (index > 0) {
+        const previous = data[index - 1]!;
+        const segment = document.createElementNS(svgNs, "line");
+        segment.setAttribute("x1", `${x(previous.elapsedSeconds)}`);
+        segment.setAttribute("y1", `${y(previous.bpm)}`);
+        segment.setAttribute("x2", `${x(point.elapsedSeconds)}`);
+        segment.setAttribute("y2", `${y(point.bpm)}`);
+        segment.classList.add("tempo-timeline-segment");
+        svg.appendChild(segment);
+      }
+      const marker = document.createElementNS(svgNs, "circle");
+      marker.setAttribute("cx", `${x(point.elapsedSeconds)}`);
+      marker.setAttribute("cy", `${y(point.bpm)}`);
+      marker.setAttribute("r", "6");
+      marker.setAttribute("fill", colorForStyleKey(point.style));
+      marker.classList.add("tempo-timeline-point");
+      marker.addEventListener("click", (event) => {
+        event.stopPropagation();
+        onSelect(point);
+      });
+      const title = document.createElementNS(svgNs, "title");
+      title.textContent = `${point.title} — ${Math.round(point.bpm)} BPM — ${formatClockTime(Math.floor((startSeconds + point.elapsedSeconds) / 60))}`;
+      marker.appendChild(title);
+      svg.appendChild(marker);
+    });
+
+    if (onSelect) {
+      svg.classList.add("interactive");
+      svg.addEventListener("click", (event) => {
+        const transform = svg.getScreenCTM();
+        if (!transform) return;
+        const { x: viewX } = new DOMPoint(event.clientX, event.clientY)
+          .matrixTransform(transform.inverse());
+        const clickedSeconds = Math.min(
+          1,
+          Math.max(0, (viewX - plot.left) / (width - plot.left - plot.right)),
+        ) * totalSeconds;
+        const closest = data.reduce((best, point) =>
+          Math.abs(point.elapsedSeconds - clickedSeconds) < Math.abs(best.elapsedSeconds - clickedSeconds)
+            ? point
+            : best,
+        );
+        onSelect(closest);
+      });
+    }
+    root.appendChild(svg);
   };
 
   const renderOrchestraChart = (
@@ -304,5 +458,5 @@ export const createStatisticsCharts = (
     });
   };
 
-  return { renderMiniChart, renderOrchestraChart, renderStyleDistributionChart };
+  return { renderMiniChart, renderOrchestraChart, renderStyleDistributionChart, renderTempoTimeline };
 };

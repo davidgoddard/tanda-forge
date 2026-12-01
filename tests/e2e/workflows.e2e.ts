@@ -3965,6 +3965,26 @@ test.describe("Electron app end-to-end workflows", () => {
     });
   }
 
+  test("marked last tanda plays the displayed closing cortina after removing the last tanda", async () => {
+    const launched = await prepareMultipleCortinas();
+    const { page } = launched;
+    try {
+      await clickRowAction(playlistTandaRow(page, "Milonga Trio"), "remove-playlist-tanda");
+      await page.locator(".playlist-tanda-remove-only").click();
+      await expect(playlistTandaRow(page, "Milonga Trio")).toHaveCount(0);
+      const closingRow = page.locator("#playlist-list .cortina-row").last();
+      await closingRow.locator(".cortina-meta").click();
+      await chooseCortina(page, "Second Cortina");
+      await expect(closingRow).toHaveAttribute("data-track-id", "c2");
+      await installAdvancingMediaStub(page, 700, 4_000);
+      await page.locator("#playlist-last-tanda-count").fill("0");
+      await page.locator("#playlist-last-tanda").check();
+      await page.locator("#playlist-start").click();
+      await expect(closingRow).toHaveClass(/active/, { timeout: 15_000 });
+      await expect(page.locator("#playlist-start")).toBeEnabled({ timeout: 10_000 });
+    } finally { await launched.close(); }
+  });
+
   test("marked-last countdown keeps farewell through multiple final cortinas with tandas queued", async () => {
     const launched = await prepareMultipleCortinas();
     const { page } = launched;

@@ -622,6 +622,7 @@ export const is: TranslationMap = {
   playlistArtistRepeatGapHelp: "Sjálfvirk fylling og gerð endurtekur ekki hljómsveit innan þessa bils. Stilltu á 0 til að slökkva á reglunni.",
   playlistStatsTitle: "Fjölbreytni spilunarlista",
   playlistStatsOrchestra: "Sekúndur hljómsveita",
+  playlistStatsTempoTimeline: "Þróun tempós",
   playlistStatsYear: "Dreifing ára",
   playlistStatsTempo: "Dreifing tempós",
   playlistStatsNoData: "Engin gögn",

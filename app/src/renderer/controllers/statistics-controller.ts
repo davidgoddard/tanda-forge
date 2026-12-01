@@ -32,6 +32,15 @@ export interface StatisticsControllerOptions {
   getEffectiveTrackDurationMs: (track: TrackRow | null) => number;
   yearValue: (track: TrackRow) => number | null;
   playlistStatsPurityEl: HTMLDivElement | null;
+  playlistStatsTempoTimelineEl: HTMLDivElement | null;
+  focusPlaylistIndex: (index: number, trackId?: string) => void;
+  getTempoSchedule: () => {
+    offsets: ReadonlyMap<number, number>;
+    totalSeconds: number;
+    trackGapSeconds: number;
+    startSeconds: number;
+    formatClockTime: (minutes: number) => string;
+  };
   playlistFilterTandaIds: Set<string> | null;
   playlistFilterOrchestra: string | null;
   setPlaylistFilterTextState: (value: string) => void;
@@ -64,6 +73,8 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
     getEffectiveTrackDurationMs,
     yearValue,
     playlistStatsPurityEl,
+    playlistStatsTempoTimelineEl,
+    focusPlaylistIndex,
     setPlaylistFilterTextState,
     playlistFilterInput,
     activateRightTab,
@@ -73,7 +84,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
     playlistStatsTempoEl,
   } = options;
 
-  const { renderMiniChart, renderOrchestraChart, renderStyleDistributionChart } =
+  const { renderMiniChart, renderOrchestraChart, renderStyleDistributionChart, renderTempoTimeline } =
     createStatisticsCharts(t, formatTime);
 
   const renderSearchDiversityOrchestraTable = (
@@ -508,13 +519,22 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
     const yearStyleBuckets = new Map<number, Record<string, number>>();
     const tempoBuckets = new Map<number, number>();
     const tempoStyleBuckets = new Map<number, Record<string, number>>();
+    const tempoTimeline: Array<{
+      elapsedSeconds: number;
+      bpm: number;
+      style: string;
+      title: string;
+      playlistIndex: number;
+      trackId: string;
+    }> = [];
+    const schedule = options.getTempoSchedule();
     const purityTandaIds = new Map<TandaPurityIssue, Set<string>>([
       ["mixedVocal", new Set()],
       ["multipleArtists", new Set()],
       ["multipleSingers", new Set()],
       ["multipleStyles", new Set()],
     ]);
-    options.playlistItems.forEach((item) => {
+    options.playlistItems.forEach((item, playlistIndex) => {
       if (!item) {
         return;
       }
@@ -543,8 +563,10 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
           style: normalizeStyleName(track.genre ?? ""),
         }))).forEach((issue) => purityTandaIds.get(issue)?.add(item.tandaId));
       }
+      let trackStart = schedule.offsets.get(playlistIndex) ?? 0;
       tracks.forEach((track) => {
-        const seconds = Math.max(1, Math.round(getEffectiveTrackDurationMs(track) / 1000));
+        const duration = getEffectiveTrackDurationMs(track) / 1000;
+        const seconds = Math.max(1, Math.round(duration));
         const orchestra =
           resolveCanonicalArtistName(track.artist_summary || track.artist || "") ||
           t("nowPlayingUnknown");
@@ -565,11 +587,20 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         }
         if (track.bpm !== null && track.bpm !== undefined && Number.isFinite(track.bpm)) {
           const bpm = Math.round(track.bpm);
+          tempoTimeline.push({
+            elapsedSeconds: trackStart + duration / 2,
+            bpm,
+            style,
+            title: track.title || orchestra,
+            playlistIndex,
+            trackId: track.id,
+          });
           tempoBuckets.set(bpm, (tempoBuckets.get(bpm) ?? 0) + 1);
           const tempoStyles = tempoStyleBuckets.get(bpm) ?? {};
           tempoStyles[style] = (tempoStyles[style] ?? 0) + 1;
           tempoStyleBuckets.set(bpm, tempoStyles);
         }
+        trackStart += duration + schedule.trackGapSeconds;
       });
     });
     const orchestraRows = aggregateOrchestraDurations(orchestraEntries);
@@ -612,6 +643,21 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         playlistStatsPurityEl.appendChild(button);
       });
     }
+    renderTempoTimeline(
+      playlistStatsTempoTimelineEl,
+      tempoTimeline,
+      schedule.totalSeconds,
+      (point) => {
+        setPlaylistStatsModalVisible(false);
+        options.playlistFilterTandaIds = null;
+        options.playlistFilterOrchestra = null;
+        setPlaylistFilterTextState("");
+        if (playlistFilterInput) playlistFilterInput.value = "";
+        renderPlaylist();
+        focusPlaylistIndex(point.playlistIndex, point.trackId);
+      },
+      schedule,
+    );
     renderOrchestraChart(playlistStatsOrchestraEl, orchestraRows, Number.POSITIVE_INFINITY, (orchestra) => {
       setPlaylistFilterTextState(orchestra);
       options.playlistFilterOrchestra = orchestra;
