@@ -599,6 +599,7 @@ export const it: TranslationMap = {
       "Il riempimento e la generazione automatici non ripetono un'orchestra entro questo intervallo. Impostare 0 per disattivare la regola.",
     playlistStatsTitle: "Diversita della scaletta",
     playlistStatsOrchestra: "Secondi per orchestra",
+    playlistStatsTempoTimeline: "Andamento del tempo",
     playlistStatsYear: "Distribuzione per anno",
     playlistStatsTempo: "Distribuzione del tempo",
     playlistStatsNoData: "Nessun dato",

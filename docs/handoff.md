@@ -16,6 +16,9 @@ Search that archive only when historical context is needed; do not read it in fu
   remains in `app/src/renderer/renderer.ts`.
 - Main includes multiple ordered cortinas per playlist position, compatibility
   with old single-cortina data, and the physical-end marked-last farewell fix.
+- In 0.5.10, Playlist Diversity plots BPM by scheduled playlist time and links
+  chart points to their tracks. Tap tempo fills the main BPM field. A marked
+  last tanda uses the displayed closing cortina when only empty slots remain.
 - Recent behavior includes exact-track/recording-alias Find Tandas, saved tanda
   style labels, BPM analysis with playback-safe permission, ALAC playable-WAV
   fallback, and transactional library maintenance/root operations.

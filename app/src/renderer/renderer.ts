@@ -433,6 +433,7 @@ const {
   playlistStatsCloseBtn,
   playlistStatsOrchestraEl,
   playlistStatsPurityEl,
+  playlistStatsTempoTimelineEl,
   playlistStatsYearEl,
   playlistStatsTempoEl,
   clipboardNewLimitInput,
@@ -2313,6 +2314,8 @@ const resolveFirstPlayablePlaylistPosition = (startIndex: number) => {
   }
   return null;
 };
+const resolveMarkedLastCortinaIndex = (nextIndex: number) =>
+  resolveFirstPlayablePlaylistPosition(nextIndex) === null ? playlistItems.length : nextIndex;
 const getPlaylistStartTimeMinutes = () => {
   return parseClockMinutes(
     getPlaylistStartTimeInput().trim() || DEFAULT_PLAYLIST_START_TIME,
@@ -8612,9 +8615,13 @@ const runPlaylistPlayback = async (
         return;
       }
       const isLastTrackInItem = index === tracks.length - 1;
+      const nextCortinaIndex = isLastTrackInItem &&
+        shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount())
+        ? resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex + 1)
+        : playlistPlayback.currentIndex + 1;
       const gapAfterTrackMs = !isLastTrackInItem
         ? getGapBetweenTracks() * 1000
-          : hasCortinasAt(playlistPlayback.currentIndex + 1)
+          : hasCortinasAt(nextCortinaIndex)
             ? getGapBeforeCortina() * 1000
             : playlistPlayback.currentIndex < playlistItems.length - 1 ||
               shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount())
@@ -8705,7 +8712,7 @@ const runPlaylistPlayback = async (
         ? resolveFirstPlayablePlaylistPosition(playlistPlayback.currentIndex)
         : null;
     if (stopAfterThisTanda) {
-      if (hasCortinasAt(playlistPlayback.currentIndex)) {
+      if (hasCortinasAt(resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex))) {
         isMarkedLastFinalCortinaActive = true;
         cortinaDisplayPhase = "about";
         if (!tailTransitionStartedByOverlap) {
@@ -8714,7 +8721,7 @@ const runPlaylistPlayback = async (
             return;
           }
         }
-        const cortinaResult = await playCortina(runId, playlistPlayback.currentIndex, {
+        const cortinaResult = await playCortina(runId, resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex), {
           playToEnd: true,
           transitionFadeMs: pendingTransitionFadeMs ?? undefined,
         });
@@ -15785,6 +15792,22 @@ const statisticsController = createStatisticsController({
   getEffectiveTrackDurationMs,
   yearValue,
   playlistStatsPurityEl,
+  playlistStatsTempoTimelineEl,
+  focusPlaylistIndex,
+  getTempoSchedule: () => {
+    const timeline = buildPlaylistTimeline();
+    const liveStartMs = getLiveBaseStartMs(timeline);
+    const liveStart = liveStartMs === null ? null : new Date(liveStartMs);
+    return {
+      offsets: new Map([...timeline.indexToOffset].map(([index, ms]) => [index, ms / 1000])),
+      totalSeconds: computeTimelineTotalMs(timeline.offsets, timeline.entries) / 1000,
+      trackGapSeconds: getGapBetweenTracks(),
+      startSeconds: liveStart
+        ? liveStart.getHours() * 3600 + liveStart.getMinutes() * 60 + liveStart.getSeconds()
+        : getPlaylistStartTimeMinutes() * 60,
+      formatClockTime,
+    };
+  },
   get playlistFilterTandaIds() { return playlistFilterTandaIds; },
   set playlistFilterTandaIds(value) { playlistFilterTandaIds = value; },
   get playlistFilterOrchestra() { return playlistFilterOrchestra; },

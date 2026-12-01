@@ -115,7 +115,6 @@ export const createBpmController = (options: {
       // Keep the entered value visible in the editor while it is pending.
       return track?.bpm ?? track?.user_bpm;
     },
-    tap(bpm:number){if(!editorEnabled)return false;derived.value=String(roundBpm(bpm)??"");return true;},
     dirty(){return editorEnabled&&derived.value!==baseline;},
     async correction(editedBpm?: number | null):Promise<{cancelled:boolean;derivedBpm?:number|null}>{
       if (editorEnabled && editedBpm !== undefined) {
