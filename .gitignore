@@ -6,6 +6,7 @@ coverage/
 tmp/
 design/legacy/
 exports/
+test-results/
 
 *.log
 npm-debug.log*
