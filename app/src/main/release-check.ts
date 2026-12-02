@@ -33,6 +33,8 @@ const RELEASES_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/l
 const TAGS_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/tags?per_page=1`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases/`;
 const DEFAULT_TIMEOUT_MS = 5000;
+export const ENGINE_REPO_URL = "https://github.com/davidgoddard/tango-audio-engine";
+export const ENGINE_RELEASES_URL = `${ENGINE_REPO_URL}/releases`;
 
 const asString = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -138,6 +140,15 @@ const fetchJson = async <T>(
   } catch {
     return null;
   }
+};
+
+export const getEngineRelease = async (appVersion: string, fetchImpl: FetchLike = fetch) => {
+  const release = await fetchJson<GithubReleasePayload & { assets?: unknown }>(
+    fetchImpl, "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases/latest",
+    appVersion, AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+  );
+  const version = extractReleaseVersion(asString(release?.tag_name));
+  return version ? { version, hasDownloads: Array.isArray(release?.assets) && release.assets.length > 0 } : null;
 };
 
 const chooseLatestCandidate = (candidates: RemoteVersionCandidate[]) =>

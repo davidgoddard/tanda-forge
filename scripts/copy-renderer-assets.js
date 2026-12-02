@@ -9,6 +9,10 @@ for (const name of fs.readdirSync(bpmSource)) {
   fs.copyFileSync(path.join(bpmSource, name), path.join(bpmTarget, name));
 }
 
+const styleTarget = path.join(__dirname, "../dist/main/style/analyzer");
+// Older builds copied the experimental rhythm classifier here.
+fs.rmSync(styleTarget, { recursive: true, force: true });
+
 const rootDir = path.join(__dirname, "..");
 const srcDir = path.join(rootDir, "app", "src", "renderer");
 const distDir = path.join(rootDir, "dist", "renderer");

@@ -2,12 +2,29 @@ import { describe, expect, it, vi } from "vitest";
 import {
   compareReleaseVersions,
   getReleaseUpdateInfo,
+  getEngineRelease,
   isSupportedReleaseUrl,
   normalizeReleaseVersion,
   RELEASES_PAGE_URL,
 } from "../app/src/main/release-check";
 
 describe("release check", () => {
+  it("reads the public engine release and reports whether assets are listed", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ tag_name: "v0.52.0", assets: [{ name: "engine.zip" }] }),
+    }));
+    await expect(getEngineRelease("0.5.4", fetchImpl)).resolves.toEqual({ version: "0.52.0", hasDownloads: true });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases/latest", expect.anything(),
+    );
+    await expect(getEngineRelease("0.5.4", async () => ({
+      ok: true, json: async () => ({ tag_name: "v0.52.0", assets: [] }),
+    }))).resolves.toEqual({ version: "0.52.0", hasDownloads: false });
+    await expect(getEngineRelease("0.5.4", async () => ({
+      ok: false, json: async () => ({}),
+    }))).resolves.toBeNull();
+  });
   it("normalizes GitHub-style tag names", () => {
     expect(normalizeReleaseVersion(" v0.3.12 ")).toBe("0.3.12");
   });
