@@ -564,6 +564,8 @@ it("metadata copying writes manual sources and undo restores provenance",()=>{
     db.exec("update tracks set bpm_override=65,user_style='Milonga' where id='target'");
     setBpmConfig(db as never,{...config,enabled:false});setStyleConfig(db as never,{...config,enabled:false});
     setBpmConfig(db as never,{...config,preference:"derived-only"});setStyleConfig(db as never,{...config,preference:"derived-only"});
+    // Simulate a style confirmation deactivated by a previous app version.
+    db.exec("update tracks set user_style_active=0 where id='target'");
     const sameBpm=replicateAudioSimilarityMetadata(db as never,"source",["target"],"bpm");
     const sameStyle=replicateAudioSimilarityMetadata(db as never,"source",["target"],"genre");
     expect(sameBpm.updated).toBe(1);expect(sameStyle.updated).toBe(1);

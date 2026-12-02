@@ -43,8 +43,10 @@ The buttons are:
 
 When Tanda Forge starts, it also performs a lightweight version check against
 the GitHub releases feed when the network is reachable. If a newer release/tag
-is found, the app shows an in-app popup with the new version number and an
-**Open releases page** action. If GitHub cannot be reached, no popup is shown.
+is found, the app shows an in-app popup with the new version number.
+**Open releases page** takes you to GitHub, **Later** dismisses the prompt for
+this session, and **Skip this version** remembers that version across restarts.
+A newer version can still prompt you. If GitHub cannot be reached, no popup is shown.
 
 The playlist is configured in the "config" page by clicking the "Settings" button in the top right and then clicking on the playlist tab.  The main things
 to set are the size and style of each tanda in the sequence required - typically this seems to be some variation of 3 or 4 tracks per tanda in the sequence of 
@@ -802,6 +804,9 @@ Any track data can be modified by using the **E** menu option which opens the ed
 
 Each field can be modified and can also be used to add to a search for similar items using the **S** button next to each field - the current field value is appended to the search
 
+Field labels and supporting text use softer colours from the selected theme so
+editable values stand out.
+
 For entered BPM, automatic estimates and confirmed tap-tempo corrections, see
 [BPM values in the track editor](#bpm-values-in-the-track-editor).
 
@@ -904,17 +909,77 @@ For the musical reasoning, relevant diagrams and research references, read
 
 ## Automatic style analysis
 
-The **Style** panel in **Settings → System** independently enables local dance
-style analysis for future imports. **Analyse all tracks** processes the existing
-library. It uses the same **Default only**, **User preferred** and **Always**
-source policies as BPM; disabling it retains values. Pause/resume and retry
-controls are separate for BPM and style.
+Tanda Forge uses the optional standalone
+[Tango Audio Engine rhythm classifier](https://github.com/davidgoddard/tango-audio-engine).
+Obtain a compatible executable for your platform from the
+[engine’s GitHub releases](https://github.com/davidgoddard/tango-audio-engine/releases)
+when a build is available. This integration supports Tango Audio Engine 0.52.0.
+
+### Set up the engine
+
+1. In **Settings → System → Style**, select **Choose executable…**. The app checks
+   the selected executable version and the FFmpeg installation used by Tanda Forge.
+2. Wait for **Ready**, or select **Test configuration** to repeat the check and see
+   the result. The app remembers the executable path across restarts.
+3. Check **Enable automatic style analysis** and choose how to use the results.
+
+**GitHub repository** opens the project, **Downloads** opens its releases page,
+and **Check for releases** shows the latest public release GitHub reports and
+whether this version of Tanda Forge supports it.
+
+### Choose what to analyse
+
+- **Default only** keeps confirmed and imported styles ahead of engine suggestions.
+  Select **Analyse unstyled tracks** to replace the Style queue with visible music
+  tracks that currently lack an effective style.
+- **User preferred** uses a confirmed style first, then the engine suggestion,
+  then the imported style. **Confirmed, then derived** uses a confirmed style
+  first, followed by the engine suggestion. Both offer **Analyse all tracks**
+  for the existing music library.
+
+Automatic analysis applies the selected policy to newly imported music. If a
+recording is queued for both BPM and style, one engine invocation supplies both estimates.
+Up to eight engine jobs can run at once. New jobs wait for preparation mode
+with main playback stopped and no library scan or maintenance in progress.
+Tanda Forge's built-in BPM analyser handles BPM jobs when the engine is unavailable.
+
+Style progress counts against the current queue. **Processed** includes tracks
+that need review and unsuccessful attempts, with failures shown separately.
+Use **Pause analysis** to suspend processing temporarily and **Retry unsuccessful
+tracks** to queue failures again.
+
+### Classify unstyled tracks and review the results
+
+1. Switch to **Preparation** mode and stop main playback. In **Settings → System
+   → Style**, confirm the engine is **Ready** and **Enable automatic style analysis**
+   is checked.
+2. Choose **Default only**, then select **Analyse unstyled tracks**. This queues
+   the tracks currently missing a style and leaves existing styles in place.
+3. Watch **Processed** and **Queued** to follow this run. You can select **Pause
+   analysis** to review results partway through, or wait until the queue finishes.
+4. Select **Review** once it becomes available. Settings closes, the app switches
+   to **Edit** mode, and the **Needs review** collection opens in the Clipboard.
+5. Click a track to hear it and open its editor. Listen, choose a **Style**, and
+   select **Save**. The track leaves the review collection once its style is
+   confirmed. Repeat for the remaining tracks.
+6. After the last review, the collection disappears and the Clipboard returns to
+   **General**. If you paused analysis, stop main playback, return to **Settings
+   → System → Style**, and select **Resume analysis** to continue the queue.
+
+#### Understand the results
 
 The classifier suggests top-level Tango, Waltz/vals or Milonga, mapped to your
-configured style names. It does not invent subtypes. Imported tags, manual edits
-and derived suggestions remain separate; blank and `?` tags count as missing.
-Review suggestions by listening, particularly for nontraditional music, which
-is outside the classifier's validated training domain.
+configured base styles. Imported tags, confirmed choices and suggestions are
+stored separately. Blank and `?` tags count as missing.
+
+**Needs review** means the engine completed analysis and left the style decision
+to you. In **Default only**, the review collection contains tracks that still
+have no effective style. **Retry unsuccessful tracks** is for analysis failures.
+Confirmed styles are preserved during reanalysis.
+
+**Unstyled** counts tracks without an effective style. The count drops as tracks
+receive a usable suggestion or a confirmed style. A track waiting for review can
+appear in both **Unstyled** and **Needs review**.
 
 In **Library setup**, define style families and optional subtypes before legacy
 mapping and scanning. New default families start with base styles only; existing

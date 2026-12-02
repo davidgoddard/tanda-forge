@@ -308,10 +308,14 @@ For overlaps:
 ## FR-STYLE-001 — Optional local style analysis
 
 - FR-STYLE-001.R1: Independently opt into style processing for new imports or
-  explicitly queue Analyse all tracks for existing music. Reuse one bounded
-  decoded buffer and acoustic BPM evidence for both enabled analyses.
+  explicitly queue Analyse all tracks for existing music. Use a separately
+  installed, user-selected Tango Audio Engine with the validated cap-5 policy.
+  Use one invocation when both BPM and style are queued for a recording.
 - FR-STYLE-001.R2: Derive only Tango, Waltz/vals or Milonga, resolving configured
   base names/aliases without inventing subtypes. Treat blank and ? as missing.
-- FR-STYLE-001.R3: Preserve imported/manual/derived style with the BPM source
-  policies in FR-BPM-001.R2. Share playback-safe worker scheduling, but retain
+- FR-STYLE-001.R3: Preserve imported, confirmed and suggested style separately.
+  Preserve active confirmations during reanalysis and configuration changes.
+  Share playback-safe scheduling and retain
   independent enablement, progress, pause/resume and retry controls.
+- FR-STYLE-001.R4: Record Review as a completed analysis with the engine's
+  reason. Retain provider and version provenance for engine results.

@@ -15,7 +15,8 @@ import fs from "fs";
 import { createHash, randomUUID } from "crypto";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
-import { getDataPaths, getDataRoot, getDefaultDataPath, setDataRoot } from "./data-location";
+import { getDataPaths, getDataRoot, getDefaultDataPath, setDataRoot,
+  getTangoAudioEnginePath, setTangoAudioEnginePath } from "./data-location";
 import {
   appendLogEntry,
   clearDiagnosticsLogs,
@@ -27,7 +28,8 @@ import {
   verifyCachedFiles,
 } from "./diagnostics";
 import { BpmService } from "./bpm/service";
-import { getTrackStyle, setStyleConfig, saveTrackStyle } from "./style/store";
+import { ENGINE_VERSION, EngineValidationError, validateEngine } from "./style/engine";
+import { getStyleConfig, getTrackStyle, setStyleConfig, saveTrackStyle } from "./style/store";
 import { setBpmConfig, getTrackBpm, saveTrackBpm } from "./bpm/store";
 import { getResolvedFfmpegPath as bpmFfmpegPath } from "./library/analysis";
 import type { BpmConfig } from "../shared/bpm";
@@ -99,7 +101,7 @@ import {
 } from "./library/tandas";
 import { getRootRemovalPreview, removeLibraryRoot } from "./library/root-removal";
 import { relocateLibraryRoots, type RelocatableRootKind } from "./library/root-relocation";
-import { listUnstyledTrackIds } from "./library/unstyled-tracks";
+import { listStyleReviewTrackIds, listUnstyledTrackIds } from "./library/unstyled-tracks";
 import { listDeletedTracks, logicallyDeleteTrack, restoreDeletedTracks } from "./library/track-deletion";
 import {
   cancelAudioSimilarityAnalysis,
@@ -167,6 +169,9 @@ import {
   getReleaseUpdateInfo,
   isSupportedReleaseUrl,
   RELEASES_PAGE_URL,
+  ENGINE_REPO_URL,
+  ENGINE_RELEASES_URL,
+  getEngineRelease,
 } from "./release-check";
 
 const forcedUserDataRoot = process.env.TANDA_USER_DATA_ROOT?.trim();
@@ -176,7 +181,9 @@ if (forcedUserDataRoot) {
 
 let scanInProgress = false;
 const maintenance = new MaintenanceCoordinator();
-const bpmService = new BpmService(getDb, bpmFfmpegPath, () => scanInProgress || maintenance.busy, () => invalidateTrackSearchCache(getDb()));
+let readyEnginePath: string | null = null;
+const bpmService = new BpmService(getDb, bpmFfmpegPath, () => scanInProgress || maintenance.busy,
+  () => invalidateTrackSearchCache(getDb()), () => readyEnginePath);
 let legacyOverridesByRootId = new Map<string, Map<string, LegacyTrackOverride>>();
 const LEGACY_OVERRIDES_STATE_KEY = "legacy-overrides-v1";
 const FFMPEG_TOOLS_DIR_STATE_KEY = "ffmpeg-tools-dir-v1";
@@ -925,9 +932,44 @@ const registerIpc = () => {
       return result;
     });
   };
+  let engineProbe = 0;
+  const checkEngine = async (filename: string|null) => {
+    const probe = ++engineProbe;
+    readyEnginePath = null;
+    bpmService.cancelEngine();
+    try {
+      if (!filename) return { filename, version: null, error: null };
+      const version = await validateEngine(filename, bpmFfmpegPath());
+      if (probe === engineProbe) readyEnginePath = filename;
+      return { filename, version, error: null };
+    } catch (error) {
+      return { filename, version: error instanceof EngineValidationError ? error.version : null,
+        error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+  ipc.handle("style:engine-test", () => checkEngine(getTangoAudioEnginePath()));
+  ipc.handle("style:engine-release", async () => {
+    const release = await getEngineRelease(app.getVersion());
+    return release && { ...release, compatible: release.version === ENGINE_VERSION };
+  });
+  ipc.handle("style:engine-open-github", (_event, page: unknown) => {
+    if (page === "repo") return shell.openExternal(ENGINE_REPO_URL);
+    if (page === "releases") return shell.openExternal(ENGINE_RELEASES_URL);
+    throw new Error("Unknown engine GitHub page");
+  });
+  ipc.handle("style:engine-browse", async () => {
+    const selected = consumeE2EOpenDialogResult() ?? await dialog.showOpenDialog({ properties: ["openFile"] });
+    if (selected.canceled || !selected.filePaths[0]) return null;
+    const filename = selected.filePaths[0];
+    setTangoAudioEnginePath(filename);
+    return checkEngine(filename);
+  });
   ipc.handle("style:status", () => bpmService.status("style"));
   ipc.handle("style:configure", (_event, config: BpmConfig) => {
-    setStyleConfig(getDb(),config);
+    const db = getDb();
+    const previous = getStyleConfig(db);
+    setStyleConfig(db,config);
+    if (!config.enabled || config.paused || previous.preference !== config.preference) bpmService.cancelEngine();
     invalidateTrackSearchCache(getDb());
     bpmService.revision++;
     return bpmService.status("style");
@@ -1604,6 +1646,7 @@ const registerIpc = () => {
 
   ipc.handle("library:listUnstyledTrackIds", async () =>
     listUnstyledTrackIds(getDb()));
+  ipc.handle("library:listStyleReviewTrackIds", () => listStyleReviewTrackIds(getDb()));
 
   ipc.handle("audio-similarity:report", async () =>
     getAudioSimilarityReport(getDb()));

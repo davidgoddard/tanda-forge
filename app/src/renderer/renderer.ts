@@ -421,7 +421,9 @@ let confirmModalMessage: HTMLDivElement | null = null;
 let confirmModalOk: HTMLButtonElement | null = null;
 let confirmModalCancel: HTMLButtonElement | null = null;
 let confirmModalResolve: ((value: boolean) => void) | null = null;
+let confirmModalAlternate: HTMLButtonElement | null = null;
 let releaseUpdatePromptShown = false;
+const SKIPPED_RELEASE_VERSION_KEY = "tanda-skipped-release-version";
 let clipboardClearModalEl: HTMLDivElement | null = null;
 let clipboardClearModalResolve:
   | ((value: { selectedIds: string[]; removeEmpty: boolean } | null) => void)
@@ -1173,12 +1175,14 @@ const CLIPBOARD_TOP_ID = "top";
 const CLIPBOARD_LEAST_ID = "least";
 const CLIPBOARD_AVAILABLE_ID = "available";
 const CLIPBOARD_UNSTYLED_ID = "unstyled";
+const CLIPBOARD_STYLE_REVIEW_ID = "style-review";
 const READ_ONLY_CLIPBOARD_COLLECTION_IDS = [
   CLIPBOARD_NEW_ID,
   CLIPBOARD_TOP_ID,
   CLIPBOARD_LEAST_ID,
   CLIPBOARD_AVAILABLE_ID,
   CLIPBOARD_UNSTYLED_ID,
+  CLIPBOARD_STYLE_REVIEW_ID,
 ] as const;
 const DEFAULT_NEW_LIMIT = 100;
 const SMART_COLLECTION_LIMIT = 100;
@@ -1207,6 +1211,7 @@ let playCounts: PlayCounts = { tracks: {}, tandas: {} };
 let allTracksForSmartCollections: TrackRow[] | null = null;
 let allTandasForSmartCollections: TandaDraft[] | null = null;
 let unstyledTrackIds: string[] = [];
+let styleReviewTrackIds: string[] = [];
 let orchestraRegistry: OrchestraRegistryEntry[] = [];
 let orchestraAliasIndex = new Map<string, string>();
 let orchestraFilterText = "";
@@ -5217,11 +5222,15 @@ const ensureConfirmModal = () => {
   cancelBtn.type = "button";
   cancelBtn.className = "confirm-cancel";
   cancelBtn.textContent = t("cancel");
+  const alternateBtn = document.createElement("button");
+  alternateBtn.type = "button";
+  alternateBtn.className = "confirm-alternate";
+  alternateBtn.hidden = true;
   const okBtn = document.createElement("button");
   okBtn.type = "button";
   okBtn.className = "confirm-ok";
   okBtn.textContent = t("confirmOk");
-  actions.append(cancelBtn, okBtn);
+  actions.append(cancelBtn, alternateBtn, okBtn);
   dialog.append(title, message, actions);
   overlay.append(dialog);
   document.body.appendChild(overlay);
@@ -5230,12 +5239,14 @@ const ensureConfirmModal = () => {
   confirmModalMessage = message;
   confirmModalOk = okBtn;
   confirmModalCancel = cancelBtn;
+  confirmModalAlternate = alternateBtn;
 
   const closeModal = (result: boolean) => {
     if (!confirmModalEl) {
       return;
     }
     confirmModalEl.classList.add("hidden");
+    alternateBtn.onclick = null;
     const resolve = confirmModalResolve;
     confirmModalResolve = null;
     if (resolve) {
@@ -5258,6 +5269,7 @@ const showConfirmModal = async (
   options?: {
     title?: string;
     cancelLabel?: string;
+    alternate?: { label: string; select: () => void };
   },
 ) => {
   ensureConfirmModal();
@@ -5266,7 +5278,8 @@ const showConfirmModal = async (
     !confirmModalMessage ||
     !confirmModalOk ||
     !confirmModalCancel ||
-    !confirmModalTitle
+    !confirmModalTitle ||
+    !confirmModalAlternate
   ) {
     return false;
   }
@@ -5279,6 +5292,13 @@ const showConfirmModal = async (
   confirmModalMessage.textContent = message;
   confirmModalOk.textContent = confirmLabel ?? t("confirmOk");
   confirmModalCancel.textContent = options?.cancelLabel ?? t("cancel");
+  const alternate = options?.alternate;
+  confirmModalAlternate.hidden = !alternate;
+  confirmModalAlternate.textContent = alternate?.label ?? "";
+  confirmModalAlternate.onclick = alternate ? () => {
+    alternate.select();
+    confirmModalCancel?.click();
+  } : null;
   confirmModalEl.classList.remove("hidden");
   return new Promise<boolean>((resolve) => {
     confirmModalResolve = resolve;
@@ -5548,10 +5568,12 @@ const maybeShowReleaseUpdatePopup = async () => {
   }
   try {
     const update = await window.tanda.getReleaseUpdateInfo();
-    if (!update || releaseUpdatePromptShown) {
+    if (!update || releaseUpdatePromptShown ||
+      localStorage.getItem(SKIPPED_RELEASE_VERSION_KEY) === update.latestVersion) {
       return;
     }
     releaseUpdatePromptShown = true;
+    let skipVersion = false;
     const openReleasePage = await showConfirmModal(
       t("releaseUpdateMessage", {
         version: update.latestVersion,
@@ -5560,8 +5582,10 @@ const maybeShowReleaseUpdatePopup = async () => {
       {
         title: t("releaseUpdateTitle"),
         cancelLabel: t("releaseUpdateLater"),
+        alternate: { label: t("releaseUpdateSkip"), select: () => { skipVersion = true; } },
       },
     );
+    if (skipVersion) localStorage.setItem(SKIPPED_RELEASE_VERSION_KEY, update.latestVersion);
     if (!openReleasePage) {
       return;
     }
@@ -9226,6 +9250,9 @@ const getCollectionContentIds = async (collectionId: string) => {
   }
   if (collectionId === CLIPBOARD_UNSTYLED_ID) {
     return { trackIds: unstyledTrackIds, tandaIds: [] };
+  }
+  if (collectionId === CLIPBOARD_STYLE_REVIEW_ID) {
+    return { trackIds: styleReviewTrackIds, tandaIds: [] };
   }
   return buildAvailableCollectionIds();
 };
@@ -14104,7 +14131,8 @@ const isReadOnlyCollectionId = (id: string) =>
   id === CLIPBOARD_TOP_ID ||
   id === CLIPBOARD_LEAST_ID ||
   id === CLIPBOARD_AVAILABLE_ID ||
-  id === CLIPBOARD_UNSTYLED_ID;
+  id === CLIPBOARD_UNSTYLED_ID ||
+  id === CLIPBOARD_STYLE_REVIEW_ID;
 
 const isPinnedCollectionId = (id: string) =>
   id === "general" ||
@@ -14112,7 +14140,8 @@ const isPinnedCollectionId = (id: string) =>
   id === CLIPBOARD_TOP_ID ||
   id === CLIPBOARD_LEAST_ID ||
   id === CLIPBOARD_AVAILABLE_ID ||
-  id === CLIPBOARD_UNSTYLED_ID;
+  id === CLIPBOARD_UNSTYLED_ID ||
+  id === CLIPBOARD_STYLE_REVIEW_ID;
 
 const defaultCollectionNames = () =>
   (Object.keys(translations) as LanguageKey[]).map(
@@ -14257,22 +14286,31 @@ const ensureUnstyledCollection = () => {
 const refreshUnstyledCollection = async () => {
   if (!window.tanda) return;
   try {
-    unstyledTrackIds = await window.tanda.listUnstyledTrackIds();
+    [unstyledTrackIds, styleReviewTrackIds] = await Promise.all([
+      window.tanda.listUnstyledTrackIds(), window.tanda.listStyleReviewTrackIds(),
+    ]);
   } catch {
     return;
   }
-  if (unstyledTrackIds.length > 0) {
-    ensureUnstyledCollection();
-  } else {
-    clipboardCollections = clipboardCollections.filter(
-      (collection) => collection.id !== CLIPBOARD_UNSTYLED_ID,
-    );
-    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-      (id) => id !== CLIPBOARD_UNSTYLED_ID,
-    );
-    if (activeClipboardCollectionId === CLIPBOARD_UNSTYLED_ID) {
+  const removeEmptyCollection = (id: string) => {
+    clipboardCollections = clipboardCollections.filter(collection => collection.id !== id);
+    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(included => included !== id);
+    if (activeClipboardCollectionId === id) {
       activeClipboardCollectionId = getGeneralCollection()?.id ?? "general";
     }
+  };
+  if (unstyledTrackIds.length > 0) ensureUnstyledCollection();
+  else removeEmptyCollection(CLIPBOARD_UNSTYLED_ID);
+
+  const hasReviewTracks = styleReviewTrackIds.length > 0;
+  const reviewButton = document.querySelector<HTMLButtonElement>("#style-open-review");
+  if (reviewButton) reviewButton.disabled = !hasReviewTracks;
+  if (hasReviewTracks) {
+    const review = clipboardCollections.find(collection => collection.id === CLIPBOARD_STYLE_REVIEW_ID);
+    if (review) review.name = t("styleEngineReview");
+    else clipboardCollections.push({ id: CLIPBOARD_STYLE_REVIEW_ID, name: t("styleEngineReview"), trackIds: [], tandaIds: [] });
+  } else {
+    removeEmptyCollection(CLIPBOARD_STYLE_REVIEW_ID);
   }
   saveClipboardCollections();
 };
@@ -14357,7 +14395,8 @@ const collectionIsSmart = (collectionId: string) =>
   collectionId === CLIPBOARD_TOP_ID ||
   collectionId === CLIPBOARD_LEAST_ID ||
   collectionId === CLIPBOARD_AVAILABLE_ID ||
-  collectionId === CLIPBOARD_UNSTYLED_ID;
+  collectionId === CLIPBOARD_UNSTYLED_ID ||
+  collectionId === CLIPBOARD_STYLE_REVIEW_ID;
 
 const saveClipboardCollections = () => {
   localStorage.setItem(
@@ -14509,6 +14548,7 @@ const renderClipboardCollections = () => {
   clipboardCollectionsTabs.innerHTML = "";
   clipboardCollectionsInclude.innerHTML = "";
   clipboardCollections.forEach((collection) => {
+    if (collection.id === CLIPBOARD_STYLE_REVIEW_ID && styleReviewTrackIds.length === 0) return;
     const button = document.createElement("button");
     button.textContent = collection.name;
     button.classList.toggle(
@@ -14520,6 +14560,12 @@ const renderClipboardCollections = () => {
     button.addEventListener("click", () => {
       if (collection.id === CLIPBOARD_UNSTYLED_ID && selectedStyles.length > 0) {
         selectedStyles = [];
+        void loadStyles();
+      }
+      if (collection.id === CLIPBOARD_STYLE_REVIEW_ID) {
+        selectedStyles = [];
+        setClipboardFilterTextState("");
+        if (clipboardFilterInput) clipboardFilterInput.value = "";
         void loadStyles();
       }
       activeClipboardCollectionId = collection.id;
@@ -18100,6 +18146,9 @@ const init = async () => {
     actions: {
       applyLanguageChange: async (language) => {
         applyTranslations();
+        bpmController?.refreshLanguage();
+        const review = clipboardCollections.find(collection=>collection.id===CLIPBOARD_STYLE_REVIEW_ID);
+        if(review) review.name=t("styleEngineReview");
         ensureDefaultCollection();
         ensureNewCollection();
         ensureTopCollection();
@@ -18234,6 +18283,8 @@ const init = async () => {
       getClipboardTracks: () => clipboardTracks,
       getActiveCollectionId: () => getActiveCollection()?.id ?? null,
       getAppMode: () => appMode,
+      shouldEditClipboardTrack: (id) => appMode === "edit" &&
+        activeClipboardCollectionId === CLIPBOARD_STYLE_REVIEW_ID && styleReviewTrackIds.includes(id),
       isHeadphoneAvailable: () => headphoneAvailable,
       isTrackEditorOpen,
       getTrackDataFromRow,
@@ -18697,6 +18748,7 @@ const init = async () => {
           CLIPBOARD_LEAST_ID,
           CLIPBOARD_AVAILABLE_ID,
           CLIPBOARD_UNSTYLED_ID,
+          CLIPBOARD_STYLE_REVIEW_ID,
         ],
       },
     );
@@ -19808,13 +19860,28 @@ const init = async () => {
       if (trackEditorState.baselineDraft) trackEditorState.baselineDraft.genre = style;
     },
     refresh: async () => {
+      await refreshUnstyledCollection();
+      renderClipboardCollections();
+      void renderClipboard();
       const ids = [...trackCache.keys()];
       if (ids.length) (await window.tanda!.getTracksByIds(ids)).forEach(updateTrackCaches);
       await loadStyles();
-      await refreshUnstyledCollection();
       await refreshSearch();
       renderAllLists();
     },
+  });
+  document.querySelector("#style-open-review")?.addEventListener("click", async () => {
+    await refreshUnstyledCollection();
+    renderClipboardCollections();
+    const review = clipboardCollectionsTabs?.querySelector<HTMLButtonElement>('[data-collection-id="style-review"]');
+    if (!review || !modeSelect || modeSelect.disabled) return;
+    closeSettingsBtn?.click();
+    if (appMode !== "edit") {
+      modeSelect.value = "edit";
+      modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    activatePanelTab(clipPanel, "clip-tracks");
+    review.click();
   });
   await bpmController.start();
   window.setInterval(updateNowPlayingDisplay, 200);

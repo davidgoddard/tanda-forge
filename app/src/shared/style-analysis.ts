@@ -1,6 +1,7 @@
-import type { BpmConfig, BpmStatus } from "./bpm";
+import type { AnalysisQueueProgress, BpmConfig, BpmStatus } from "./bpm";
 export type StyleConfig = BpmConfig;
-export type StyleStatus = BpmStatus;
+export type StyleStatus = BpmStatus & { queueProgress: AnalysisQueueProgress };
+export type StyleEngineStatus = { filename: string | null; version: string | null; error: string | null };
 export type StyleTrack = {
   imported_style: string | null;
   user_style_active?: number;
@@ -9,6 +10,8 @@ export type StyleTrack = {
   genre: string | null;
   style_error: string | null;
   style_analysis_key: string | null;
+  engine_label?: string | null;
+  engine_reason?: string | null;
 };
 
 /** A legacy unknown marker is not a deliberate style choice. */

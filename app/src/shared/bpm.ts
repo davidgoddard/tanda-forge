@@ -7,7 +7,8 @@ export type BpmTrack = {
   bpm_override_active?: number;
   bpm: number | null; bpm_error: string | null; bpm_analysis_key: string | null;
 };
-export type BpmStatus = BpmConfig & { total: number; completed: number; failed: number; running: boolean; suspended: boolean; revision: number };
+export type BpmStatus = BpmConfig & { total: number; completed: number; failed: number; pending?: number; running: boolean; suspended: boolean; revision: number };
+export type AnalysisQueueProgress = { processed: number; failed: number; total: number };
 /** Audio evidence may be fractional; application BPM values are whole numbers. */
 export const roundBpm = (value: number | null | undefined): number | null => {
   if (value == null || !Number.isFinite(value)) return null;

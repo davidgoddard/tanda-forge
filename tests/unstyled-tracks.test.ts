@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { listUnstyledTrackIds } from "../app/src/main/library/unstyled-tracks";
+import { listStyleReviewTrackIds, listUnstyledTrackIds } from "../app/src/main/library/unstyled-tracks";
 
 describe("unstyled tracks", () => {
+  it("lists engine review outcomes without a manual confirmation", () => {
+    const prepare = vi.fn((_sql: string) => ({ all: () => [{ id: "review" }] }));
+    expect(listStyleReviewTrackIds({ prepare } as never)).toEqual(["review"]);
+    expect(prepare.mock.calls[0][0]).toContain("json_extract(t.style_engine_result, '$.label') = 'review'");
+    expect(prepare.mock.calls[0][0]).toContain("coalesce(trim(t.user_style), '') in ('', '?')");
+    expect(prepare.mock.calls[0][0]).toContain("hidden_tracks");
+  });
   it("returns active visible music tracks with a blank or legacy unknown style", () => {
     const all = vi.fn(() => [{ id: "b" }, { id: "a" }]);
     const prepare = vi.fn(() => ({ all }));

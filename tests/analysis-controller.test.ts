@@ -10,6 +10,7 @@ it("keeps the style selector aligned with analysis without replacing a manual ed
     if (!elements.has(id)) elements.set(id, {
       value: "", options: [{ value: "" }], textContent: "",
       addEventListener: vi.fn(),
+      setAttribute: vi.fn(),
       appendChild(option: unknown) { this.options.push(option); },
     });
     return elements.get(id);
@@ -26,9 +27,10 @@ it("keeps the style selector aligned with analysis without replacing a manual ed
     getTrackStyle: async () => ({ genre, imported_style: genre, derived_style: genre, user_style: null }),
   } as unknown as AppApi;
   const baselineChanged = vi.fn();
+  const refresh = vi.fn().mockResolvedValue(undefined);
   const controller = createBpmController({
     api, t: (key, params) => JSON.stringify({ key, ...params }),
-    confirm: async () => true, permitted: () => true, refresh: async () => {},
+    confirm: async () => true, permitted: () => true, refresh,
     error: (message) => { throw Error(message); }, styleBaselineChanged: baselineChanged,
   });
   await controller.load("track");
@@ -37,8 +39,11 @@ it("keeps the style selector aligned with analysis without replacing a manual ed
   expect(element("#track-editor-genre").value).toBe("");
   genre = "Tango";
   revision++;
+  // Loading the editor reads status but must not consume the collection refresh.
+  await controller.load("track");
   poll();
   await vi.waitFor(() => expect(element("#track-editor-genre").value).toBe("Tango"));
+  expect(refresh).toHaveBeenCalledTimes(2);
   expect(element("#track-editor-genre").options).toContainEqual({ value: "Tango", textContent: "Tango" });
   expect(baselineChanged).toHaveBeenCalledWith("Tango");
   expect(controller.editedValues()).toEqual({});

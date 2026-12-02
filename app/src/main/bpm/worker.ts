@@ -8,16 +8,9 @@ void (async () => {
   try {
     const decoder = await importModule(pathToFileURL(path.join(__dirname,"analyzer/analyze.js")).href);
     const tempo = await importModule(pathToFileURL(path.join(__dirname,"analyzer/api.js")).href);
-    let analyzeStyle: ((pcm: Float32Array,bpm: number|null)=>{style:string}) | undefined;
-    if (workerData.style) {
-      try {
-        analyzeStyle = (await importModule(pathToFileURL(path.join(__dirname,"../style/analyzer/api.js")).href)).analyzeStyle;
-      } catch(error) { analyzeStyle = () => { throw error; }; }
-    }
     const result = await analyzeAudio(
       () => decoder.decodeFile(workerData.filename,{ffmpegPath:workerData.ffmpegPath}),
       tempo.analyzeSamples,
-      analyzeStyle,
     );
     parentPort?.postMessage(result);
   } catch(error) {

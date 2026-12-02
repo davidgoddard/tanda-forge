@@ -3,6 +3,25 @@ import {launchSeededApp,relaunchSeededApp} from "./support/electron-app";
 import fs from "fs";
 import path from "path";
 
+const createMockEngine = (directory: string) => {
+  const engine = path.join(directory, "mock éngine");
+  fs.writeFileSync(engine,`#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo 'tango-audio-engine 0.52.0 (native-only)'
+elif [ "$(head -c 4 "$1")" = RIFF ]; then
+  case "$1" in
+    *pulsé.wav) label=review ;;
+    *) label=tango ;;
+  esac
+  echo '{"schema":1,"engineVersion":"0.52.0","modelVersion":"test","policy":"cap-5","candidate":"math-fusion","label":"'"$label"'","reason":"fixture","reportedBpm":120}'
+else
+  echo '{"error":"Invalid fixture audio"}'
+  exit 1
+fi
+`,{mode:0o755});
+  return engine;
+};
+
 const pulseWav = () => {
   const rate=11025, frames=rate*40;
   const buffer=Buffer.alloc(44+frames*2);
@@ -23,12 +42,15 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
     let {page}=launched;
     await page.locator("#open-settings").click();
     await page.locator('button[data-tab="system"]').click();
-    for(const kind of ["bpm","style"]) {
-      await page.locator(`#${kind}-preference`).selectOption("prefer-user");
-      await page.locator(`#${kind}-enabled`).check();
-      await expect(page.locator(`#${kind}-analyse`)).toBeEnabled();
-      await expect(page.locator(`#${kind}-preference option`)).toHaveCount(3);
-    }
+    await page.locator("#bpm-preference").selectOption("prefer-user");
+    await page.locator("#bpm-enabled").check();
+    await expect(page.locator("#bpm-analyse")).toBeEnabled();
+    await expect(page.locator("#style-enabled")).toBeDisabled();
+    await expect(page.locator("#style-preference")).toBeDisabled();
+    await page.evaluate(async()=>{
+      const config=await window.tanda!.getStyleStatus();
+      await window.tanda!.configureStyle({...config,enabled:true,preference:"prefer-user"});
+    });
     await page.locator("#close-settings").click();
     await page.locator("#search-input").fill("Alberto Gomez Tango Uno");
     await page.locator("#search-button").click();
@@ -39,6 +61,25 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
     await page.locator('button[data-action="edit-track"]:visible').first().click();
     await expect(page.locator("#track-editor-bpm")).toHaveValue("66");
     await expect(page.locator("#track-editor-genre")).toHaveValue("Tango");
+    const readEditorColors = () => page.evaluate(() => ({
+      label: getComputedStyle(document.querySelector('label[for="track-editor-title"]')!).color,
+      field: getComputedStyle(document.querySelector("#track-editor-title")!).color,
+      hint: getComputedStyle(document.querySelector("#track-editor-style-details")!).color,
+    }));
+    const darkColors = await readEditorColors();
+    const originalClasses = await page.locator("body").getAttribute("class");
+    await page.evaluate(() => {
+      for (const name of [...document.body.classList]) {
+        if (name.startsWith("theme-")) document.body.classList.remove(name);
+      }
+    });
+    const lightColors = await readEditorColors();
+    await page.locator("body").evaluate((body, classes) => { body.className = classes ?? ""; }, originalClasses);
+    for (const colors of [darkColors, lightColors]) {
+      expect(colors.label).not.toBe(colors.field);
+      expect(colors.hint).not.toBe(colors.field);
+    }
+    expect(darkColors).not.toEqual(lightColors);
     await expect(page.locator("#track-editor-bpm-details")).toContainText("Using: 66");
     await expect(page.locator("#track-editor-bpm-details")).not.toContainText("User:");
     await page.locator("#track-editor-notes").fill("Metadata-only edit");
@@ -77,7 +118,7 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
       await window.tanda!.configureStyle({...await window.tanda!.getStyleStatus(),enabled:true,preference:"derived-only"});
     });
     expect(await page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({bpm_override:73,bpm:null});
-    expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({user_style:"Milonga",genre:null});
+    expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({user_style:"Milonga",genre:"Milonga"});
     await page.evaluate(async()=>{
       await window.tanda!.configureBpm({...await window.tanda!.getBpmStatus(),preference:"default-only",enabled:false});
       await window.tanda!.configureStyle({...await window.tanda!.getStyleStatus(),preference:"default-only",enabled:false});
@@ -88,10 +129,43 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
   } finally {await launched.close();}
 });
 
-test("shared worker analyses BPM and style, reanalyses, and handles future imports",async()=>{
-  const launched=await launchSeededApp("full");
-  const {page}=launched;
+test("external engine supplies BPM and style, reanalyses, and handles future imports",async()=>{
+  const realEngine=process.env.TANDA_E2E_ENGINE;
+  test.skip(process.platform==="win32"&&!realEngine,"The executable fixture uses a POSIX shebang");
+  let launched=await launchSeededApp("full");
+  let {page}=launched;
   try {
+    const engine=realEngine||createMockEngine(launched.tempRoot);
+    if(realEngine) {
+      expect(await page.evaluate(()=>window.tanda!.getDiagnosticsPaths()))
+        .toMatchObject({ffmpegSource:"bundled"});
+    }
+    await page.evaluate(file=>window.tanda!.setE2eDialogResponses({openFilePaths:[file]}),engine);
+    await page.locator("#open-settings").click();
+    await page.locator('button[data-tab="system"]').click();
+    await expect(page.locator("#style-engine-test")).toBeDisabled();
+    await expect(page.locator("#style-open-review")).toBeDisabled();
+    await expect(page.locator('[data-collection-id="style-review"]')).toHaveCount(0);
+    await page.locator("#style-engine-browse").click();
+    await expect(page.locator("#style-engine-status")).toContainText("Installed: 0.52.0");
+    await expect(page.locator("#style-engine-downloads")).toBeVisible();
+    await expect(page.locator("#style-engine-check-release")).toBeEnabled();
+    await expect(page.locator("#style-engine-test")).toBeEnabled();
+    await page.locator("#style-engine-test").click();
+    await expect(page.locator("#style-engine-test-result")).toContainText("Test passed. Tango Audio Engine 0.52.0 and FFmpeg are ready.");
+    await expect(page.locator("#style-open-review")).toHaveText("Review");
+    await page.locator("#language-select").selectOption("fr");
+    await expect(page.locator("#style-open-review")).toHaveText("Vérifier");
+    await expect(page.locator("#style-engine-test-result")).toContainText("Test réussi");
+    await page.locator("#language-select").selectOption("en");
+    await expect(page.locator("#style-open-review")).toHaveText("Review");
+    await expect(page.locator("#style-enabled")).toBeEnabled();
+    await expect(page.locator("#style-preference")).toBeEnabled();
+    await page.locator("#style-enabled").check();
+    await expect(page.locator("#style-analyse")).toHaveText("Analyse unstyled tracks");
+    await page.locator("#style-preference").selectOption("prefer-user");
+    await expect(page.locator("#style-analyse")).toHaveText("Analyse all tracks");
+    await page.locator("#close-settings").click();
     const existing=await page.evaluate(async()=> (await window.tanda!.getTracksByIds(["t1"]))[0]);
     fs.writeFileSync(existing.full_path,pulseWav());
     await page.evaluate(async()=>{
@@ -103,7 +177,9 @@ test("shared worker analyses BPM and style, reanalyses, and handles future impor
     await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1").then(t=>t?.derived_bpm)),{timeout:30000}).toBeGreaterThan(0);
     const analysed=await page.evaluate(()=>window.tanda!.getTrackBpm("t1"));
     expect(analysed?.user_bpm).toBe(66);
-    await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackStyle("t1").then(t=>t?.derived_style)),{timeout:30000}).toBeTruthy();
+    await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackStyle("t1").then(t=>t?.engine_label)),{timeout:30000})
+      .toMatch(/^(tango|vals|milonga|review)$/);
+    await expect(page.locator("#style-status")).toContainText(/\d+ of \d+ processed/);
     const beforeStyle=await page.evaluate(()=>window.tanda!.getTrackStyle("t1"));
     expect(beforeStyle?.style_error).toBeNull();
     // Later deliberate edits take priority even in Always mode and survive reanalysis.
@@ -117,19 +193,105 @@ test("shared worker analyses BPM and style, reanalyses, and handles future impor
     expect(analysed?.bpm).toBe(analysed?.derived_bpm);
     expect(await page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({bpm:77,bpm_override:77});
     expect(Number.isInteger(analysed?.derived_bpm)).toBe(true);
-    const addedPath=path.join(path.dirname(existing.full_path),"new-bpm-pulse.wav");
+    const addedPath=path.join(path.dirname(existing.full_path),"new BPM pulsé.wav");
     fs.writeFileSync(addedPath,pulseWav());
     await page.evaluate(()=>window.tanda!.scanKind("music"));
     const added=await page.evaluate(async file=>(await window.tanda!.listTracks()).find(t=>t.full_path===file),addedPath);
     expect(added).toBeTruthy();
     await expect.poll(()=>page.evaluate(id=>window.tanda!.getTrackBpm(id).then(t=>t?.derived_bpm),added!.id),{timeout:30000}).toBeGreaterThan(0);
     expect(await page.evaluate(id=>window.tanda!.getTrackBpm(id),added!.id)).toMatchObject({user_bpm:null,bpm_error:null});
-    await expect.poll(()=>page.evaluate(id=>window.tanda!.getTrackStyle(id).then(t=>t?.derived_style),added!.id),{timeout:30000}).toBeTruthy();
+    await expect.poll(()=>page.evaluate(id=>window.tanda!.getTrackStyle(id).then(t=>t?.engine_label),added!.id),{timeout:30000})
+      .toMatch(/^(tango|vals|milonga|review)$/);
     const fresh=await page.evaluate(id=>window.tanda!.getTrackStyle(id),added!.id);
     expect(fresh?.genre).toBe(fresh?.derived_style);
+    if (!realEngine) {
+      expect(await page.evaluate(()=>window.tanda!.listUnstyledTrackIds())).toContain(added!.id);
+      expect(await page.evaluate(()=>window.tanda!.listStyleReviewTrackIds())).toContain(added!.id);
+      await page.locator("#open-settings").click();
+      await page.locator('button[data-tab="system"]').click();
+      await page.locator("#style-open-review").click();
+      await expect(page.locator("#mode-select")).toHaveValue("edit");
+      await expect(page.locator('[data-collection-id="style-review"]')).toHaveClass(/active/);
+      const reviewRow=page.locator(`#clip-tracks [data-track-id="${added!.id}"]`).first();
+      await reviewRow.click();
+      await expect(page.locator("#track-editor")).toHaveClass(/open/);
+      await expect(page.locator("#now-playing-track")).toContainText(added!.title);
+      await expect(page.locator("#track-editor-style-details")).toContainText("Needs review");
+      await page.locator("#track-editor-genre").selectOption("Tango");
+      await page.locator("#track-editor-save").click();
+      await expect.poll(()=>page.evaluate(()=>window.tanda!.listStyleReviewTrackIds())).not.toContain(added!.id);
+      expect(await page.evaluate(()=>window.tanda!.listUnstyledTrackIds())).not.toContain(added!.id);
+      await expect(page.locator(`#clip-tracks [data-track-id="${added!.id}"]`)).toHaveCount(0);
+      await expect(page.locator('[data-collection-id="style-review"]')).toHaveCount(0);
+      await expect(page.locator('[data-collection-id="general"]')).toHaveClass(/active/);
+      await expect(page.locator("#style-open-review")).toBeDisabled();
+    }
     // Invalid seed audio must leave derived style unset and remain retryable.
     await expect.poll(()=>page.evaluate(()=>window.tanda!.getStyleStatus().then(s=>s.failed)),{timeout:30000}).toBeGreaterThan(0);
+    const root=launched.tempRoot;
+    await launched.close({cleanup:false});
+    launched=await relaunchSeededApp(root);page=launched.page;
+    expect(await page.evaluate(()=>window.tanda!.testStyleEngine())).toMatchObject({filename:engine,version:"0.52.0"});
   } finally {await launched.close();}
+});
+
+test("classifies only unstyled tracks and resolves a review through the editor", async () => {
+  test.skip(process.platform === "win32", "The deterministic engine fixture uses a POSIX shebang");
+  const launched = await launchSeededApp("full");
+  const { page } = launched;
+  try {
+    const [tagged] = await page.evaluate(() => window.tanda!.getTracksByIds(["t1"]));
+    const musicDir = path.dirname(tagged.full_path);
+    const classifiedPath = path.join(musicDir, "Unstyled classification.wav");
+    const reviewPath = path.join(musicDir, "Unstyled review pulsé.wav");
+    const audio = pulseWav();
+    for (const file of [classifiedPath, reviewPath]) fs.writeFileSync(file, audio);
+    await page.evaluate(() => window.tanda!.scanKind("music"));
+    fs.writeFileSync(tagged.full_path, audio);
+    const tracks = await page.evaluate(() => window.tanda!.listTracks());
+    const classified = tracks.find(track => track.full_path === classifiedPath)!;
+    const review = tracks.find(track => track.full_path === reviewPath)!;
+    expect(await page.evaluate(() => window.tanda!.listUnstyledTrackIds()))
+      .toEqual(expect.arrayContaining([classified.id, review.id]));
+
+    const engine = createMockEngine(launched.tempRoot);
+    await page.evaluate(file => window.tanda!.setE2eDialogResponses({ openFilePaths: [file] }), engine);
+    await page.locator("#mode-select").selectOption("prep");
+    await page.locator("#open-settings").click();
+    await page.locator('button[data-tab="system"]').click();
+    await page.locator("#style-engine-browse").click();
+    await page.locator("#style-engine-test").click();
+    await expect(page.locator("#style-engine-test-result")).toContainText("Test passed");
+    await page.locator("#style-enabled").check();
+    await expect(page.locator("#style-preference")).toHaveValue("default-only");
+    await page.locator("#style-pause").click();
+    await expect(page.locator("#style-pause")).toHaveText("Resume analysis");
+    await expect(page.locator("#style-analyse")).toHaveText("Analyse unstyled tracks");
+    await page.locator("#style-analyse").click();
+    await expect(page.locator("#style-status")).toContainText("2 of 2 processed · 0 unsuccessful");
+    expect(await page.evaluate(() => window.tanda!.getTrackStyle("t1")))
+      .toMatchObject({ genre: tagged.genre, engine_label: null });
+    expect(await page.evaluate(id => window.tanda!.getTrackStyle(id), classified.id))
+      .toMatchObject({ genre: "Tango", engine_label: "tango" });
+    expect(await page.evaluate(() => window.tanda!.listStyleReviewTrackIds())).toEqual([review.id]);
+    expect(await page.evaluate(() => window.tanda!.listUnstyledTrackIds())).toEqual([review.id]);
+
+    await page.locator("#style-open-review").click();
+    await expect(page.locator("#mode-select")).toHaveValue("edit");
+    await expect(page.locator('[data-collection-id="style-review"]')).toHaveClass(/active/);
+    await page.locator(`#clip-tracks [data-track-id="${review.id}"]`).first().click();
+    await expect(page.locator("#now-playing-track")).toContainText(review.title);
+    await expect(page.locator("#track-editor-style-details")).toContainText("Needs review");
+    await page.locator("#track-editor-genre").selectOption("Milonga");
+    await page.locator("#track-editor-save").click();
+    await expect(page.locator('[data-collection-id="style-review"]')).toHaveCount(0);
+    await expect(page.locator('[data-collection-id="general"]')).toHaveClass(/active/);
+    expect(await page.evaluate(id => window.tanda!.getTrackStyle(id), review.id))
+      .toMatchObject({ genre: "Milonga", user_style: "Milonga" });
+    expect(await page.evaluate(() => window.tanda!.listUnstyledTrackIds())).toEqual([]);
+  } finally {
+    await launched.close();
+  }
 });
 
 test("System and Playlist group related controls and use matching dropdown styling",async({},testInfo)=>{

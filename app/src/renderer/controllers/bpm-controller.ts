@@ -2,7 +2,7 @@ import { analysisValueSource, resolveAnalysisValue, roundBpm } from "../../share
 import type { AppApi } from "../../shared/types.js";
 import type { BpmStatus, BpmTrack, BpmPreference } from "../../shared/bpm.js";
 import { normalizeStyleValue } from "../../shared/style-analysis.js";
-import type { StyleTrack } from "../../shared/style-analysis.js";
+import type { StyleEngineStatus, StyleStatus, StyleTrack } from "../../shared/style-analysis.js";
 
 export const createBpmController = (options: {
   api:AppApi;
@@ -22,9 +22,79 @@ export const createBpmController = (options: {
   let polling=false;
   let configuring=false;
   let lastPermit:boolean|undefined;
+  let refreshedRevision:number|undefined;
   const input=document.querySelector<HTMLInputElement>("#track-editor-bpm")!;
   const styleInput=document.querySelector<HTMLSelectElement>("#track-editor-genre")!;
   const report=(error:unknown)=>options.error(t("analysisFailed",{message:error instanceof Error?error.message:String(error)}));
+  const engineLabel=document.querySelector<HTMLElement>("#style-engine-status");
+  const engineTest=document.querySelector<HTMLButtonElement>("#style-engine-test");
+  const translatedMessages=new Map<HTMLElement,()=>string>();
+  const showMessage=(element:HTMLElement,render:()=>string)=>{
+    translatedMessages.set(element,render);
+    element.textContent=render();
+  };
+  let engineReady=false;
+  const showEngine=(status:StyleEngineStatus|null)=>{
+    if(!status||!engineLabel)return;
+    engineReady=Boolean(status.version&&!status.error);
+    if(engineTest) engineTest.disabled=!status.filename;
+    showMessage(engineLabel,()=>status.filename
+      ? [status.version&&t("styleEngineInstalled",{version:status.version}),status.filename,
+        status.error?t("analysisFailed",{message:status.error}):engineReady&&t("bpmReady")].filter(Boolean).join(" · ")
+      : t("styleEngineUnconfigured"));
+    panels[1].render();
+  };
+  const checkEngine=(probe:()=>Promise<StyleEngineStatus|null>)=>void probe().then(showEngine).catch(report);
+  const engineBrowse=document.querySelector<HTMLButtonElement>("#style-engine-browse");
+  const engineTestResult=document.querySelector<HTMLElement>("#style-engine-test-result");
+  engineBrowse?.addEventListener("click",()=>{
+    if(engineTestResult) engineTestResult.hidden=true;
+    checkEngine(api.browseStyleEngine);
+  });
+  engineTest?.addEventListener("click",async()=>{
+    if(!engineTestResult)return;
+    engineTest.disabled=true;
+    if(engineBrowse) engineBrowse.disabled=true;
+    engineTestResult.hidden=false;
+    showMessage(engineTestResult,()=>t("styleEngineTesting"));
+    try {
+      const status=await api.testStyleEngine();
+      showEngine(status);
+      showMessage(engineTestResult,()=>status.error
+        ? t("styleEngineTestFailed",{message:status.error})
+        : status.version
+          ? t("styleEngineTestPassed",{version:status.version})
+          : t("styleEngineUnconfigured"));
+    } catch(error) {
+      showMessage(engineTestResult,()=>t("styleEngineTestFailed",{message:error instanceof Error?error.message:String(error)}));
+      engineTest.disabled=false;
+    } finally {
+      if(engineBrowse) engineBrowse.disabled=false;
+    }
+  });
+  if(engineLabel&&api.testStyleEngine) checkEngine(api.testStyleEngine);
+  for(const [id,page] of [["repo","repo"],["downloads","releases"]] as const) {
+    document.querySelector(`#style-engine-${id}`)?.addEventListener("click",()=>{
+      void api.openStyleEngineGitHub(page).catch(report);
+    });
+  }
+  const releaseCheck=document.querySelector<HTMLButtonElement>("#style-engine-check-release");
+  const releaseLabel=document.querySelector<HTMLElement>("#style-engine-release");
+  releaseCheck?.addEventListener("click",async()=>{
+    if(!releaseLabel)return;
+    releaseCheck.disabled=true;
+    releaseLabel.hidden=false;
+    try {
+      const release=await api.getStyleEngineRelease();
+      showMessage(releaseLabel,()=>release
+        ? [t("styleEngineAvailable",{version:release.version}),
+          !release.compatible&&t("styleEngineUnsupported"),
+          !release.hasDownloads&&t("styleEngineNoAssets")].filter(Boolean).join(" · ")
+        : t("styleEngineReleaseUnknown"));
+    } catch {
+      showMessage(releaseLabel,()=>t("styleEngineReleaseUnknown"));
+    } finally { releaseCheck.disabled=false; }
+  });
   const panels=(["bpm","style"] as const).map(kind=>{
     const enabled=document.querySelector<HTMLInputElement>(`#${kind}-enabled`)!;
     const preference=document.querySelector<HTMLSelectElement>(`#${kind}-preference`)!;
@@ -33,14 +103,26 @@ export const createBpmController = (options: {
     const analyse=document.querySelector<HTMLButtonElement>(`#${kind}-analyse`)!;
     const label=document.querySelector<HTMLElement>(`#${kind}-status`)!;
     const get=()=>kind==="bpm"?api.getBpmStatus():api.getStyleStatus();
-    let status:BpmStatus;
+    let status:BpmStatus|StyleStatus;
     const render=()=>{
       if(!status)return;
       enabled.checked=status.enabled;preference.value=status.preference;
-      pause.disabled=retry.disabled=analyse.disabled=!status.enabled;
+      const needsEngine=kind==="style"&&!!engineLabel&&!engineReady;
+      enabled.disabled=needsEngine&&!status.enabled;
+      preference.disabled=needsEngine;
+      pause.disabled=retry.disabled=analyse.disabled=!status.enabled||needsEngine;
+      if(kind==="style") {
+        const key=status.preference==="default-only"?"analysisUnstyled":"analysisAll";
+        analyse.setAttribute("data-i18n",key);
+        analyse.textContent=t(key);
+      }
       pause.textContent=t(status.paused?"bpmResume":"bpmPause");
       const state=!status.enabled?"analysisDisabled":status.paused?"bpmPaused":status.suspended?"bpmSuspended":status.running?"bpmRunning":"bpmReady";
-      label.textContent=t(state)+" · "+t("bpmProgress",{completed:status.completed,total:status.total,failed:status.failed});
+      const progress="queueProgress" in status
+        ? t("styleQueueProgress",status.queueProgress)
+        : t("bpmProgress",{completed:status.completed,total:status.total,failed:status.failed});
+      label.textContent=(needsEngine?"":t(state)+" · ")+progress;
+      if (status.pending) label.textContent += " · "+t("analysisQueued",{count:status.pending});
     };
     const action=(fn:()=>Promise<BpmStatus>)=>async()=>{
       if(configuring)return;configuring=true;
@@ -53,11 +135,11 @@ export const createBpmController = (options: {
     pause.addEventListener("click",action(()=>configure({...status,paused:!status.paused})));
     retry.addEventListener("click",action(()=>kind==="bpm"?api.retryBpm():api.retryStyle()));
     analyse.addEventListener("click",action(async()=>{
-      // Analyse is also an explicit request to resume a paused queue.
-      if(status.paused) await configure({...status,paused:false});
-      return kind==="bpm"?api.analyseBpm():api.analyseStyle();
+      // Apply the selected scope before resuming a paused queue.
+      const queued=await (kind==="bpm"?api.analyseBpm():api.analyseStyle());
+      return queued.paused?configure({...queued,paused:false}):queued;
     }));
-    return {get,status:()=>status,set:(next:BpmStatus)=>{status=next;render();}};
+    return {get,render,status:()=>status,set:(next:BpmStatus)=>{status=next;render();}};
   });
   const showDetails=<T>(kind:string,config:BpmStatus|undefined,imported:T|null,derived:T|null,user:T|null,error:string|null,manualActive:boolean)=>{
     if(!config)return;
@@ -94,6 +176,10 @@ export const createBpmController = (options: {
     showDetails("bpm",panels[0].status(),roundBpm(track?.user_bpm),roundBpm(track?.derived_bpm),user,track?.bpm_error??null,input.value !== baselineBpm || track?.bpm_override_active===1);
     showDetails("style",panels[1].status(),normalizeStyleValue(styleTrack?.imported_style),normalizeStyleValue(styleTrack?.derived_style),
       normalizeStyleValue(styleInput.value !== baselineStyle ? styleInput.value : null)||normalizeStyleValue(styleTrack?.user_style),styleTrack?.style_error??null,styleInput.value !== baselineStyle || styleTrack?.user_style_active===1);
+    if(styleTrack?.engine_label==="review") {
+      document.querySelector<HTMLElement>("#track-editor-style-details")!.textContent +=
+        " · "+t("styleEngineReview")+(styleTrack.engine_reason?" · "+styleTrack.engine_reason:"");
+    }
   };
   input.addEventListener("input",renderDetails);
   styleInput.addEventListener("change",renderDetails);
@@ -107,15 +193,21 @@ export const createBpmController = (options: {
     try {
       await api.permitBpm(options.permitted());
       const next=await Promise.all(panels.map(panel=>panel.get()));
-      const changed=next.some((value,i)=>panels[i].status()&&value.revision!==panels[i].status().revision);
       next.forEach((value,i)=>panels[i].set(value));
-      if(changed) {
+      const revision=Math.max(...next.map(value=>value.revision));
+      if(revision!==refreshedRevision) {
         await options.refresh();
+        refreshedRevision=revision;
         await refreshTrackDetails();
       }
     } catch(error){report(error);} finally{polling=false;}
   };
   return {
+    refreshLanguage(){
+      for(const [element,render] of translatedMessages) element.textContent=render();
+      panels.forEach(panel=>panel.render());
+      renderDetails();
+    },
     permissionChanged,
     async start(){await poll();window.setInterval(()=>{void poll();},2000);},
     async load(id:string){

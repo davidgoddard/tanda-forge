@@ -2574,6 +2574,14 @@ body.theme-dark-green .settings-panel {
   gap: 0.65rem;
 }
 
+#track-editor .modal-field label {
+  color: var(--muted);
+}
+
+#track-editor .modal-hint {
+  color: color-mix(in srgb, var(--muted) 92%, var(--panel-solid));
+}
+
 body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme-dark-classic) #track-editor .modal-card {
   background: var(--panel-solid);
   border-color: rgba(244, 247, 255, 0.92);
@@ -2632,6 +2640,7 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 
 .confirm-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.6rem;
 }
@@ -2645,7 +2654,7 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   font-weight: 600;
 }
 
-.confirm-actions .confirm-cancel {
+.confirm-actions :is(.confirm-cancel, .confirm-alternate) {
   background: transparent;
 }
 
@@ -2858,7 +2867,6 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 }
 
 .track-editor-path {
-  opacity: 0.78;
   font-size: 0.78rem;
   letter-spacing: 0.01em;
   overflow-wrap: anywhere;
@@ -4560,9 +4568,41 @@ body:has(.audio-similarity-page.open) #track-editor.open { z-index: 140; }
 .settings-analysis-panels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
+  gap: 1.25rem;
+  align-items: start;
 }
-.settings-analysis-panels > .settings-group { min-width: 0; }
+.settings-analysis-panels > .settings-group {
+  min-width: 0;
+  padding: 1.25rem;
+  gap: 1rem;
+}
+.settings-analysis-panels .settings-group-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.settings-analysis-panels .settings-field,
+.analysis-engine {
+  gap: 0.65rem;
+}
+.settings-analysis-panels .settings-inline {
+  flex-wrap: wrap;
+}
+.analysis-queue p,
+.analysis-engine p,
+.analysis-engine h5 {
+  margin: 0;
+}
+.analysis-queue p,
+.analysis-engine p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.analysis-engine {
+  display: grid;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1rem;
+}
 .track-editor-analysis-label {
   display: flex;
   align-items: baseline;

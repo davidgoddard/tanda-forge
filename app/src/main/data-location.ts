@@ -4,6 +4,7 @@ import path from "path";
 
 type DataLocationConfig = {
   dataRoot?: string;
+  tangoAudioEngine?: string;
 };
 
 const CONFIG_FILE = "tanda-player-config.json";
@@ -28,6 +29,16 @@ const writeConfig = (config: DataLocationConfig) => {
   try {
     fs.writeFileSync(getConfigPath(), JSON.stringify(config, null, 2));
   } catch {}
+};
+
+// Executable trust is local to the app profile. Library restores cannot set it.
+export const getTangoAudioEnginePath = () => {
+  const filename = readConfig()?.tangoAudioEngine;
+  return typeof filename === "string" && path.isAbsolute(filename) ? filename : null;
+};
+
+export const setTangoAudioEnginePath = (filename: string) => {
+  fs.writeFileSync(getConfigPath(), JSON.stringify({ ...readConfig(), tangoAudioEngine: filename }, null, 2));
 };
 
 const getDefaultDataRoot = () => app.getPath("userData");
@@ -82,7 +93,7 @@ export const getDataRoot = () => {
     const legacyRoot = resolveLegacyDataRoot(app.getPath("appData"));
     if (legacyRoot) {
       cachedDataRoot = legacyRoot;
-      writeConfig({ dataRoot: legacyRoot });
+      writeConfig({ ...readConfig(), dataRoot: legacyRoot });
     } else {
       cachedDataRoot = getDefaultDataRoot();
     }
@@ -97,7 +108,7 @@ export const setDataRoot = (selectedPath: string | null) => {
   const defaultRoot = getDefaultDataRoot();
   if (!selectedPath) {
     cachedDataRoot = defaultRoot;
-    writeConfig({});
+    writeConfig({ ...readConfig(), dataRoot: undefined });
     fs.mkdirSync(cachedDataRoot, { recursive: true });
     return cachedDataRoot;
   }
@@ -107,7 +118,7 @@ export const setDataRoot = (selectedPath: string | null) => {
   }
   fs.mkdirSync(target, { recursive: true });
   cachedDataRoot = target;
-  writeConfig({ dataRoot: target });
+  writeConfig({ ...readConfig(), dataRoot: target });
   return target;
 };
 

@@ -1635,7 +1635,6 @@
                       <input type="checkbox" id="bpm-enabled" />
                       <span data-i18n="bpmEnable">Enable automatic BPM analysis</span>
                     </label>
-                    <p data-i18n="analysisHelp">Enable for future imports. Analyse all tracks to process or reanalyse the existing library. Disabling stops analysis and retains values.</p>
                   </div>
                   <div class="settings-field wide">
                     <label for="bpm-preference" data-i18n="bpmPreference">Which BPM should Tanda Forge use?</label>
@@ -1644,6 +1643,8 @@
                       <option value="default-only" data-i18n="analysisDefaultOnly">Default only</option>
                       <option value="derived-only" data-i18n="analysisAlways">Always use derived BPM</option>
                     </select>
+                  </div>
+                  <div class="settings-field wide analysis-queue">
                     <div class="settings-inline">
                       <button id="bpm-analyse" data-i18n="analysisAll">Analyse all tracks</button>
                       <button id="bpm-pause" data-i18n="bpmPause">Pause analysis</button>
@@ -1657,24 +1658,41 @@
               <section class="settings-group" id="style-settings">
                 <h4 data-i18n="systemGroupStyle">Style</h4>
                 <div class="settings-group-grid">
+                  <div class="wide analysis-engine">
+                    <h5>Tango Audio Engine</h5>
+                    <p id="style-engine-status" role="status"></p>
+                    <div class="settings-inline">
+                      <button type="button" id="style-engine-browse" data-i18n="styleEngineBrowse">Choose executable…</button>
+                      <button type="button" id="style-engine-test" data-i18n="styleEngineTest" disabled></button>
+                    </div>
+                    <p id="style-engine-test-result" role="status" hidden></p>
+                    <p id="style-engine-release" role="status" hidden></p>
+                    <div class="settings-inline">
+                      <button type="button" id="style-engine-repo" data-i18n="styleEngineGitHub"></button>
+                      <button type="button" id="style-engine-downloads" data-i18n="styleEngineDownloads"></button>
+                      <button type="button" id="style-engine-check-release" data-i18n="styleEngineCheckRelease"></button>
+                    </div>
+                  </div>
                   <div class="settings-field wide">
                     <label class="settings-checkbox" for="style-enabled">
-                      <input type="checkbox" id="style-enabled" />
+                      <input type="checkbox" id="style-enabled" disabled />
                       <span data-i18n="styleEnable">Enable automatic style analysis</span>
                     </label>
-                    <p data-i18n="analysisHelp">Enable for future imports. Analyse all tracks to process or reanalyse the existing library. Disabling stops analysis and retains values.</p>
                   </div>
                   <div class="settings-field wide">
                     <label for="style-preference" data-i18n="stylePreference">Which style should Tanda Forge use?</label>
-                    <select id="style-preference">
+                    <select id="style-preference" disabled>
                       <option value="prefer-user" data-i18n="analysisUserPreferred">User preferred</option>
                       <option value="default-only" data-i18n="analysisDefaultOnly">Default only</option>
-                      <option value="derived-only" data-i18n="analysisAlways">Always use derived BPM</option>
+                      <option value="derived-only" data-i18n="styleAnalysisAlways">Confirmed, then derived</option>
                     </select>
+                  </div>
+                  <div class="settings-field wide analysis-queue">
                     <div class="settings-inline">
                       <button id="style-analyse" data-i18n="analysisAll">Analyse all tracks</button>
                       <button id="style-pause" data-i18n="bpmPause">Pause analysis</button>
                       <button id="style-retry" data-i18n="bpmRetry">Retry unsuccessful tracks</button>
+                      <button type="button" id="style-open-review" data-i18n="styleEngineOpenReview" disabled>Review</button>
                     </div>
                     <p id="style-status" role="status" aria-live="polite"></p>
                   </div>

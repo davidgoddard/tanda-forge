@@ -10,6 +10,7 @@ const effectiveSql = `case (select preference from style_analysis_config where i
 export const ensureStyleAnalysisSchema = (db: Database.Database) => {
   db.transaction(() => {
     const columns = new Set((db.prepare("pragma table_info(tracks)").all() as {name:string}[]).map(c=>c.name));
+    if (!columns.has("style_engine_result")) db.exec("alter table tracks add column style_engine_result text");
     for (const [name,type] of Object.entries({imported_style:"text",user_style:"text",derived_style:"text",style_analysis_key:"text",style_error:"text",style_analyzed_at:"text",style_pending:"integer not null default 0",user_style_active:"integer not null default 1"})) {
       if (!columns.has(name)) db.exec(`alter table tracks add column ${name} ${type}`);
     }
@@ -49,7 +50,7 @@ export const ensureStyleAnalysisSchema = (db: Database.Database) => {
       end;
       create trigger style_file_changed after update of file_hash,file_size,file_mtime_ms on tracks
       when new.file_hash is not old.file_hash or new.file_size is not old.file_size or new.file_mtime_ms is not old.file_mtime_ms begin
-        update tracks set derived_style=null,style_analysis_key=null,style_error=null,
+        update tracks set derived_style=null,style_analysis_key=null,style_error=null,style_engine_result=null,
           style_pending=(select enabled from style_analysis_config where id=1) where id=new.id;
       end;
       update style_analysis_config set internal_write=1 where id=1;
@@ -68,19 +69,16 @@ export const setStyleConfig = (db: Database.Database, config: StyleConfig) => {
   if (typeof config.enabled !== "boolean" || typeof config.paused !== "boolean" ||
     !["prefer-user","derived-only","default-only"].includes(config.preference)) throw Error("Invalid style analysis settings");
   db.transaction(() => {
-    const previous = getStyleConfig(db);
-    // Enabling Always starts a new derived baseline.
-    // Mode changes, pause/resume and reanalysis retain later manual choices.
-    const reset = config.preference === "derived-only" && !previous.enabled && config.enabled;
     db.prepare("update style_analysis_config set enabled=?,preference=?,configured=1,paused=?,internal_write=1 where id=1")
       .run(+config.enabled,config.preference,+config.paused);
-    if (reset) db.exec("update tracks set user_style_active=0");
     db.exec(`update tracks set genre=${effectiveSql} where genre is not (${effectiveSql})`);
     db.exec("update style_analysis_config set internal_write=0 where id=1");
   })();
 };
 export const getTrackStyle = (db: Database.Database,id:string): StyleTrack | null =>
-  (db.prepare("select imported_style,user_style,derived_style,user_style_active,genre,style_error,style_analysis_key from tracks where id=?").get(id) as StyleTrack) ?? null;
+  (db.prepare(`select imported_style,user_style,derived_style,user_style_active,genre,style_error,style_analysis_key,
+    json_extract(style_engine_result,'$.label') as engine_label,
+    json_extract(style_engine_result,'$.reason') as engine_reason from tracks where id=?`).get(id) as StyleTrack) ?? null;
 export const saveTrackStyle = (db: Database.Database,id:string,style:string|null) => {
   const value = normalizeStyleValue(style);
   if (value) db.prepare("update tracks set user_style=?,user_style_active=1 where id=?").run(value,id);

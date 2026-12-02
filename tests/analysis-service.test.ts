@@ -24,7 +24,8 @@ const database=()=>{
   const filename=path.join(directory,"track.wav");fs.writeFileSync(filename,"audio");
   const file=path.join(directory,"test.db");
   const execute=(sql:string)=>execFileSync("sqlite3",["-json",file,sql],{encoding:"utf8"}).trim();
-  const bind=(sql:string,values:unknown[])=>{let i=0;return sql.replace(/\?/g,()=>{
+  const bind=(sql:string,values:unknown[])=>{let i=0;return sql.replace(/'(?:[^']|'')*'|\?/g,(token)=>{
+    if(token!=="?") return token;
     const value=values[i++];return value==null?"null":typeof value==="number"?String(value):`'${String(value).replace(/'/g,"''")}'`;
   });};
   const db:any={exec:(sql:string)=>execute(sql),transaction:(fn:()=>unknown)=>fn,prepare:(sql:string)=>({
@@ -33,6 +34,7 @@ const database=()=>{
     get:(...values:unknown[])=>JSON.parse(execute(bind(sql,values))||"[]")[0],
   })};
   db.exec(`create table library_roots(id text,kind text); insert into library_roots values('music','music'),('cortina','cortina');
+    create table hidden_tracks(track_id text);
     create table tracks(id text primary key,root_id text,full_path text,bpm real,genre text,file_hash text,file_size integer,file_mtime_ms integer,deleted_at text,created_at text);
     create table styles(name text,normalized text unique);create table style_aliases(style_name text,alias_normalized text);`);
   ensureBpmSchema(db);ensureStyleAnalysisSchema(db);
@@ -40,13 +42,96 @@ const database=()=>{
   return db;
 };
 const config={enabled:true,preference:"prefer-user" as const,configured:true,paused:false};
+const serviceFor=(db:any,blocked=()=>false)=>new BpmService(()=>db,()=>"ffmpeg",blocked,()=>{},
+  ()=>"/engine",async()=>{
+    workerState.calls.push({style:true});
+    workerState.beforeReply?.();
+    const result=workerState.result;
+    if(result.error) throw Error(result.error);
+    return {schema:1,engineVersion:"0.52.0",modelVersion:"test",
+      reportedBpm:result.bpm,label:result.style.toLowerCase(),reason:"test"};
+  });
 beforeEach(()=>{vi.useFakeTimers();workerState.calls=[];workerState.result={bpm:64,style:"Vals",warnings:[]};workerState.beforeReply=undefined;});
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();directories.splice(0).forEach(dir=>fs.rmSync(dir,{recursive:true,force:true}));});
 
 describe("shared playback-safe analysis queue",()=>{
+  it("replaces the style queue with visible unstyled music and keeps the BPM queue",async()=>{
+    const db=database();
+    setStyleConfig(db,{...config,preference:"default-only"});
+    db.exec(`insert into tracks(id,root_id,full_path,file_hash,genre,deleted_at)
+      select 'b','music',full_path,'b','?',null from tracks where id='a';
+      insert into tracks(id,root_id,genre) values ('hidden','music',null),('cortina','cortina',null);
+      insert into hidden_tracks values('hidden');
+      update tracks set bpm_pending=3,style_pending=2,style_analysis_key='previous-run' where id='a';`);
+    const service=serviceFor(db);
+    service.analyse("style");
+    expect(service.status("style").queueProgress).toEqual({processed:0,total:1,failed:0});
+    expect(db.prepare("select id,style_pending,bpm_pending from tracks order by id").all()).toEqual([
+      {id:"a",style_pending:0,bpm_pending:3}, {id:"b",style_pending:1,bpm_pending:0},
+      {id:"cortina",style_pending:0,bpm_pending:0}, {id:"hidden",style_pending:0,bpm_pending:0},
+    ]);
+    service.permit(true);
+    await service.tick();
+    expect(workerState.calls).toHaveLength(1);
+    expect(db.prepare("select id,genre from tracks where id in ('a','b') order by id").all())
+      .toEqual([{id:"a",genre:"Tango"},{id:"b",genre:"Waltz"}]);
+    expect(service.status("style").queueProgress).toEqual({processed:1,total:1,failed:0});
+    expect(service.status("style").completed).toBe(2);
+    service.stop();
+  });
+  it("runs eight engine jobs, refills freed slots, and cancels active jobs",async()=>{
+    const db=database();
+    setStyleConfig(db,config);
+    const directory=directories[directories.length-1];
+    const files=Array.from({length:10},(_,index)=>path.join(directory,`job-${index}.wav`));
+    db.exec("delete from tracks");
+    files.forEach((file,index)=>{
+      fs.writeFileSync(file,"audio");
+      db.prepare("insert into tracks(id,root_id,full_path,file_hash,created_at) values(?,'music',?,'hash','now')")
+        .run(String(index),file);
+    });
+    const jobs=new Map<string,{signal:AbortSignal; finish:()=>void}>();
+    const service=new BpmService(()=>db,()=>"ffmpeg",()=>false,()=>{},()=>"/engine",
+      (_engine,file,_ffmpeg,signal)=>new Promise((resolve,reject)=>{
+        expect(jobs.has(file)).toBe(false);
+        jobs.set(file,{signal,finish:()=>resolve({
+          schema:1,engineVersion:"0.52.0",modelVersion:"test",reportedBpm:64,label:"tango",reason:"test",
+        })});
+        signal.addEventListener("abort",()=>reject(new Error("cancelled")),{once:true});
+      }));
+    service.permit(true);
+    const first=service.tick();
+    await vi.waitFor(()=>expect(jobs.size).toBe(8));
+    await service.tick();
+    expect(jobs.size).toBe(8);
+    jobs.get(files[0])!.finish();
+    await vi.waitFor(()=>expect(jobs.size).toBe(9));
+    service.permit(false);
+    jobs.get(files[1])!.finish();
+    await vi.waitFor(()=>expect(service.status("style").completed).toBe(2));
+    await service.tick();
+    expect(jobs.size).toBe(9);
+    service.stop();
+    await first;
+    expect([...jobs.values()].filter(job=>job.signal.aborted)).toHaveLength(7);
+    expect(service.status("style")).toMatchObject({completed:2,failed:0,pending:8});
+  });
+  it("records Review as completed and retains confirmed style",async()=>{
+    const db=database();
+    setStyleConfig(db,config);
+    db.exec("update tracks set user_style='Milonga' where id='a'");
+    const service=serviceFor(db);
+    workerState.result={bpm:64,style:"Review"};
+    service.permit(true);service.analyse("style");
+    await service.tick();
+    expect(service.status("style")).toMatchObject({completed:1,failed:0,pending:0});
+    expect(db.prepare("select derived_style,genre,json_extract(style_engine_result,'$.label') as label from tracks where id='a'").get())
+      .toEqual({derived_style:null,genre:"Milonga",label:"review"});
+    service.stop();
+  });
   it("waits for Analyse for existing files, honours the playback lease and maintenance, and shares work",async()=>{
     const db=database();setBpmConfig(db,config);setStyleConfig(db,config);
-    let blocked=false;const service=new BpmService(()=>db,()=>"ffmpeg",()=>blocked);
+    let blocked=false;const service=serviceFor(db,()=>blocked);
     service.permit(true);await service.tick();expect(workerState.calls).toHaveLength(0);
     service.analyse();service.analyse("style");service.permit(false);
     await service.tick();expect(workerState.calls).toHaveLength(0);
@@ -60,7 +145,7 @@ describe("shared playback-safe analysis queue",()=>{
   it("runs style independently without writing BPM and excludes deleted files and cortinas",async()=>{
     const db=database();setStyleConfig(db,config);
     db.exec("insert into tracks(id,root_id) values('c','cortina'); insert into tracks(id,root_id,deleted_at) values('d','music','deleted')");
-    const service=new BpmService(()=>db,()=>"ffmpeg",()=>false);service.permit(true);service.analyse("style");
+    const service=serviceFor(db);service.permit(true);service.analyse("style");
     await service.tick();await service.tick();
     expect(workerState.calls).toHaveLength(1);
     expect(db.prepare("select bpm,derived_bpm,genre from tracks where id='a'").get()).toEqual({bpm:66,derived_bpm:null,genre:"Waltz"});
@@ -68,7 +153,7 @@ describe("shared playback-safe analysis queue",()=>{
   });
   it("does not consume a newer reanalysis request with a result already in flight",async()=>{
     const db=database();setStyleConfig(db,config);
-    const service=new BpmService(()=>db,()=>"ffmpeg",()=>false);service.permit(true);service.analyse("style");
+    const service=serviceFor(db);service.permit(true);service.analyse("style");
     workerState.beforeReply=()=>service.analyse("style");await service.tick();
     expect(db.prepare("select derived_style,style_pending from tracks where id='a'").get()).toEqual({derived_style:null,style_pending:2});
     workerState.beforeReply=undefined;await service.tick();
@@ -77,12 +162,14 @@ describe("shared playback-safe analysis queue",()=>{
   it("clears previous derived results on failure, retains manual values, and retries explicitly",async()=>{
     const db=database();setBpmConfig(db,config);setStyleConfig(db,config);
     db.exec("update tracks set bpm_override=72,user_style='Milonga',derived_bpm=64,derived_style='Waltz'");
-    const service=new BpmService(()=>db,()=>"ffmpeg",()=>false);service.permit(true);service.analyse();service.analyse("style");
+    const service=serviceFor(db);service.permit(true);service.analyse();service.analyse("style");
     workerState.result={error:"Invalid audio"};await service.tick();
-    expect(db.prepare("select bpm,genre,derived_bpm,derived_style from tracks where id='a'").get()).toEqual({bpm:72,genre:"Milonga",derived_bpm:null,derived_style:null});
-    expect(service.status().failed).toBe(1);expect(service.status("style").failed).toBe(1);
-    await service.tick();expect(workerState.calls).toHaveLength(1);
+    expect(db.prepare("select bpm,genre,derived_bpm,derived_style from tracks where id='a'").get()).toEqual({bpm:72,genre:"Milonga",derived_bpm:64,derived_style:null});
+    expect(service.status("style").failed).toBe(1);
+    expect(service.status("style").queueProgress).toEqual({processed:1,total:1,failed:1});
+    await service.tick();expect(workerState.calls).toHaveLength(2);
     workerState.result={bpm:65,style:"Tango"};service.retry();service.retry("style");await service.tick();
+    expect(service.status("style").queueProgress).toEqual({processed:1,total:1,failed:0});
     expect(service.status().failed).toBe(0);expect(service.status("style").completed).toBe(1);
     expect(db.prepare("select bpm,genre from tracks where id='a'").get()).toEqual({bpm:72,genre:"Milonga"});service.stop();
   });

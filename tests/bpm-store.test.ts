@@ -68,9 +68,9 @@ describe("independent audio analysis sources",()=>{
     saveTrackBpm(db,"a",70);saveTrackStyle(db,"a","Milonga");
     setBpmConfig(db,config);setStyleConfig(db,config);
     expect(getTrackBpm(db,"a")).toMatchObject({bpm:null,bpm_override:70,bpm_override_active:0});
-    expect(getTrackStyle(db,"a")).toMatchObject({genre:null,user_style:"Milonga",user_style_active:0});
+    expect(getTrackStyle(db,"a")).toMatchObject({genre:"Milonga",user_style:"Milonga",user_style_active:1});
     db.exec("update tracks set derived_bpm=65,derived_style='Waltz' where id='a'");
-    expect(getTrackBpm(db,"a")?.bpm).toBe(65);expect(getTrackStyle(db,"a")?.genre).toBe("Waltz");
+    expect(getTrackBpm(db,"a")?.bpm).toBe(65);expect(getTrackStyle(db,"a")?.genre).toBe("Milonga");
     // Deliberately selecting the same retained value also reinstates it.
     saveTrackBpm(db,"a",70);saveTrackStyle(db,"a","Milonga");
     db.exec("update tracks set derived_bpm=66,derived_style='Tango' where id='a'");
@@ -85,7 +85,7 @@ describe("independent audio analysis sources",()=>{
     expect(getTrackBpm(db,"a")?.bpm).toBe(70);
     setBpmConfig(db,config);setStyleConfig(db,config);
     expect(getTrackBpm(db,"a")).toMatchObject({bpm:66,bpm_override:70,bpm_override_active:0});
-    expect(getTrackStyle(db,"a")).toMatchObject({genre:"Tango",user_style:"Milonga",user_style_active:0});
+    expect(getTrackStyle(db,"a")).toMatchObject({genre:"Milonga",user_style:"Milonga",user_style_active:1});
     setBpmConfig(db,{...config,preference:"prefer-user"});setStyleConfig(db,{...config,preference:"prefer-user"});
     expect(getTrackBpm(db,"a")?.bpm).toBe(70);expect(getTrackStyle(db,"a")?.genre).toBe("Milonga");
   });
