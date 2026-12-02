@@ -9,17 +9,21 @@ import {
 } from "../app/src/main/release-check";
 
 describe("release check", () => {
-  it("reads the public engine release and reports whether assets are listed", async () => {
+  it("finds published engine pre-releases with assets and excludes drafts", async () => {
     const fetchImpl = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ tag_name: "v0.52.0", assets: [{ name: "engine.zip" }] }),
+      json: async () => [
+        { tag_name: "v0.53.0", draft: true },
+        { tag_name: "v0.51.0", draft: false, assets: [] },
+        { tag_name: "v0.52.0", draft: false, prerelease: true, assets: [{ name: "engine.zip" }] },
+      ],
     }));
     await expect(getEngineRelease("0.5.4", fetchImpl)).resolves.toEqual({ version: "0.52.0", hasDownloads: true });
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases/latest", expect.anything(),
+      "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases", expect.anything(),
     );
     await expect(getEngineRelease("0.5.4", async () => ({
-      ok: true, json: async () => ({ tag_name: "v0.52.0", assets: [] }),
+      ok: true, json: async () => [{ tag_name: "v0.52.0", assets: [] }],
     }))).resolves.toEqual({ version: "0.52.0", hasDownloads: false });
     await expect(getEngineRelease("0.5.4", async () => ({
       ok: false, json: async () => ({}),

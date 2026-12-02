@@ -143,12 +143,21 @@ const fetchJson = async <T>(
 };
 
 export const getEngineRelease = async (appVersion: string, fetchImpl: FetchLike = fetch) => {
-  const release = await fetchJson<GithubReleasePayload & { assets?: unknown }>(
-    fetchImpl, "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases/latest",
+  // GitHub's /releases/latest endpoint excludes published pre-releases.
+  const releases = await fetchJson<Array<GithubReleasePayload & { draft?: unknown; assets?: unknown }>>(
+    fetchImpl, "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases",
     appVersion, AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   );
-  const version = extractReleaseVersion(asString(release?.tag_name));
-  return version ? { version, hasDownloads: Array.isArray(release?.assets) && release.assets.length > 0 } : null;
+  if (!Array.isArray(releases)) return null;
+  let latest: { version: string; hasDownloads: boolean } | null = null;
+  for (const release of releases) {
+    if (!release || release.draft === true) continue;
+    const version = extractReleaseVersion(asString(release.tag_name));
+    if (version && (!latest || compareReleaseVersions(version, latest.version) > 0)) {
+      latest = { version, hasDownloads: Array.isArray(release.assets) && release.assets.length > 0 };
+    }
+  }
+  return latest;
 };
 
 const chooseLatestCandidate = (candidates: RemoteVersionCandidate[]) =>
