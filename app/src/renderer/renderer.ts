@@ -20,6 +20,7 @@ import { queryRendererElements } from "./modules/renderer-elements.js";
 import { createConfirmationDialog } from "./modules/confirmation-dialog.js";
 import { createChoiceDialogs } from "./modules/choice-dialogs.js";
 import { createClearDialogs } from "./modules/clear-dialogs.js";
+import { buildTrackSecondaryText, visibleTrackMetadata } from "./modules/track-metadata-view.js";
 import { createBpmController } from "./controllers/bpm-controller.js";
 import { matchesRating, normalizeRatingFilter, type RatingFilter, type RatingSnapshot } from "../shared/rating-filter.js";
 import {
@@ -551,7 +552,6 @@ const {
 
 let allowAppClose = false;
 let releaseUpdatePromptShown = false;
-
 const libraryWorkflowSteps = Array.from(
   document.querySelectorAll<HTMLElement>("#library-workflow .library-workflow-step"),
 );
@@ -572,6 +572,10 @@ const libraryWorkflowPanels = new Map<
   [
     "roots",
     document.querySelector<HTMLDivElement>("#library-workflow-panel-roots"),
+  ],
+  [
+    "styles",
+    document.querySelector<HTMLDivElement>("#library-workflow-panel-styles"),
   ],
   [
     "legacy-styles",
@@ -921,12 +925,14 @@ const CLIPBOARD_TOP_ID = "top";
 const CLIPBOARD_LEAST_ID = "least";
 const CLIPBOARD_AVAILABLE_ID = "available";
 const CLIPBOARD_UNSTYLED_ID = "unstyled";
+const CLIPBOARD_STYLE_REVIEW_ID = "style-review";
 const READ_ONLY_CLIPBOARD_COLLECTION_IDS = [
   CLIPBOARD_NEW_ID,
   CLIPBOARD_TOP_ID,
   CLIPBOARD_LEAST_ID,
   CLIPBOARD_AVAILABLE_ID,
   CLIPBOARD_UNSTYLED_ID,
+  CLIPBOARD_STYLE_REVIEW_ID,
 ] as const;
 const DEFAULT_NEW_LIMIT = 100;
 const SMART_COLLECTION_LIMIT = 100;
@@ -955,6 +961,7 @@ let playCounts: PlayCounts = { tracks: {}, tandas: {} };
 let allTracksForSmartCollections: TrackRow[] | null = null;
 let allTandasForSmartCollections: TandaDraft[] | null = null;
 let unstyledTrackIds: string[] = [];
+let styleReviewTrackIds: string[] = [];
 let orchestraRegistry: OrchestraRegistryEntry[] = [];
 let orchestraAliasIndex = new Map<string, string>();
 let orchestraFilterText = "";
@@ -1139,6 +1146,7 @@ const DEFAULT_PLAYLIST_SEQUENCE = "3t 3t 3w 3t 3t 3m";
 const DEFAULT_STYLE_FAMILIES =
   "T=Tango:Traditional, Contemporary, Alternative, Electro\nW=Waltz:Traditional, Contemporary, Alternative, Electro\nM=Milonga:Traditional, Contemporary, Alternative, Electro\nO=Other";
 const DEFAULT_PLAYLIST_START_TIME = "14:00";
+const SKIPPED_RELEASE_VERSION_KEY = "tanda-skipped-release-version";
 const getLanguage = () =>
   (localStorage.getItem("tanda-language") as LanguageKey) || "en";
 let appVersion = "—";
@@ -4692,10 +4700,12 @@ const maybeShowReleaseUpdatePopup = async () => {
   }
   try {
     const update = await window.tanda.getReleaseUpdateInfo();
-    if (!update || releaseUpdatePromptShown) {
+    if (!update || releaseUpdatePromptShown ||
+      localStorage.getItem(SKIPPED_RELEASE_VERSION_KEY) === update.latestVersion) {
       return;
     }
     releaseUpdatePromptShown = true;
+    let skipVersion = false;
     const openReleasePage = await showConfirmModal(
       t("releaseUpdateMessage", {
         version: update.latestVersion,
@@ -4704,8 +4714,10 @@ const maybeShowReleaseUpdatePopup = async () => {
       {
         title: t("releaseUpdateTitle"),
         cancelLabel: t("releaseUpdateLater"),
+        alternate: { label: t("releaseUpdateSkip"), select: () => { skipVersion = true; } },
       },
     );
+    if (skipVersion) localStorage.setItem(SKIPPED_RELEASE_VERSION_KEY, update.latestVersion);
     if (!openReleasePage) {
       return;
     }
@@ -6046,7 +6058,8 @@ const renderTrackRow = (
     track.notes,
   ]);
   secondary.title = secondary.textContent;
-  details.append(primary, secondary);
+  details.appendChild(primary);
+  if (secondary.textContent) details.appendChild(secondary);
   row.append(details, actions);
   attachRowDrag(row, track, context);
   return row;
@@ -7092,6 +7105,9 @@ const getCollectionContentIds = async (collectionId: string) => {
   }
   if (collectionId === CLIPBOARD_UNSTYLED_ID) {
     return { trackIds: unstyledTrackIds, tandaIds: [] };
+  }
+  if (collectionId === CLIPBOARD_STYLE_REVIEW_ID) {
+    return { trackIds: styleReviewTrackIds, tandaIds: [] };
   }
   return buildAvailableCollectionIds();
 };
@@ -11904,7 +11920,8 @@ const isReadOnlyCollectionId = (id: string) =>
   id === CLIPBOARD_TOP_ID ||
   id === CLIPBOARD_LEAST_ID ||
   id === CLIPBOARD_AVAILABLE_ID ||
-  id === CLIPBOARD_UNSTYLED_ID;
+  id === CLIPBOARD_UNSTYLED_ID ||
+  id === CLIPBOARD_STYLE_REVIEW_ID;
 
 const isPinnedCollectionId = (id: string) =>
   id === "general" ||
@@ -11912,7 +11929,8 @@ const isPinnedCollectionId = (id: string) =>
   id === CLIPBOARD_TOP_ID ||
   id === CLIPBOARD_LEAST_ID ||
   id === CLIPBOARD_AVAILABLE_ID ||
-  id === CLIPBOARD_UNSTYLED_ID;
+  id === CLIPBOARD_UNSTYLED_ID ||
+  id === CLIPBOARD_STYLE_REVIEW_ID;
 
 const defaultCollectionNames = () =>
   (Object.keys(translations) as LanguageKey[]).map(
@@ -12056,22 +12074,31 @@ const ensureUnstyledCollection = () => {
 const refreshUnstyledCollection = async () => {
   if (!window.tanda) return;
   try {
-    unstyledTrackIds = await window.tanda.listUnstyledTrackIds();
+    [unstyledTrackIds, styleReviewTrackIds] = await Promise.all([
+      window.tanda.listUnstyledTrackIds(), window.tanda.listStyleReviewTrackIds(),
+    ]);
   } catch {
     return;
   }
-  if (unstyledTrackIds.length > 0) {
-    ensureUnstyledCollection();
-  } else {
-    clipboardCollections = clipboardCollections.filter(
-      (collection) => collection.id !== CLIPBOARD_UNSTYLED_ID,
-    );
-    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-      (id) => id !== CLIPBOARD_UNSTYLED_ID,
-    );
-    if (activeClipboardCollectionId === CLIPBOARD_UNSTYLED_ID) {
+  const removeEmptyCollection = (id: string) => {
+    clipboardCollections = clipboardCollections.filter(collection => collection.id !== id);
+    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(included => included !== id);
+    if (activeClipboardCollectionId === id) {
       activeClipboardCollectionId = getGeneralCollection()?.id ?? "general";
     }
+  };
+  if (unstyledTrackIds.length > 0) ensureUnstyledCollection();
+  else removeEmptyCollection(CLIPBOARD_UNSTYLED_ID);
+
+  const hasReviewTracks = styleReviewTrackIds.length > 0;
+  const reviewButton = document.querySelector<HTMLButtonElement>("#style-open-review");
+  if (reviewButton) reviewButton.disabled = !hasReviewTracks;
+  if (hasReviewTracks) {
+    const review = clipboardCollections.find(collection => collection.id === CLIPBOARD_STYLE_REVIEW_ID);
+    if (review) review.name = t("styleEngineReview");
+    else clipboardCollections.push({ id: CLIPBOARD_STYLE_REVIEW_ID, name: t("styleEngineReview"), trackIds: [], tandaIds: [] });
+  } else {
+    removeEmptyCollection(CLIPBOARD_STYLE_REVIEW_ID);
   }
   saveClipboardCollections();
 };
@@ -12156,7 +12183,8 @@ const collectionIsSmart = (collectionId: string) =>
   collectionId === CLIPBOARD_TOP_ID ||
   collectionId === CLIPBOARD_LEAST_ID ||
   collectionId === CLIPBOARD_AVAILABLE_ID ||
-  collectionId === CLIPBOARD_UNSTYLED_ID;
+  collectionId === CLIPBOARD_UNSTYLED_ID ||
+  collectionId === CLIPBOARD_STYLE_REVIEW_ID;
 
 const saveClipboardCollections = () => {
   localStorage.setItem(
@@ -12308,6 +12336,7 @@ const renderClipboardCollections = () => {
   clipboardCollectionsTabs.innerHTML = "";
   clipboardCollectionsInclude.innerHTML = "";
   clipboardCollections.forEach((collection) => {
+    if (collection.id === CLIPBOARD_STYLE_REVIEW_ID && styleReviewTrackIds.length === 0) return;
     const button = document.createElement("button");
     button.textContent = collection.name;
     button.classList.toggle(
@@ -12319,6 +12348,12 @@ const renderClipboardCollections = () => {
     button.addEventListener("click", () => {
       if (collection.id === CLIPBOARD_UNSTYLED_ID && selectedStyles.length > 0) {
         selectedStyles = [];
+        void loadStyles();
+      }
+      if (collection.id === CLIPBOARD_STYLE_REVIEW_ID) {
+        selectedStyles = [];
+        setClipboardFilterTextState("");
+        if (clipboardFilterInput) clipboardFilterInput.value = "";
         void loadStyles();
       }
       activeClipboardCollectionId = collection.id;
@@ -13316,7 +13351,7 @@ const mountLibraryWorkflowPanels = () => {
   const legacyStylesPanel = libraryWorkflowPanels.get("legacy-styles");
   if (legacyStylesPanel) {
     if (styleFamiliesSection) {
-      legacyStylesPanel.appendChild(styleFamiliesSection);
+      libraryWorkflowPanels.get("styles")?.appendChild(styleFamiliesSection);
     }
     if (legacyStyleReviewSection) {
       legacyStylesPanel.appendChild(legacyStyleReviewSection);
@@ -13369,6 +13404,7 @@ const renderLibraryWorkflow = () => {
   const state = {
     hasMusicRoot: libraryWorkflowRoots.some((root) => root.kind === "music"),
     hasCortinaRoot: libraryWorkflowRoots.some((root) => root.kind === "cortina"),
+    stylesDefined: localStorage.getItem("tanda-styles-defined") === "1" || libraryWorkflowAnalysisCompleted || libraryWorkflowLegacyImported,
     legacyDetected: Boolean(legacyImportRootPath),
     legacyStylesReviewed: libraryWorkflowLegacyStylesReviewed,
     legacyImported: libraryWorkflowLegacyImported,
@@ -13383,6 +13419,7 @@ const renderLibraryWorkflow = () => {
   libraryWorkflowInitialExpansionApplied = true;
   const workflow = deriveLibraryWorkflow(state);
   libraryWorkflowSteps.forEach((stepEl) => {
+    stepEl.classList.toggle("hidden", !state.legacyDetected && (stepEl.dataset.step === "legacy-styles" || stepEl.dataset.step === "legacy-import"));
     const status = workflow.steps.find((step) => step.key === stepEl.dataset.step)?.status ?? "pending";
     stepEl.classList.toggle("completed", status === "complete");
     stepEl.classList.toggle("current", status === "current");
@@ -14078,6 +14115,9 @@ const init = async () => {
     actions: {
       applyLanguageChange: async (language) => {
         applyTranslations();
+        bpmController?.refreshLanguage();
+        const review = clipboardCollections.find(collection=>collection.id===CLIPBOARD_STYLE_REVIEW_ID);
+        if(review) review.name=t("styleEngineReview");
         ensureDefaultCollection();
         ensureNewCollection();
         ensureTopCollection();
@@ -14212,6 +14252,8 @@ const init = async () => {
       getClipboardTracks: () => clipboardTracks,
       getActiveCollectionId: () => getActiveCollection()?.id ?? null,
       getAppMode: () => appMode,
+      shouldEditClipboardTrack: (id) => appMode === "edit" &&
+        activeClipboardCollectionId === CLIPBOARD_STYLE_REVIEW_ID && styleReviewTrackIds.includes(id),
       isHeadphoneAvailable: () => headphoneAvailable,
       isTrackEditorOpen,
       getTrackDataFromRow,
@@ -14677,6 +14719,7 @@ const init = async () => {
           CLIPBOARD_LEAST_ID,
           CLIPBOARD_AVAILABLE_ID,
           CLIPBOARD_UNSTYLED_ID,
+          CLIPBOARD_STYLE_REVIEW_ID,
         ],
       },
     );
@@ -15072,6 +15115,7 @@ const init = async () => {
       const correction = await bpmController?.correction(editedBpm);
       if (correction?.cancelled) return;
       const updated = await window.tanda.updateTrack({ ...payload, bpm: editedBpm,
+        genre: bpmController ? bpmController.editedStyle() : payload.genre,
         ...(correction && "derivedBpm" in correction ? { derivedBpm: correction.derivedBpm } : {}),
       });
       if (!updated) {
@@ -15483,9 +15527,14 @@ const init = async () => {
       renderLibraryWorkflow();
     });
   });
+  document.querySelector("#library-styles-done")?.addEventListener("click", () => {
+    localStorage.setItem("tanda-styles-defined", "1");
+    libraryWorkflowExpandedStep = legacyImportRootPath ? "legacy-styles" : "analysis";
+    renderLibraryWorkflow();
+  });
   libraryRootsDoneButton?.addEventListener("click", () => {
     libraryWorkflowExpandedStepTouched = true;
-    libraryWorkflowExpandedStep = null;
+    libraryWorkflowExpandedStep = "styles";
     renderLibraryWorkflow();
   });
   legacyStyleReviewDoneButton?.addEventListener("click", () => {
@@ -15704,12 +15753,32 @@ const init = async () => {
     api: window.tanda, t, confirm: showConfirmModal,
     permitted: () => appMode !== "live" && !isMainPlaybackActive(),
     error: setStatus,
+    styleBaselineChanged: (style) => {
+      trackEditorDraft.syncStyleBaseline(style);
+    },
     refresh: async () => {
+      await refreshUnstyledCollection();
+      renderClipboardCollections();
+      void renderClipboard();
       const ids = [...trackCache.keys()];
       if (ids.length) (await window.tanda!.getTracksByIds(ids)).forEach(updateTrackCaches);
+      await loadStyles();
       await refreshSearch();
       renderAllLists();
     },
+  });
+  document.querySelector("#style-open-review")?.addEventListener("click", async () => {
+    await refreshUnstyledCollection();
+    renderClipboardCollections();
+    const review = clipboardCollectionsTabs?.querySelector<HTMLButtonElement>('[data-collection-id="style-review"]');
+    if (!review || !modeSelect || modeSelect.disabled) return;
+    closeSettingsBtn?.click();
+    if (appMode !== "edit") {
+      modeSelect.value = "edit";
+      modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    activatePanelTab(clipPanel, "clip-tracks");
+    review.click();
   });
   await bpmController.start();
   window.setInterval(updateNowPlayingDisplay, 200);

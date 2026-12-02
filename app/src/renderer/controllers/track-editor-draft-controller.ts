@@ -232,6 +232,9 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
       resetTapTempo();
     },
     getTrackEditorDraftPayload,
+    syncStyleBaseline(style: string) {
+      if (trackEditorState.baselineDraft) trackEditorState.baselineDraft.genre = style;
+    },
     getEditedBpm(bpm: number | null) {
       return bpm === trackEditorState.baselineDraft?.bpm ? undefined : bpm;
     },

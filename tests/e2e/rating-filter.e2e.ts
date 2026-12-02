@@ -5,7 +5,8 @@ test("rating filter uses maximum membership, refreshes collections, and leaves t
   const launched = await launchSeededApp("full");
   const { page } = launched;
   try {
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
+      // Seed the new renderer before startup can read or save its collections.
       localStorage.setItem("tanda-clipboard-collections", JSON.stringify([
         { id: "general", name: "General", trackIds: ["t1", "t10", "t12"], tandaIds: ["td1", "td4"] },
       ]));

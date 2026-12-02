@@ -28,6 +28,7 @@ export type LibraryListInteractionsControllerDeps = {
     getClipboardTracks: () => RendererTrack[];
     getActiveCollectionId: () => string | null;
     getAppMode: () => string;
+    shouldEditClipboardTrack?: (trackId: string) => boolean;
     isHeadphoneAvailable: () => boolean;
     isTrackEditorOpen: () => boolean;
     getTrackDataFromRow: (row: HTMLElement) => TrackData | null;
@@ -54,7 +55,7 @@ export type LibraryListInteractionsControllerDeps = {
       gainDb: number | null,
     ) => Promise<unknown>;
     previewSearchTrackOnHeadphones?: (track: RendererTrack) => Promise<void>;
-    playTrackForMode: (track: RendererTrack, data: TrackData) => Promise<unknown>;
+    playTrackForMode: (track: RendererTrack, data: TrackData) => Promise<boolean>;
     updateHeadphoneButtonIndicators: () => void;
     addTrackToClipboard: (track: RendererTrack) => void;
     addTandaToClipboard: (tandaId: string) => void;
@@ -520,7 +521,10 @@ export const createLibraryListInteractionsController = (
         deps.actions.setSelectedClipboardTandaId(null);
         deps.actions.renderClipboard();
       }
-      await deps.actions.playTrackForMode(clipTrack, data);
+      const started = await deps.actions.playTrackForMode(clipTrack, data);
+      if (!started && !action && deps.readers.shouldEditClipboardTrack?.(clipTrack.id)) {
+        deps.actions.openTrackEditor(clipTrack.id);
+      }
     });
   };
 

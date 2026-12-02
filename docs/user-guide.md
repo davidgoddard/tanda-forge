@@ -43,8 +43,10 @@ The buttons are:
 
 When Tanda Forge starts, it also performs a lightweight version check against
 the GitHub releases feed when the network is reachable. If a newer release/tag
-is found, the app shows an in-app popup with the new version number and an
-**Open releases page** action. If GitHub cannot be reached, no popup is shown.
+is found, the app shows an in-app popup with the new version number.
+**Open releases page** takes you to GitHub, **Later** dismisses the prompt for
+this session, and **Skip this version** remembers that version across restarts.
+A newer version can still prompt you. If GitHub cannot be reached, no popup is shown.
 
 The playlist is configured in the "config" page by clicking the "Settings" button in the top right and then clicking on the playlist tab.  The main things
 to set are the size and style of each tanda in the sequence required - typically this seems to be some variation of 3 or 4 tracks per tanda in the sequence of 
@@ -850,6 +852,9 @@ Any track data can be modified by using the **E** menu option which opens the ed
 
 Each field can be modified and can also be used to add to a search for similar items using the **S** button next to each field - the current field value is appended to the search
 
+Field labels and supporting text use softer colours from the selected theme so
+editable values stand out.
+
 For entered BPM, automatic estimates and confirmed tap-tempo corrections, see
 [BPM values in the track editor](#bpm-values-in-the-track-editor).
 
@@ -879,28 +884,21 @@ is needed. Cortinas are excluded from the automatic BPM queue.
 
 ### Enable and choose which BPM to use
 
-1. Open **Settings → System** and find the **BPM** panel just above **Data**.
-2. Check **Enable automatic BPM analysis**.
-3. On first activation, choose **Prefer my entered BPM; otherwise use derived
-   BPM** or **Always use derived BPM**, then confirm.
+Open **Settings → System**, find the **BPM** panel, and enable automatic
+analysis for future imports. Use **Analyse all tracks** to process or reanalyse
+music already in the library. Imported, manually entered and derived values
+are stored separately. Choose the source policy in the same panel:
 
-Your existing entered/imported BPM values are retained separately from the
-analyser result. All music tracks are eligible for analysis, including tracks
-that already have an entered BPM. You can change the preference later in the
-same settings section without reanalysing the audio.
-
-The following rules select the **effective BPM** used by the app:
-
-| Setting | BPM used |
+| Policy | Value used |
 |---|---|
-| Disabled | Your entered BPM only; no figure if none is entered. |
-| Enabled, with a confirmed correction | Your correction, taking priority over either preference below. |
-| Enabled, prefer entered BPM, no correction | Your entered BPM if available; otherwise the derived figure. |
-| Enabled, always use derived BPM, no correction | The derived figure, even when an entered value exists. |
+| **Default only** | Manual entry, then imported value, then derived result. |
+| **User preferred** | Manual entry, then derived result, then imported value. |
+| **Always** | Enabling resets to the derived result; subsequent manual edits take priority. |
 
-With **Always use derived BPM**, a track waiting for analysis or without a usable
-result has no effective BPM unless you have confirmed a correction. It does not
-silently fall back to your entered figure.
+Disabling analysis stops new processing and retains the selected values.
+Re-enabling **Always** starts a new derived baseline; changing preference,
+pausing/resuming or reanalysing does not discard subsequent manual choices.
+Without a result or a subsequent manual value, **Always** can show no BPM.
 
 ### Where the selected BPM is used
 
@@ -931,48 +929,19 @@ added to the library through an import or scan.
 
 ### Disable automatic BPM analysis
 
-Uncheck **Enable automatic BPM analysis** in **Settings → System**. The app
-returns to **your entered BPM only**, including in displays and searches. Tracks
-without an entered value have no BPM. Derived values and confirmed corrections
-are retained, but are not used while the feature is disabled.
-
-Re-enabling restores your saved preference and corrections for unchanged audio.
-If the queue was paused, use **Resume analysis** to continue processing. This is
-different from pausing: pausing leaves the current BPM selection policy active.
+Uncheck **Enable automatic BPM analysis** in **Settings → System** to stop
+starting new analyses. Imported, derived and manual values are retained, and
+the source policy remains in effect. An already running analysis may finish.
+Use **Pause analysis** for a temporary pause without changing enablement.
 
 ### BPM values in the track editor
 
-Open a track through **E — Edit track**, or select it in Edit mode. With automatic
-analysis enabled, the editor shows:
-
-- **Your entered BPM**: your editable original value, including values imported
-  from an existing library.
-- **Derived BPM / correction**: the analyser result, or your confirmed replacement
-  if you have made one.
-- **Analyser** and **Used in app**: the original calculated figure and the current
-  effective BPM. A saved replacement is marked **Confirmed correction**.
-
-To correct the derived figure, listen to a representative passage and use
-**Tap**. While analysis is enabled, tapping changes **Derived BPM / correction**;
-it leaves **Your entered BPM** alone. You can also type a corrected value into
-the derived/correction field.
-
-Choose **Save**. If that field has changed, the app asks you to confirm the
-replacement before saving. Cancelling the confirmation leaves the saved value
-unchanged and lets you continue editing. Confirming gives the correction priority
-under either enabled preference. The analyser's original result is still
-available alongside it.
-
-To remove a correction, clear **Derived BPM / correction**, save and confirm.
-The app returns to the normal selection rule: the entered value if preferred and
-available, otherwise the analyser result. In derived-only mode it uses the
-analyser result. Editing **Your entered BPM** changes the preserved value, but
-does not remove a confirmed correction.
-
-When analysis is disabled, the derived/correction section is hidden and **Tap**
-updates **Your entered BPM** as usual. Corrections survive ordinary disabling
-and re-enabling; replacing a track's audio can invalidate its old analysis and
-correction.
+The **BPM** field accepts typed values or **Tap**. When analysis is enabled,
+use **Derived BPM / correction** to enter and confirm a correction without
+changing the entered BPM. Clear the correction to use the analyser result again.
+Source details show the entered, corrected and derived values and identify the
+value currently used. Reanalysis retains later manual edits. Re-enabling
+**Always** resets their active priority to the derived baseline.
 
 ### Accuracy and listening checks
 
@@ -986,6 +955,84 @@ confirmed override when needed.
 
 For the musical reasoning, relevant diagrams and research references, read
 [How Tanda Forge measures BPM](bpm-measurement.md).
+
+## Automatic style analysis
+
+Tanda Forge uses the optional standalone
+[Tango Audio Engine rhythm classifier](https://github.com/davidgoddard/tango-audio-engine).
+Obtain a compatible executable for your platform from the
+[engine’s GitHub releases](https://github.com/davidgoddard/tango-audio-engine/releases)
+when a build is available. This integration supports Tango Audio Engine 0.52.0.
+
+### Set up the engine
+
+1. In **Settings → System → Style**, select **Choose executable…**. The app checks
+   the selected executable version and the FFmpeg installation used by Tanda Forge.
+2. Wait for **Ready**, or select **Test configuration** to repeat the check and see
+   the result. The app remembers the executable path across restarts.
+3. Check **Enable automatic style analysis** and choose how to use the results.
+
+**GitHub repository** opens the project, **Downloads** opens its releases page,
+and **Check for releases** shows the latest public release GitHub reports and
+whether this version of Tanda Forge supports it.
+
+### Choose what to analyse
+
+- **Default only** keeps confirmed and imported styles ahead of engine suggestions.
+  Select **Analyse unstyled tracks** to replace the Style queue with visible music
+  tracks that currently lack an effective style.
+- **User preferred** uses a confirmed style first, then the engine suggestion,
+  then the imported style. **Confirmed, then derived** uses a confirmed style
+  first, followed by the engine suggestion. Both offer **Analyse all tracks**
+  for the existing music library.
+
+Automatic analysis applies the selected policy to newly imported music. If a
+recording is queued for both BPM and style, one engine invocation supplies both estimates.
+Up to eight engine jobs can run at once. New jobs wait for preparation mode
+with main playback stopped and no library scan or maintenance in progress.
+Tanda Forge's built-in BPM analyser handles BPM jobs when the engine is unavailable.
+
+Style progress counts against the current queue. **Processed** includes tracks
+that need review and unsuccessful attempts, with failures shown separately.
+Use **Pause analysis** to suspend processing temporarily and **Retry unsuccessful
+tracks** to queue failures again.
+
+### Classify unstyled tracks and review the results
+
+1. Switch to **Preparation** mode and stop main playback. In **Settings → System
+   → Style**, confirm the engine is **Ready** and **Enable automatic style analysis**
+   is checked.
+2. Choose **Default only**, then select **Analyse unstyled tracks**. This queues
+   the tracks currently missing a style and leaves existing styles in place.
+3. Watch **Processed** and **Queued** to follow this run. You can select **Pause
+   analysis** to review results partway through, or wait until the queue finishes.
+4. Select **Review** once it becomes available. Settings closes, the app switches
+   to **Edit** mode, and the **Needs review** collection opens in the Clipboard.
+5. Click a track to hear it and open its editor. Listen, choose a **Style**, and
+   select **Save**. The track leaves the review collection once its style is
+   confirmed. Repeat for the remaining tracks.
+6. After the last review, the collection disappears and the Clipboard returns to
+   **General**. If you paused analysis, stop main playback, return to **Settings
+   → System → Style**, and select **Resume analysis** to continue the queue.
+
+#### Understand the results
+
+The classifier suggests top-level Tango, Waltz/vals or Milonga, mapped to your
+configured base styles. Imported tags, confirmed choices and suggestions are
+stored separately. Blank and `?` tags count as missing.
+
+**Needs review** means the engine completed analysis and left the style decision
+to you. In **Default only**, the review collection contains tracks that still
+have no effective style. **Retry unsuccessful tracks** is for analysis failures.
+Confirmed styles are preserved during reanalysis.
+
+**Unstyled** counts tracks without an effective style. The count drops as tracks
+receive a usable suggestion or a confirmed style. A track waiting for review can
+appear in both **Unstyled** and **Needs review**.
+
+In **Library setup**, review style families and optional subtypes before legacy
+mapping and scanning. The engine suggests a base style, and you can select an
+appropriate subtype in the track editor.
 
 ## Initial Setup
 

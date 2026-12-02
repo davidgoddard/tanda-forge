@@ -6,6 +6,7 @@ export const createConfirmationDialog = (t: Translate) => {
   let confirmModalMessage: HTMLDivElement | null = null;
   let confirmModalOk: HTMLButtonElement | null = null;
   let confirmModalCancel: HTMLButtonElement | null = null;
+  let confirmModalAlternate: HTMLButtonElement | null = null;
   let confirmModalResolve: ((value: boolean) => void) | null = null;
 
   const ensureConfirmModal = () => {
@@ -26,11 +27,15 @@ export const createConfirmationDialog = (t: Translate) => {
     cancelBtn.type = "button";
     cancelBtn.className = "confirm-cancel";
     cancelBtn.textContent = t("cancel");
+    const alternateBtn = document.createElement("button");
+    alternateBtn.type = "button";
+    alternateBtn.className = "confirm-alternate";
+    alternateBtn.hidden = true;
     const okBtn = document.createElement("button");
     okBtn.type = "button";
     okBtn.className = "confirm-ok";
     okBtn.textContent = t("confirmOk");
-    actions.append(cancelBtn, okBtn);
+    actions.append(cancelBtn, alternateBtn, okBtn);
     dialog.append(title, message, actions);
     overlay.append(dialog);
     document.body.appendChild(overlay);
@@ -39,12 +44,14 @@ export const createConfirmationDialog = (t: Translate) => {
     confirmModalMessage = message;
     confirmModalOk = okBtn;
     confirmModalCancel = cancelBtn;
+    confirmModalAlternate = alternateBtn;
 
     const closeModal = (result: boolean) => {
       if (!confirmModalEl) {
         return;
       }
       confirmModalEl.classList.add("hidden");
+      alternateBtn.onclick = null;
       const resolve = confirmModalResolve;
       confirmModalResolve = null;
       if (resolve) {
@@ -67,6 +74,7 @@ export const createConfirmationDialog = (t: Translate) => {
     options?: {
       title?: string;
       cancelLabel?: string;
+      alternate?: { label: string; select: () => void };
     },
   ) => {
     ensureConfirmModal();
@@ -75,7 +83,8 @@ export const createConfirmationDialog = (t: Translate) => {
       !confirmModalMessage ||
       !confirmModalOk ||
       !confirmModalCancel ||
-      !confirmModalTitle
+      !confirmModalTitle ||
+      !confirmModalAlternate
     ) {
       return false;
     }
@@ -88,6 +97,13 @@ export const createConfirmationDialog = (t: Translate) => {
     confirmModalMessage.textContent = message;
     confirmModalOk.textContent = confirmLabel ?? t("confirmOk");
     confirmModalCancel.textContent = options?.cancelLabel ?? t("cancel");
+    const alternate = options?.alternate;
+    confirmModalAlternate.hidden = !alternate;
+    confirmModalAlternate.textContent = alternate?.label ?? "";
+    confirmModalAlternate.onclick = alternate ? () => {
+      alternate.select();
+      confirmModalCancel?.click();
+    } : null;
     confirmModalEl.classList.remove("hidden");
     return new Promise<boolean>((resolve) => {
       confirmModalResolve = resolve;

@@ -1,6 +1,7 @@
 import type { RatingFilter, RatingSnapshot } from "./rating-filter";
 import type { PlaylistExportManifest } from "./library-transfer";
 import type { StoredPlaylistState } from "./playlist-storage";
+import type { StyleEngineStatus } from "./style-analysis";
 import type {
   AudioSimilarityReport,
   AudioSimilarityRelationshipType,
@@ -262,6 +263,16 @@ export type E2ESeedPayload = {
 };
 
 export type AppApi = {
+  analyseBpm: () => Promise<import("./bpm").BpmStatus>;
+  getStyleStatus: () => Promise<import("./style-analysis").StyleStatus>;
+  testStyleEngine: () => Promise<StyleEngineStatus>;
+  getStyleEngineRelease: () => Promise<{ version: string; compatible: boolean; hasDownloads: boolean } | null>;
+  openStyleEngineGitHub: (page: "repo" | "releases") => Promise<void>;
+  browseStyleEngine: () => Promise<StyleEngineStatus | null>;
+  configureStyle: (config: import("./style-analysis").StyleConfig) => Promise<import("./style-analysis").StyleStatus>;
+  getTrackStyle: (id: string) => Promise<import("./style-analysis").StyleTrack | null>;
+  analyseStyle: () => Promise<import("./style-analysis").StyleStatus>;
+  retryStyle: () => Promise<import("./style-analysis").StyleStatus>;
   getBpmStatus: () => Promise<import("./bpm").BpmStatus>;
   configureBpm: (config: import("./bpm").BpmConfig) => Promise<import("./bpm").BpmStatus>;
   getTrackBpm: (id: string) => Promise<import("./bpm").BpmTrack | null>;
@@ -361,6 +372,7 @@ export type AppApi = {
   >;
   listTracks: () => Promise<TrackRow[]>;
   listUnstyledTrackIds: () => Promise<string[]>;
+  listStyleReviewTrackIds: () => Promise<string[]>;
   getAudioSimilarityReport: () => Promise<AudioSimilarityReport>;
   generateAudioSimilarityReport: (
     options?: GenerateAudioSimilarityOptions,
