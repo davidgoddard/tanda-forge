@@ -262,10 +262,10 @@ describe("renderer i18n", () => {
   });
 
   it("preserves native display-board glyphs in German and Icelandic captions", () => {
-    expect(translations.de.displayNextTanda).toContain("Nächstes");
+    expect(translations.de.displayNextTanda).toContain("Nächste Tanda");
     expect(translations.de.displaySinger).toContain("Sänger");
     expect(translations.is.displayNowTanda).toContain("Nú");
-    expect(translations.is.displayNextTanda).toContain("Næst");
+    expect(translations.is.displayNextTanda).toContain("Næsta tanda");
     expect(translations.is.displaySinger).toContain("Söngvari");
   });
 });
