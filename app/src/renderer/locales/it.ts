@@ -930,7 +930,7 @@ export const it: TranslationMap = {
     displayPlayingTrack: "Riproduzione {index}/{count}",
     displayNowTanda: "Ora: {style}\n{artist}",
     displayMixedStyles: "Stili misti",
-    displayNextTanda: "Poi: {style}\n{artist}",
+    displayNextTanda: "Prossima tanda: {style}\n{artist}",
     displaySinger: "Cantante: {singer}",
     displayVariousArtists: "Artisti vari",
     displayLastTandas1: "Ultima tanda",

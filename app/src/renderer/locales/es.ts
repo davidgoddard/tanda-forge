@@ -922,7 +922,7 @@ export const es: TranslationMap = {
     displayPlayingTrack: "Reproduciendo {index}/{count}",
     displayNowTanda: "Ahora: {style}\n{artist}",
     displayMixedStyles: "Estilos mixtos",
-    displayNextTanda: "Sigue: {style}\n{artist}",
+    displayNextTanda: "Próxima tanda: {style}\n{artist}",
     displaySinger: "Cantor: {singer}",
     displayVariousArtists: "Varios artistas",
     displayLastTandas1: "Ultima tanda",

@@ -1011,7 +1011,7 @@ export const en: TranslationMap = {
     displayPlayingTrack: "Playing {index}/{count}",
     displayNowTanda: "Now: {style}\n{artist}",
     displayMixedStyles: "Mixed styles",
-    displayNextTanda: "Next: {style}\n{artist}",
+    displayNextTanda: "Next Tanda: {style}\n{artist}",
     displaySinger: "Singer: {singer}",
     displayVariousArtists: "Various artists",
     displayLastTandas1: "Last tanda",

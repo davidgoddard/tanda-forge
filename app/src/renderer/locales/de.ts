@@ -925,7 +925,7 @@ export const de: TranslationMap = {
     displayPlayingTrack: "Spiele {index}/{count}",
     displayNowTanda: "Jetzt: {style}\n{artist}",
     displayMixedStyles: "Gemischte Stile",
-    displayNextTanda: "Als Nächstes: {style}\n{artist}",
+    displayNextTanda: "Nächste Tanda: {style}\n{artist}",
     displaySinger: "Sänger: {singer}",
     displayVariousArtists: "Verschiedene Interpreten",
     displayLastTandas1: "Letzte Tanda",
