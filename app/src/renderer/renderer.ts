@@ -12966,7 +12966,7 @@ const loadStyles = async () => {
   renderStyleFamilyList();
   renderLegacyStyleMappingTable();
   if (trackEditorDraft.track) {
-    fillTrackEditorFields(trackEditorDraft.track);
+    trackEditorDraft.refreshStyleOptions();
   }
 };
 
@@ -15937,7 +15937,10 @@ const styleSettingsController = createStyleSettingsController({
       };
       trackCache.forEach(updateTrack);
       playlistItems.forEach((item) => { if (item?.kind === "track") updateTrack(item.track); });
-      if (trackEditorDraft.track) updateTrack(trackEditorDraft.track);
+      if (trackEditorDraft.track) {
+        updateTrack(trackEditorDraft.track);
+        trackEditorDraft.refreshStyleOptions(renameLabel(trackEditorGenreInput?.value ?? ""));
+      }
       selectedStyles = [...new Set(selectedStyles.map(renameLabel))];
       for (const mappings of Object.values(legacyStyleMappings)) {
         for (const [key, label] of Object.entries(mappings)) mappings[key] = renameLabel(label);
