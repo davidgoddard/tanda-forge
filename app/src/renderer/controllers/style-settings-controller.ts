@@ -19,6 +19,7 @@ export interface StyleSettingsControllerOptions {
   styleFamilyCodeInput: HTMLInputElement | null;
   styleFamilyBaseInput: HTMLInputElement | null;
   styleFamilyVariantsInput: HTMLInputElement | null;
+  renameFamily?: (family: StyleFamily, base: string, code: string) => Promise<boolean>;
   LEGACY_STYLE_MAPPINGS_KEY: "tanda-legacy-style-mappings-v1";
   legacyStyleMappings: LegacyStyleMappingState;
   legacyImportRootPath: string | null;
@@ -105,6 +106,69 @@ export const createStyleSettingsController = (options: StyleSettingsControllerOp
     refreshSearch();
   };
 
+  const openRenameDialog = (family: StyleFamily) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog style-rename-dialog";
+    dialog.setAttribute("aria-label", t("styleRenameTitle"));
+    const form = document.createElement("form");
+    const title = document.createElement("h3");
+    title.textContent = t("styleRenameTitle");
+    const help = document.createElement("p");
+    help.textContent = t("styleRenameHelp");
+    const field = (key: string, value: string) => {
+      const label = document.createElement("label");
+      label.textContent = t(key);
+      const input = document.createElement("input");
+      input.value = value;
+      input.required = true;
+      label.append(input);
+      return { label, input };
+    };
+    const base = field("styleFamilyBasePlaceholder", family.base);
+    const code = field("styleFamilyCodePlaceholder", family.code);
+    code.input.maxLength = 3;
+    code.input.pattern = "[A-Za-z]{1,3}";
+    const error = document.createElement("p");
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = t("cancel");
+    cancel.onclick = () => dialog.close();
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.textContent = t("styleRenameSubmit");
+    actions.append(cancel, submit);
+    form.append(title, help, base.label, code.label, error, actions);
+    dialog.append(form);
+    let saving = false;
+    dialog.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
+    dialog.addEventListener("close", () => dialog.remove());
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (saving) return;
+      saving = submit.disabled = cancel.disabled = true;
+      try {
+        const name = base.input.value.trim();
+        if (name && !/[-:=;/|\r\n]/.test(name) &&
+          await options.renameFamily?.(family, normalizeStyleName(name), code.input.value.toUpperCase())) {
+          dialog.close();
+          return;
+        }
+      } catch (cause) {
+        console.error("Unable to rename style family", cause);
+      } finally {
+        saving = submit.disabled = cancel.disabled = false;
+      }
+      error.textContent = t("styleRenameError");
+      error.hidden = false;
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  };
+
   const renderStyleFamilyList = () => {
     if (!styleFamilyList) {
       return;
@@ -161,7 +225,15 @@ export const createStyleSettingsController = (options: StyleSettingsControllerOp
         const next = options.styleFamilies.filter((item) => item.code !== family.code);
         await setStyleFamilies(next);
       });
-      row.append(code, base, variants, edit, remove);
+      row.append(code, base, variants, edit);
+      if (options.renameFamily) {
+        const rename = document.createElement("button");
+        rename.type = "button";
+        rename.textContent = t("styleRename");
+        rename.addEventListener("click", () => openRenameDialog(family));
+        row.append(rename);
+      }
+      row.append(remove);
       styleFamilyList.appendChild(row);
     });
   };

@@ -557,6 +557,11 @@ export const fr: TranslationMap = {
     styleFamiliesTitle: "Familles de styles",
     styleFamiliesHelp:
       "Definissez les lettres de playlist et sous-styles optionnels avant l'import legacy.",
+    styleRename: "Renommer…",
+    styleRenameTitle: "Renommer la famille de styles",
+    styleRenameSubmit: "Renommer et migrer",
+    styleRenameHelp: "Les styles des morceaux et des tandas, les sous-styles et les codes de séquence seront mis à jour. Les anciens noms resteront des alias d’importation.",
+    styleRenameError: "Renommage indisponible. Vérifiez le nom et le code et arrêtez la lecture ou les opérations de bibliothèque.",
     styleFamilyCodePlaceholder: "Code",
     styleFamilyBasePlaceholder: "Style de base",
     styleFamilyVariantsPlaceholder: "Sous-styles (separes par virgule)",

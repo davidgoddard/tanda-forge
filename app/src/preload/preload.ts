@@ -190,6 +190,7 @@ const api: AppApi = {
   listStyles: async () => ipcRenderer.invoke("styles:list"),
   listStyleDefinitions: async () => ipcRenderer.invoke("styles:listDefinitions"),
   addStyle: async (name) => ipcRenderer.invoke("styles:add", name),
+  renameStyleFamily: (from, to) => ipcRenderer.invoke("styles:renameFamily", from, to),
   removeStyle: async (name) => ipcRenderer.invoke("styles:remove", name),
   replaceDefaultStyles: async (payload) =>
     ipcRenderer.invoke("styles:replaceDefaults", payload),
