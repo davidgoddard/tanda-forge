@@ -677,6 +677,7 @@ export type AppApi = {
   listStyles: () => Promise<string[]>;
   listStyleDefinitions: () => Promise<Array<{ name: string; aliases: string[] }>>;
   addStyle: (name: string) => Promise<{ ok: boolean }>;
+  renameStyleFamily: (from: string, to: string) => Promise<{ ok: boolean }>;
   removeStyle: (name: string) => Promise<{ ok: boolean }>;
   replaceDefaultStyles: (params: {
     oldStyles: string[];

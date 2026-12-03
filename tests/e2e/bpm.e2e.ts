@@ -350,3 +350,30 @@ test("Library setup separates roots, style definitions and optional legacy mappi
     await expect(page.locator("#library-workflow-panel-analysis")).toBeVisible();
   } finally { await launched.close(); }
 });
+
+test("renames Waltz from Library settings and migrates the sequence and assignments", async () => {
+  const launched = await launchSeededApp("full");
+  const { page } = launched;
+  try {
+    await page.locator("#open-settings").click();
+    await page.locator('button[data-tab="library"]').click();
+    await page.locator('[data-step-expand="roots"]').click();
+    await page.locator("#library-roots-done").click();
+    const row = page.locator(".style-family-row").filter({ hasText: "Waltz" });
+    await row.getByRole("button", { name: "Rename…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rename style family" });
+    await dialog.getByLabel("Base style").fill("Vals");
+    await dialog.getByLabel("Code").fill("V");
+    await dialog.getByRole("button", { name: "Rename and migrate" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#style-family-list")).toContainText("Vals");
+    await expect(page.locator("#playlist-sequence")).toHaveValue(/\b3v\b/i);
+    const styles = await page.evaluate(async () => {
+      const tandas = await window.tanda.listTandas();
+      return tandas.find((tanda) => tanda.name === "Waltz Trio")?.styles;
+    });
+    expect(styles).toContain("Vals");
+  } finally {
+    await launched.close();
+  }
+});

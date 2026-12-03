@@ -553,6 +553,11 @@ export const en: TranslationMap = {
     styleFamiliesTitle: "Style Families",
     styleFamiliesHelp:
       "Define playlist letters and optional sub-styles before importing legacy data.",
+    styleRename: "Rename…",
+    styleRenameTitle: "Rename style family",
+    styleRenameSubmit: "Rename and migrate",
+    styleRenameHelp: "This updates matching track and tanda styles, sub-styles and playlist sequence codes. Old style names stay available as import aliases.",
+    styleRenameError: "Rename unavailable. Check for an existing name or code, and stop playback or library operations.",
     styleFamilyCodePlaceholder: "Code",
     styleFamilyBasePlaceholder: "Base style",
     styleFamilyVariantsPlaceholder: "Sub-styles (comma separated)",

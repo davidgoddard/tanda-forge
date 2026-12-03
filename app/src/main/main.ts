@@ -15,6 +15,7 @@ import fs from "fs";
 import { createHash, randomUUID } from "crypto";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
+import { renameStyleFamily } from "./style/rename-family";
 import { getDataPaths, getDataRoot, getDefaultDataPath, setDataRoot,
   getTangoAudioEnginePath, setTangoAudioEnginePath } from "./data-location";
 import {
@@ -2142,6 +2143,16 @@ const registerIpc = () => {
       name,
       aliases: aliasMap.get(name) ?? [],
     }));
+  });
+
+  ipc.handle("styles:renameFamily", (_event, from: string, to: string) => {
+    if (scanInProgress || maintenance.busy || typeof from !== "string" || typeof to !== "string") {
+      return { ok: false };
+    }
+    const db = getDb();
+    const ok = renameStyleFamily(db, normalizeStyleName(from), normalizeStyleName(to));
+    if (ok) invalidateTrackSearchCache(db);
+    return { ok };
   });
 
   ipc.handle("styles:add", async (_event, name: string) => {

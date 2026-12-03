@@ -12966,7 +12966,7 @@ const loadStyles = async () => {
   renderStyleFamilyList();
   renderLegacyStyleMappingTable();
   if (trackEditorDraft.track) {
-    fillTrackEditorFields(trackEditorDraft.track);
+    trackEditorDraft.refreshStyleOptions();
   }
 };
 
@@ -15911,6 +15911,57 @@ const styleSettingsController = createStyleSettingsController({
   styleFamilyCodeInput,
   styleFamilyBaseInput,
   styleFamilyVariantsInput,
+  renameFamily: async (family, base, code) => {
+    if (!window.tanda || appMode === "live" || playlistPlayback.status !== "idle" ||
+      isMainPlaybackActive() || mainPlaybackRequestsInFlight > 0 ||
+      !base || !/^[A-Z]{1,3}$/.test(code) || !styleFamilies.includes(family) ||
+      styleFamilies.some((other) => other !== family &&
+        (other.code === code || other.base.toLowerCase() === base.toLowerCase()))) {
+      return false;
+    }
+    if (family.base === base && family.code === code) return true;
+    const result = await window.tanda.renameStyleFamily(family.base, base);
+    if (!result.ok) return false;
+
+    const renameLabel = (label: string) => {
+      const parts = splitStyleLabel(label);
+      return parts.base.toLowerCase() === family.base.toLowerCase()
+        ? composeStyleLabel(base, parts.variant) : label;
+    };
+    if (base !== family.base) {
+      for (const draft of new Set([...tandaDrafts, ...tandaCache.values()])) {
+        draft.styles = [...new Set(draft.styles.map(renameLabel))];
+      }
+      const updateTrack = (track: TrackRow) => {
+        if (track.genre) track.genre = renameLabel(track.genre);
+      };
+      trackCache.forEach(updateTrack);
+      playlistItems.forEach((item) => { if (item?.kind === "track") updateTrack(item.track); });
+      if (trackEditorDraft.track) {
+        updateTrack(trackEditorDraft.track);
+        trackEditorDraft.refreshStyleOptions(renameLabel(trackEditorGenreInput?.value ?? ""));
+      }
+      selectedStyles = [...new Set(selectedStyles.map(renameLabel))];
+      for (const mappings of Object.values(legacyStyleMappings)) {
+        for (const [key, label] of Object.entries(mappings)) mappings[key] = renameLabel(label);
+      }
+      localStorage.setItem(LEGACY_STYLE_MAPPINGS_KEY, JSON.stringify(legacyStyleMappings));
+      savePlaylistToStorage();
+    }
+    const sequence = getPlaylistSequenceInput().replace(/(^|[\s(])(\d+)([a-z]+)(?=[\s)]|$)/gi,
+      (token, prefix: string, count: string, oldCode: string) =>
+        oldCode.toUpperCase() === family.code && family.code !== code
+          ? prefix + count + (oldCode === oldCode.toLowerCase() ? code.toLowerCase() : code)
+          : token);
+    localStorage.setItem("tanda-playlist-sequence", sequence);
+    if (playlistSequenceInput) playlistSequenceInput.value = sequence;
+    await setStyleFamilies(styleFamilies.map((other) =>
+      other === family ? { ...other, base, code } : other));
+    recomputePlaylistMismatches();
+    renderAllLists();
+    updateExternalDisplay();
+    return true;
+  },
   LEGACY_STYLE_MAPPINGS_KEY,
   get legacyStyleMappings() { return legacyStyleMappings; },
   set legacyStyleMappings(value) { legacyStyleMappings = value; },

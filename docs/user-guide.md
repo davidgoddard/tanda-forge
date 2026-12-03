@@ -1,6 +1,11 @@
 # **Tanda Forge** User Guide
 
-This guide introduces the layout, explains initial setup, and walks through searching, collecting, and building tandas and playlists.
+Use this guide to set up a music library, prepare a running order, and DJ an event.
+
+- First installation or migration → [Initial Setup](#initial-setup).
+- Prepare a set → [Music Styles](#music-styles), [Collections](#collections), [Working With Tandas](#working-with-tandas), and [Playlist](#playlist).
+- Run an event → [Modes](#modes), [Controls](#controls), and [Now Playing](#now-playing).
+- Move or recover your work → [Export and Backup](#export-and-backup).
 
 ## Screen font size (zoom)
 
@@ -24,7 +29,7 @@ The app is organized into three main columns plus a settings area:
 - **Playlist (right column)**: Your running order. Add tandas/tracks, see predicted start times, and control playback.
 - **Settings (top-right gear)**: Configure audio outputs, library folders, language, styles, playlists, and diagnostics.
 
-![Main screen layout](../images/user-guide/01-main-layout.png)
+![DJ workspace showing Search, Clipboard and Playlist](../images/user-guide-v2/01-workspace.png)
 
 ## Overview
 
@@ -34,7 +39,7 @@ sequence of tandas optionally separated by cortinas.
 <img src="../images/user-guide/03-main-buttons.png" width="200px">
 
 The buttons are:
-- Congiguration/Setup
+- Configuration/Setup
 - Full screen toggle
 - Open/close display window
 - Open diversity viewer
@@ -57,6 +62,10 @@ and style and warn if the user is about to drop a mis-matching tanda into it.
 In the same Playlist settings tab there is now a **Playlist Files** section.  This is for saving or moving the current working playlist without touching the rest of the system data.
 
 #### Playlist Save / Import
+
+For a backup laptop, save a JSON playlist, import it on the second machine, and review missing-file warnings before the event. Use **Include cortinas** to carry over your cortina choices.
+
+![Playlist Files controls](../images/user-guide-v2/playlist-files.png)
 
 - **Save Playlist** opens a normal file-save dialog.
 - The filename extension controls the format:
@@ -181,7 +190,16 @@ Across the top are:
 - Contents filter - to help see all tandas by one orchestra for example
 - Clear button - clear only, clear and auto-fill, or clear and auto-generate
 
-The diversity viewer starts with **Tandas to review**. It counts consistency
+#### Playlist diversity
+
+Click the graph button beside **Playlist** before going live. Start with
+**Tandas to review** to find sets worth auditioning, then scan the tempo
+timeline for sharp jumps and **Orchestra seconds** for artists that dominate
+the running order. The year and tempo distributions show the overall spread.
+
+![Playlist diversity report with consistency counts, tempo timeline and orchestra seconds](../images/user-guide-v2/playlist-diversity.png)
+
+**Tandas to review** counts consistency
 issues separately: a mix of instrumental and sung tracks, multiple orchestras,
 multiple named singers, and multiple top-level dance styles (Tango, Milonga, or
 Waltz). Substyles such as Tango - Traditional still count as Tango. A tanda can
@@ -207,7 +225,7 @@ to show its position within the effective audio after saved start and end trims.
 
 ### Multiple cortinas and the cortina picker
 
-<img src="../images/user-guide/cortina-picker.png" width="200px">
+![Cortina picker opened from a playlist boundary, with search, set selection and replacement controls](../images/user-guide-v2/cortina-picker.png)
 
 Enable cortinas by choosing a **Cortina set** in Playlist settings. The playlist
 then provides cortina positions before its tandas and after the last tanda.
@@ -280,14 +298,32 @@ by 0 to 4 seconds without changing audio playback. Select **Calibrate AV lag** t
 the click track and move the slider until each red circle flash coincides with
 the click heard through the selected main output; clicks occur every five
 seconds and each adjustment is saved immediately.
+
+![Audio/video lag calibration popup with slider and click-track control](../images/user-guide-v2/display-calibration.png)
+
+The audience sees the separate Display Board window. Open it using the monitor button in the main toolbar.
+
+![Separate audience Display Board showing track and tanda information](../images/user-guide/02-display-board.png)
+
 Display text normally uses the configured base and cortina sizes. The
 default-on **Shrink long display text to fit** option measures each field at
 its real window width and reduces only text that would wrap poorly or exceed
 its line limit. It retains the configured size whenever the text already fits.
 
-In the top right there is a graph button which opens a view that shows the diversity in the collection as a whole. It shows the tanda counts for each artist and style and how many tracks are available and whether more tandas could be made from this to increase the diversity.  There are also years covered by the collection and the tempo/bpm coverage by style.  Less useful but might help understand that a wider set of years should be turned into tandas for example.  From the tables it is possible to click a search button for an artist and it will immediately open the search results with that orchestra/artist ready to start making more tandas.
+### Collection diversity
+
+Click the graph button in the top-right toolbar when you want to expand your
+repertoire. Use **Best opportunities** and **Style gaps with available tracks**
+to find orchestras or styles with enough tracks for more saved tandas. The
+orchestra-by-style table shows existing coverage, and the year, tempo and style
+charts help you spot gaps. Use an orchestra’s search button to bring its music
+into Search and start building a tanda.
+
+![Collection diversity report showing orchestra and style coverage](../images/user-guide-v2/diversity.png)
 
 ### Music Styles
+
+If your next slot calls for a traditional vals, open the **Waltz** style’s context menu and choose the subtype. Set **Tanda size** to the slot’s required length, then open **Tandas** to compare ready-made sets.
 
 The system is given a number of single letter styles such as **T** or **W** or **M**.  Each one has a name such as "Tango". Then zero or more sub-styles can be added such as "Alternative", "Contemporary", "Traditional".  The system allows tandas that match any of the sub-styles or the
 main style name as valid for a playlist position marked with the single letter such as "T".
@@ -327,6 +363,8 @@ Note, that the sub-styles can be used not only for "Nuevo" or "Traditional" or "
 
 
 ### Modes
+
+Use **Preparation** to audition candidates, **Edit** to correct several tracks in succession, and **Live** to run the event. Check the mode before clicking a track during the evening.
 
 The system uses modes of operation to make the application easy to use or safe.
 
@@ -428,6 +466,8 @@ the required one-off tracks are immediately available.
 
 ### Menus
 
+When a track catches your ear, use **C** to keep it in the active collection, **T** to work it into a tanda, or **P** to place it in the running order. Check the tooltip for the action on that row.
+
 The application uses compact letter menus on tracks and tandas as a safer
 alternative to dragging and accidentally dropping items during live playback.
 
@@ -492,6 +532,15 @@ Within Collections:
 
 ### Collections
 
+Create a collection called **Late-night options** and send candidates there from Search. Reopen it during the event when you want a shortlist ready to audition.
+
+**Needs review** is a temporary Clipboard collection for tracks that still need
+a style decision after automatic style analysis. Select **Review** in
+**Settings → System → Style** to open it in Edit mode. Click a track to listen,
+choose its style and save. Each confirmed track leaves the collection. After the
+last one, the Clipboard returns to **General**. See [Classify unstyled tracks
+and review the results](#classify-unstyled-tracks-and-review-the-results).
+
 <img src="../images/user-guide/11-collections.png" width="500px">
 
 All collections can hold tracks and tandas.  The DJ can add any named collection in addition to the built-in ones and can view any combination of them at the same time. 
@@ -523,6 +572,10 @@ Tandas and tracks can be moved from one collection to another and to General by 
 
 ### Filter by tanda rating
 
+On short notice, use Rating to surface familiar favourites while keeping the running order intact.
+
+![Search panel with Rating expanded](../images/user-guide-v2/search-rating.png)
+
 Open **Rating** beside **Tanda size**, below the search styles, choose **At least**, **Exactly**, or **At most**, and click a star position from 1 to 5. The filter applies to tracks and tandas in **Search and Clipboard**, including collections. The Playlist stays unchanged.
 
 **At most 3** includes 1-, 2-, and 3-star ratings, excluding unrated entries. Choose **Unrated** to find those instead. A track inherits the highest rating of every saved tanda containing it: a track in both a 2-star and a 5-star tanda counts as 5 stars, even if only the 2-star tanda is in your current collection. Ratings are recalculated when a filtered collection is rendered.
@@ -530,6 +583,10 @@ Open **Rating** beside **Tanda size**, below the search styles, choose **At leas
 Close the Rating disclosure to save space; its summary still shows the active condition. The **Clear** button beside the summary stars or **Any rating** removes it while preserving other filters. Changing collections preserves the rating filter. The rating filter resets when the app restarts.
 
 ### Export and Backup
+
+To share tonight’s running order, save a playlist. To share reusable sets, export tandas. For recovery after disk loss, use **System Export** and keep a separate backup of your source audio.
+
+![System Export and Import controls](../images/user-guide-v2/system-transfer.png)
 
 There are three different import/export areas in the app and they serve different purposes:
 
@@ -637,6 +694,10 @@ Choose the export/import path based on what you are trying to preserve:
 If in doubt, use **System Export** for backup and **JSON playlist export** for sharing or transferring a currently prepared playlist.
 
 ### Working With Tandas
+
+For a dancer’s request, send the recording to Designer with **T** and choose **Complete Tanda** to keep it as an anchor. Audition the suggested companions, then add the tanda to the intended playlist slot.
+
+![Tanda Designer and its draft controls](../images/user-guide-v2/designer.png)
 
 There are several ways a tanda can be created or filled:
 
@@ -809,9 +870,34 @@ the DJ can return the dynamic range by reducing the compression level back to ze
 
 ## Playlist
 
+Review the running order from top to bottom before the event. Use the filter to check how far apart two appearances by the same orchestra are, then clear the filter to restore the full running order.
+
+![Playlist panel showing the imported running order and playback controls](../images/user-guide-v2/playlist.png)
+
+### Playlist tanda badges
+
+Read the badges before starting a tanda or replacing it. The example shows an
+auto-generated tanda above a playlist-only variation that exceeds the slot size.
+
+![Playlist rows with the blue A, amber pencil and red exclamation badges](../images/user-guide-v2/playlist-badges.png)
+
+| What you see | What it means and what to do |
+|---|---|
+| Blue **A** | Tanda Forge generated the tanda from library tracks. Audition it and use **Save** if you want to keep it as a reusable tanda. The badge letter follows the UI language. |
+| Amber **✎** | The version differs from its saved master or exists only in this playlist. Hover over the pencil to see which. Use **Done** to keep a one-off change in the current playlist, or **Save** to keep it in the library. |
+| Red **!** | The tanda’s style or track count differs from the configured slot. Hover over the row to compare the expected and actual values. Move or edit the tanda if the mismatch was accidental. A pencil and a mismatch can appear together. |
+| Style letter or **?** | The large letter identifies the tanda’s style family. A question mark means there is no single style code to display. Check the track styles if you expected a single family. |
+| Duplicate dot indicator | A solid dot marks a repeated whole tanda. A split dot indicates that some tracks are repeated. Click to jump to a match, or hold to review affected tandas with their scheduled times. |
+
+The red **!** checks a tanda against its playlist slot. The [Playlist diversity](#playlist-diversity) report checks the tracks *within* each tanda for consistency.
+
 A playlist can be built up as required and then cleared using the **Clear** button.  This button will offer to just clear or to clear and re-fill.
 
 ### Clear and Auto-Fill
+
+Before replacing the running order, save it so you can return to it. Choose **Clear and auto-fill** to draw on established tandas, or **Clear and auto-generate** to build from individual tracks. Review the result before going live.
+
+![Playlist Clear options and Cancel](../images/user-guide-v2/clear-options.png)
 
 - Click **Clear** in the playlist header to open playlist clear options.
 - Choose **Clear playlist** to empty the list without changing configuration.
@@ -848,6 +934,8 @@ If the tanda sequence configured uses a grouped option such as "3t 3t 3w 3t 3t (
 
 ## Track Meta data
 
+If several recordings have inconsistent orchestra credits, open the editor with **E** and use the artist field’s **S** button to find related entries. Switch to **Edit** mode for a series of corrections.
+
 Any track data can be modified by using the **E** menu option which opens the editor or alternatively if doing many, set the mode to **Editor** which will keep the editor window open allowing single clicks on tracks to load the data for editing.
 
 Each field can be modified and can also be used to add to a search for similar items using the **S** button next to each field - the current field value is appended to the search
@@ -873,7 +961,11 @@ their title and artist, then choose **Restore selected tracks**. Referencing
 tandas and playlists become usable again only when none of their tracks remain
 deleted or missing. This cannot recover an audio file that was deleted from disk.
 
-<img src="../images/user-guide/16-editor.png" width="400px">
+![Edit track popup for Taconeando, showing imported and derived style and BPM, the values in use, and the Derived BPM / correction field](../images/user-guide-v2/track-editor-analysis.png)
+
+In this example, the imported values are **Tango - Traditional** and **64 BPM**.
+Analysis produced **Tango** and **63 BPM**. The **Using** text shows which
+values Tanda Forge currently applies to searches and tanda suggestions.
 
 ## Automatic BPM measurement
 
@@ -883,6 +975,10 @@ It uses local audio processing; no separate plugin installation or cloud service
 is needed. Cortinas are excluded from the automatic BPM queue.
 
 ### Enable and choose which BPM to use
+
+If your imported tempos are already curated, choose **Default only** so analysis can supply missing values. Check an unexpected estimate against the music before correcting it.
+
+![System BPM controls and analysis queue](../images/user-guide-v2/bpm-settings.png)
 
 Open **Settings → System**, find the **BPM** panel, and enable automatic
 analysis for future imports. Use **Analyse all tracks** to process or reanalyse
@@ -966,6 +1062,10 @@ when a build is available. This integration supports Tango Audio Engine 0.52.0.
 
 ### Set up the engine
 
+For an imported folder with blank styles, configure the engine, select **Default only**, and analyse unstyled tracks. Use **Review** to listen and confirm the dance style where a decision is still needed.
+
+![System Style engine and review controls](../images/user-guide-v2/style-analysis.png)
+
 1. In **Settings → System → Style**, select **Choose executable…**. The app checks
    the selected executable version and the FFmpeg installation used by Tanda Forge.
 2. Wait for **Ready**, or select **Test configuration** to repeat the check and see
@@ -1035,6 +1135,10 @@ mapping and scanning. The engine suggests a base style, and you can select an
 appropriate subtype in the track editor.
 
 ## Initial Setup
+
+Follow the Library setup flow from adding roots to checking readiness. If you are migrating an old Tanda Player collection, expand the optional legacy steps before scanning.
+
+![Library setup flow with configuration, migration, analysis and readiness steps](../images/user-guide-v2/library-setup.png)
 
 ### 1) Choose Library Root Folders
 
@@ -1118,6 +1222,10 @@ If your goal is to move the whole application state rather than just the playlis
 
 ### 2) Select Audio Outputs
 
+Before dancers arrive, verify the main speakers and headphones separately at a safe level. Two device labels can point to the same physical output.
+
+![Main and headphones output controls](../images/user-guide-v2/audio-routing.png)
+
 1. In **System**, choose **Main Output** and **Headphones Output**.
 2. Headphone output enables previewing tracks without sending them to the main speakers.
 
@@ -1147,6 +1255,10 @@ For all three controls:
 
 ### 5) Configure Playlist Defaults (Optional)
 
+For a repeating programme, enter a sequence such as `4T 4T 3W 4T 4T 3M`. The sequence gives each playlist slot a target style and length, while the default size gives a new draft a starting point.
+
+![Tanda sequence field and syntax hint](../images/user-guide-v2/playlist-settings.png)
+
 1. In **Settings → Playlist**, set **Default tanda size** beside **Tanda sequence**,
    and set your start time in **Schedule**.
 2. Choose a **Cortina Set** and **Duration** if you use cortinas.
@@ -1173,6 +1285,8 @@ and track-editor overrides, or [how the measurement works](bpm-measurement.md)
 for the illustrated explanation.
 
 ## Importing legacy data
+
+Use the optional migration branch of the [Library setup flow](#initial-setup) to review old style aliases, import the legacy records and then scan the audio files.
 
 If key files from an old Tanda Player are available in the location the user identifies as the music and cortina source, the system will provide a button to allow importing the legacy data so that the DJ does not have to re-create all their tandas and fix up track data.
 
@@ -1308,6 +1422,8 @@ In **Settings -> Diagnostics**, the app shows the actual `ffmpeg` and `ffprobe` 
 
 ## Compression Slider Behavior
 
+If conversation masks a quiet opening, raise the current item’s compression mix just enough to hear it. Use the [Now Playing waveform and controls](#now-playing) to locate the slider.
+
 If **Enable live compression control** is checked in Settings -> System, the
 now-playing panel shows a **Compression** slider.
 
@@ -1323,11 +1439,17 @@ now-playing panel shows a **Compression** slider.
 
 ## Diagnostics (If Something Seems Off)
 
+If a track ends unexpectedly early, open **Suspicious track lengths** and compare its measured duration and trims. Audition the proposed trim before saving an override.
+
+![Diagnostics controls for reviewing short and heavily trimmed tracks](../images/user-guide-v2/diagnostics.png)
+
 Check **Settings → Diagnostics** for:
 
 - Audio tool locations (ffmpeg/ffprobe)
 - Waveform paths and test button
 # Audio similarity and duplicate recordings
+
+If Search shows two transfers of a favourite recording, compare the same relative passage in the report. Check affected tandas before choosing which version to use in a particular slot.
 
 Tanda Forge 0.4.0 adds a local audio-similarity report. Open **Settings →
 Library → Audio similarity report**, then choose **Generate report**. The first
@@ -1508,6 +1630,8 @@ there. **No match** applies to one pair, so select exactly two tracks before
 using it.
 
 ## Importing more than one legacy collection
+
+For a second archive, start from the same [Library setup flow](#initial-setup) and review that source’s style mappings before importing.
 
 Each legacy import retains a source identity and displays its source path on
 imported tanda summaries. You can import collection A and then collection B;

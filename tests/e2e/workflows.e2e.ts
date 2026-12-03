@@ -2992,7 +2992,7 @@ test.describe("Electron app end-to-end workflows", () => {
     try {
       await openSettings(page);
       await page.locator('button[data-tab="library"]').click();
-      await expandLibraryWorkflowStep(page, "legacy-styles");
+      await expandLibraryWorkflowStep(page, "styles");
       await page.locator("#style-family-code-input").fill("T");
       await page.locator("#style-family-base-input").fill("Tango");
       await page.locator("#style-family-variants-input").fill("Modern,Nuevo");
@@ -3086,7 +3086,7 @@ test.describe("Electron app end-to-end workflows", () => {
     try {
       await openSettings(page);
       await page.locator('button[data-tab="library"]').click();
-      await expandLibraryWorkflowStep(page, "legacy-styles");
+      await expandLibraryWorkflowStep(page, "styles");
       await page.locator("#style-family-code-input").fill("T");
       await page.locator("#style-family-base-input").fill("Tango");
       await page.locator("#style-family-variants-input").fill("Traditional,Alternative,Nuevo");
@@ -3102,6 +3102,12 @@ test.describe("Electron app end-to-end workflows", () => {
       await closeTrackEditorIfOpen(page);
       await clickRowAction(searchTrackRow(page, "Tempo 72 Test"), "edit-track");
       await expect(page.locator("#track-editor")).toHaveAttribute("aria-hidden", "false");
+      const editorTitle = page.locator("#track-editor-title");
+      const editorArtist = page.locator("#track-editor-artist");
+      const originalTitle = await editorTitle.inputValue();
+      const originalArtist = await editorArtist.inputValue();
+      await editorTitle.fill("Unsaved title");
+      await editorArtist.fill("Unsaved artist");
       await page.locator(
         'button.track-editor-search-field[data-track-editor-search-field="genre"]',
       ).click();
@@ -3110,6 +3116,10 @@ test.describe("Electron app end-to-end workflows", () => {
       const traditionalPill = page.locator("#style-options button", { hasText: "T - Traditional" }).first();
       await expect(traditionalPill).toBeVisible();
       await expect(traditionalPill).toHaveClass(/active/);
+      await expect(editorTitle).toHaveValue("Unsaved title");
+      await expect(editorArtist).toHaveValue("Unsaved artist");
+      await editorTitle.fill(originalTitle);
+      await editorArtist.fill(originalArtist);
       await expect.poll(async () => await searchTrackRow(page, "Tempo 72 Test").count()).toBeGreaterThan(0);
       await expect.poll(async () => await searchTrackRow(page, "Alberto Gomez Tango Uno").count()).toBe(0);
 

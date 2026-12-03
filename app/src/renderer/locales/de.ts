@@ -557,6 +557,11 @@ export const de: TranslationMap = {
     styleFamiliesTitle: "Stilfamilien",
     styleFamiliesHelp:
       "Definieren Sie Playlist-Buchstaben und optionale Unterstile vor dem Legacy-Import.",
+    styleRename: "Umbenennen…",
+    styleRenameTitle: "Stilfamilie umbenennen",
+    styleRenameSubmit: "Umbenennen und migrieren",
+    styleRenameHelp: "Titel- und Tanda-Stile, Unterstile und Sequenzcodes werden aktualisiert. Alte Namen bleiben als Import-Aliasse erhalten.",
+    styleRenameError: "Umbenennen nicht möglich. Namen und Code prüfen und Wiedergabe oder Bibliotheksvorgänge beenden.",
     styleFamilyCodePlaceholder: "Code",
     styleFamilyBasePlaceholder: "Basisstil",
     styleFamilyVariantsPlaceholder: "Unterstile (kommagetrennt)",

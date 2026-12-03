@@ -6,6 +6,7 @@ import path from "path";
 import { ensureBpmSchema, getBpmConfig, getTrackBpm, saveTrackBpm, setBpmConfig } from "../app/src/main/bpm/store";
 import { ensureStyleAnalysisSchema, getTrackStyle, saveTrackStyle, setStyleConfig, mapDerivedStyle } from "../app/src/main/style/store";
 import { effectiveBpm, resolveAnalysisValue } from "../app/src/shared/bpm";
+import { renameStyleFamily } from "../app/src/main/style/rename-family";
 // Exercise real SQLite triggers even when the native addon targets Electron's ABI.
 const directories:string[]=[];
 const database=()=>{
@@ -25,6 +26,34 @@ const database=()=>{
   ensureBpmSchema(db);ensureStyleAnalysisSchema(db);return db;
 };
 afterEach(()=>directories.splice(0).forEach(dir=>fs.rmSync(dir,{recursive:true,force:true})));
+
+it("renames a family across track sources, tanda assignments and import aliases", () => {
+  const db = database();
+  db.exec(`
+    create table styles(name text primary key, normalized text unique);
+    create table style_aliases(style_name text, alias text, alias_normalized text unique);
+    create table tanda_styles(tanda_id text, style_name text);
+    insert into styles values ('Waltz','waltz'),('Waltz - Traditional','waltz - traditional');
+    insert into style_aliases values ('Waltz','Valse','valse');
+    insert into tanda_styles values ('td','Waltz - Traditional');
+    update tracks set imported_style='Waltz', user_style='Waltz - Traditional', derived_style='Milonga' where id='a';
+    insert into styles values ('Vals','vals');
+  `);
+  expect(renameStyleFamily(db, "Waltz", "Vals")).toBe(false);
+  expect(getTrackStyle(db, "a")?.genre).toBe("Waltz - Traditional");
+  db.exec("delete from styles where name='Vals'");
+  expect(renameStyleFamily(db, "Waltz", "Vals")).toBe(true);
+  expect(getTrackStyle(db, "a")).toMatchObject({
+    imported_style: "Vals", user_style: "Vals - Traditional",
+    derived_style: "Milonga", genre: "Vals - Traditional",
+  });
+  expect(db.prepare("select style_name from tanda_styles").get()).toEqual({ style_name: "Vals - Traditional" });
+  expect(db.prepare("select alias, style_name from style_aliases order by alias").all()).toEqual([
+    { alias: "Valse", style_name: "Vals" },
+    { alias: "Waltz", style_name: "Vals" },
+    { alias: "Waltz - Traditional", style_name: "Vals - Traditional" },
+  ]);
+});
 
 describe("independent audio analysis sources",()=>{
   it("preserves entered BPM across unrelated edits and supports clearing a correction",()=>{

@@ -555,6 +555,11 @@ export const es: TranslationMap = {
     styleFamiliesTitle: "Familias de estilos",
     styleFamiliesHelp:
       "Defina letras de playlist y sub-estilos opcionales antes de importar datos legacy.",
+    styleRename: "Cambiar nombre…",
+    styleRenameTitle: "Cambiar nombre de la familia",
+    styleRenameSubmit: "Renombrar y migrar",
+    styleRenameHelp: "Actualiza los estilos de pistas y tandas, los subestilos y los códigos de secuencia. Los nombres anteriores se conservan como alias de importación.",
+    styleRenameError: "No se pudo renombrar. Comprueba el nombre y el código y detén la reproducción o las operaciones de biblioteca.",
     styleFamilyCodePlaceholder: "Codigo",
     styleFamilyBasePlaceholder: "Estilo base",
     styleFamilyVariantsPlaceholder: "Sub-estilos (separados por coma)",

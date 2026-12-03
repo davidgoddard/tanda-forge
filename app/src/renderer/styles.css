@@ -2621,6 +2621,10 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   gap: 0.9rem;
 }
 
+.style-rename-dialog:not([open]) { display: none; }
+.style-rename-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.style-rename-dialog form, .style-rename-dialog label { display: grid; gap: 0.5rem; }
+
 .confirm-title {
   font-size: 1.05rem;
   font-weight: 700;
@@ -3892,7 +3896,7 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 
 .style-family-row {
   display: grid;
-  grid-template-columns: minmax(2.8rem, 3.4rem) minmax(9rem, 14rem) minmax(16rem, 1fr) auto auto;
+  grid-template-columns: minmax(2.8rem, 3.4rem) minmax(9rem, 14rem) minmax(10rem, 1fr) auto auto auto;
   align-items: center;
   gap: 0.6rem;
   padding: 0.3rem 0.5rem;
@@ -3920,7 +3924,7 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 
 @media (max-width: 1120px) {
   .style-family-row {
-    grid-template-columns: minmax(2.8rem, 3.4rem) minmax(8rem, 12rem) minmax(12rem, 1fr) auto auto;
+    grid-template-columns: minmax(2.8rem, 3.4rem) minmax(8rem, 12rem) minmax(6rem, 1fr) auto auto auto;
   }
 }
 

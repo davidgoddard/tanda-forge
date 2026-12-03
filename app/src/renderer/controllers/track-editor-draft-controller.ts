@@ -97,20 +97,8 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
     }
   };
 
-  const fillTrackEditorFields = (track: TrackRow) => {
-    if (
-      !trackEditorTitleInput ||
-      !trackEditorArtistInput ||
-      !trackEditorSingerInput ||
-      !trackEditorVocalInput ||
-      !trackEditorAlbumInput ||
-      !trackEditorYearInput ||
-      !trackEditorGenreInput ||
-      !trackEditorNotesInput ||
-      !trackEditorBpmInput
-    ) {
-      return;
-    }
+  const refreshStyleOptions = (selected = trackEditorGenreInput?.value ?? "") => {
+    if (!trackEditorGenreInput) return;
     trackEditorGenreInput.innerHTML = "";
     const emptyOption = document.createElement("option");
     emptyOption.value = "";
@@ -140,7 +128,7 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
         .map((option) => option.value)
         .filter(Boolean),
     );
-    deps.getAvailableStyles().forEach((style) => {
+    new Set([...deps.getAvailableStyles(), selected]).forEach((style) => {
       if (!style || knownStyles.has(style)) {
         return;
       }
@@ -149,6 +137,24 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
       option.textContent = style;
       trackEditorGenreInput.appendChild(option);
     });
+    trackEditorGenreInput.value = selected;
+  };
+
+  const fillTrackEditorFields = (track: TrackRow) => {
+    if (
+      !trackEditorTitleInput ||
+      !trackEditorArtistInput ||
+      !trackEditorSingerInput ||
+      !trackEditorVocalInput ||
+      !trackEditorAlbumInput ||
+      !trackEditorYearInput ||
+      !trackEditorGenreInput ||
+      !trackEditorNotesInput ||
+      !trackEditorBpmInput
+    ) {
+      return;
+    }
+    refreshStyleOptions(track.genre ?? "");
     trackEditorTitleInput.value = track.title ?? "";
     trackEditorArtistInput.value = track.artist ?? "";
     trackEditorSingerInput.value = track.singer ?? "";
@@ -163,7 +169,6 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
     trackEditorVocalInput.value = track.instrumental === true ? "instrumental" : "sung";
     trackEditorAlbumInput.value = track.album ?? "";
     trackEditorYearInput.value = track.year ?? "";
-    trackEditorGenreInput.value = track.genre ?? "";
     trackEditorNotesInput.value = track.notes ?? "";
     const bpmController = deps.getBpmController();
     const effectiveBpm = bpmController ? bpmController.fill() : track.bpm;
@@ -240,6 +245,7 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
     },
     confirmTrackEditorDiscardIfDirty,
     fillTrackEditorFields,
+    refreshStyleOptions,
     initialize() {
       deps.tapButton?.addEventListener("click", handleTapTempo);
       trackEditorSingerInput?.addEventListener("input", () => {
