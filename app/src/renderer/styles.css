@@ -3011,6 +3011,45 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   cursor: pointer;
 }
 
+.tempo-timeline-svg.orchestra-highlight .tempo-timeline-segment,
+.tempo-timeline-svg.orchestra-highlight .tempo-timeline-point:not(.orchestra-match) {
+  opacity: 0.25;
+}
+
+.tempo-timeline-point.orchestra-match {
+  r: 8;
+  stroke: var(--text);
+}
+
+.vocal-mix-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  padding-block: 0.45rem;
+}
+
+.vocal-mix-swatch {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.65em;
+  margin-inline-end: 0.35em;
+  border: 1px solid currentColor;
+  box-sizing: border-box;
+}
+
+.vocal-mix-swatch[data-mix="Sung"] { background: currentColor; }
+.vocal-mix-swatch[data-mix="Mixed"] {
+  background: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 3px);
+}
+.vocal-mix-swatch[data-mix="Unknown"] { border-style: dotted; }
+
+.vocal-mix-strip { cursor: default; }
+.vocal-mix-strip rect { fill: none; stroke: currentColor; }
+.vocal-mix-strip rect[data-mix="Sung"] { fill: currentColor; }
+.vocal-mix-strip rect[data-mix="Mixed"] { fill: url(#playlist-vocal-mixed-hatch); }
+.vocal-mix-strip rect[data-mix="Unknown"] { stroke-dasharray: 1 2; }
+
 .purity-chart {
   display: grid;
   grid-template-columns: repeat(5, minmax(130px, 1fr));

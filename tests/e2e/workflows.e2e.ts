@@ -2829,10 +2829,19 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(page.locator("#playlist-stats-year")).toContainText("1937");
       await expect(page.locator("#playlist-stats-tempo .mini-chart-item")).not.toHaveCount(0);
       await expect(page.locator("#playlist-stats-tempo")).toContainText("72");
-      await page
+      const canaroBar = page
         .locator("#playlist-stats-orchestra .mini-chart-item.orchestra-item", { hasText: "Canaro" })
-        .first()
-        .click();
+        .first();
+      const timeline = page.locator("#playlist-stats-tempo-timeline");
+      await expect(timeline.locator(".vocal-mix-summary")).toContainText("Playlist vocal mix");
+      await expect(timeline.locator(".vocal-mix-strip rect")).toHaveCount(2);
+      await canaroBar.hover();
+      await expect(timeline.locator(".tempo-timeline-point.orchestra-match")).not.toHaveCount(0);
+      await page.locator("#playlist-stats-close").hover();
+      await expect(timeline.locator(".tempo-timeline-point.orchestra-match")).toHaveCount(0);
+      await canaroBar.focus();
+      await expect(timeline.locator(".tempo-timeline-point.orchestra-match")).not.toHaveCount(0);
+      await canaroBar.click();
       await expect(page.locator("#playlist-stats-modal")).toHaveAttribute("aria-hidden", "true");
       await expect(page.locator('button[data-tab="playlist-tab"]')).toHaveClass(/active/);
       await expect(page.locator("#playlist-filter")).toHaveValue(/Canaro/i);

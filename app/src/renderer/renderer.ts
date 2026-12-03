@@ -15869,6 +15869,7 @@ const statisticsController = createStatisticsController({
     const liveStart = liveStartMs === null ? null : new Date(liveStartMs);
     return {
       offsets: new Map([...timeline.indexToOffset].map(([index, ms]) => [index, ms / 1000])),
+      durations: new Map(timeline.entries.map(({ index, durationMs }) => [index, durationMs / 1000])),
       totalSeconds: computeTimelineTotalMs(timeline.offsets, timeline.entries) / 1000,
       trackGapSeconds: getGapBetweenTracks(),
       startSeconds: liveStart

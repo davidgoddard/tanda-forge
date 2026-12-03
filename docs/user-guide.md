@@ -208,6 +208,12 @@ count (or **Any consistency issue**) to close the viewer and show only those
 tandas in the playlist. Clear or edit the playlist filter to show everything
 again. Missing singer names are not treated as an additional singer.
 
+**Playlist vocal mix** counts sung, instrumental, mixed and unknown tandas as
+shares of all scheduled playlist tandas. The strip below the tempo plot shows
+where each tanda falls, with gaps for cortinas and standalone tracks. Hover
+over an **Orchestra seconds** bar, or focus it with the keyboard, to highlight
+that orchestra's tracks in the tempo plot.
+
 While the contents filter is active, a **Scheduled for** divider before each
 matching tanda keeps its predicted start time visible. This makes it easy to see
 whether repeated orchestras are consecutive or separated across the evening,

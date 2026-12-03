@@ -5,7 +5,10 @@ import type { TrackRow } from "../app/src/shared/types";
 const charts = vi.hoisted(() => ({ renderMiniChart: vi.fn(), renderOrchestraChart: vi.fn(), renderStyleDistributionChart: vi.fn(), renderTempoTimeline: vi.fn() }));
 vi.mock("../app/src/renderer/modules/statistics-charts.js", () => ({ createStatisticsCharts: () => charts }));
 beforeEach(() => vi.clearAllMocks());
-const setup = () => {
+const setup = (
+  resolvePlaylistTracks: StatisticsControllerOptions["resolvePlaylistTracks"] =
+    (item) => item?.kind === "track" ? [item.track] : [],
+) => {
   const options: StatisticsControllerOptions = {
     t: key => key, formatTime: String, searchDiversityModal: null,
     resolveCanonicalArtistName: name => name, orchestraRegistry: [], searchDiversityOrchestraEl: null,
@@ -13,7 +16,7 @@ const setup = () => {
     searchDiversityYearEl: null, searchDiversityTempoEl: null, searchDiversityStyleEl: null,
     searchDiversityStyleGapsEl: null, searchDiversitySummaryEl: null, playlistStatsModal: null,
     playlistItems: [], resolveTandaDraft: () => null,
-    resolvePlaylistTracks: item => item?.kind === "track" ? [item.track] : [],
+    resolvePlaylistTracks,
     getEffectiveTrackDurationMs: () => 120000, yearValue: () => 1940, playlistStatsPurityEl: null,
     playlistFilterTandaIds: null, playlistFilterOrchestra: null, setPlaylistFilterTextState: vi.fn(),
     playlistFilterInput: null, activateRightTab: vi.fn(), renderPlaylist: vi.fn(),
@@ -22,6 +25,7 @@ const setup = () => {
     focusPlaylistIndex: vi.fn(),
     getTempoSchedule: () => ({
       offsets: new Map([[0, 0], [1, 130], [2, 260]]),
+      durations: new Map([[0, 120], [1, 120], [2, 120]]),
       totalSeconds: 380,
       trackGapSeconds: 0,
       startSeconds: 19 * 3600,
@@ -57,9 +61,26 @@ describe("statistics controller", () => {
     controller.renderPlaylistStats();
 
     expect(charts.renderTempoTimeline).toHaveBeenCalledWith(null, [
-      { elapsedSeconds: 60, bpm: 120, style: "Tango", title: "First", playlistIndex: 0, trackId: "a" },
-      { elapsedSeconds: 320, bpm: 190, style: "Milonga", title: "Third", playlistIndex: 2, trackId: "c" },
+      { elapsedSeconds: 60, bpm: 120, style: "Tango", title: "First", orchestra: "A", playlistIndex: 0, trackId: "a" },
+      { elapsedSeconds: 320, bpm: 190, style: "Milonga", title: "Third", orchestra: "C", playlistIndex: 2, trackId: "c" },
     ], 380, expect.any(Function), expect.objectContaining({ startSeconds: 19 * 3600 }));
+  });
+
+  it("uses scheduled tanda spans independently of BPM and leaves standalone tracks out", () => {
+    const { options, controller } = setup((item) =>
+      item?.kind === "tanda" ? [{ id: "a", instrumental: true, bpm: null } as TrackRow] : [],
+    );
+    options.playlistItems = [
+      { kind: "tanda", tandaId: "a" },
+      { kind: "track", track: { id: "solo" } as TrackRow },
+      { kind: "tanda", tandaId: "a" },
+    ];
+    controller.renderPlaylistStats();
+    expect(charts.renderTempoTimeline.mock.lastCall?.[1]).toEqual([]);
+    expect(charts.renderTempoTimeline.mock.lastCall?.[4].vocalTimeline).toEqual([
+      { mix: "Instrumental", startSeconds: 0, endSeconds: 120 },
+      { mix: "Instrumental", startSeconds: 260, endSeconds: 380 },
+    ]);
   });
 
   it("closes the popup and focuses the selected timeline track", () => {

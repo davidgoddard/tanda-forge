@@ -25,6 +25,23 @@ export type TandaPurityTrack = {
 const normalizedDistinctValues = (values: Array<string | null | undefined>) =>
   new Set(values.map((value) => normalizeArtistGroupKey(value)).filter(Boolean));
 
+export type TandaVocalMix = "Sung" | "Instrumental" | "Mixed" | "Unknown";
+
+export const classifyTandaVocalMix = (
+  tracks: ReadonlyArray<Pick<TandaPurityTrack, "instrumental" | "singer">>,
+): TandaVocalMix => {
+  const instrumental = tracks.some((track) => track.instrumental === true);
+  const isSung = (track: Pick<TandaPurityTrack, "instrumental" | "singer">) =>
+    track.instrumental !== true &&
+    (track.instrumental === false || Boolean(normalizeArtistGroupKey(track.singer)));
+  const sung = tracks.some(isSung);
+  if (instrumental && sung) return "Mixed";
+  if (tracks.length === 0 || tracks.some((track) => track.instrumental !== true && !isSung(track))) {
+    return "Unknown";
+  }
+  return instrumental ? "Instrumental" : "Sung";
+};
+
 export const findTandaPurityIssues = (
   tracks: TandaPurityTrack[],
 ): TandaPurityIssue[] => {

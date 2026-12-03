@@ -18,19 +18,11 @@ type FetchLike = (
 type GithubReleasePayload = {
   tag_name?: unknown;
   name?: unknown;
-};
-
-type GithubTagPayload = {
-  name?: unknown;
-};
-
-type RemoteVersionCandidate = {
-  version: string;
+  assets?: unknown;
 };
 
 const GITHUB_REPO = "davidgoddard/tanda-forge";
 const RELEASES_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-const TAGS_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/tags?per_page=1`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases/`;
 const DEFAULT_TIMEOUT_MS = 5000;
 export const ENGINE_REPO_URL = "https://github.com/davidgoddard/tango-audio-engine";
@@ -144,7 +136,7 @@ const fetchJson = async <T>(
 
 export const getEngineRelease = async (appVersion: string, fetchImpl: FetchLike = fetch) => {
   // GitHub's /releases/latest endpoint excludes published pre-releases.
-  const releases = await fetchJson<Array<GithubReleasePayload & { draft?: unknown; assets?: unknown }>>(
+  const releases = await fetchJson<Array<GithubReleasePayload & { draft?: unknown }>>(
     fetchImpl, "https://api.github.com/repos/davidgoddard/tango-audio-engine/releases",
     appVersion, AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   );
@@ -160,32 +152,11 @@ export const getEngineRelease = async (appVersion: string, fetchImpl: FetchLike 
   return latest;
 };
 
-const chooseLatestCandidate = (candidates: RemoteVersionCandidate[]) =>
-  candidates.reduce<RemoteVersionCandidate | null>((latest, candidate) => {
-    if (!latest) {
-      return candidate;
-    }
-    return compareReleaseVersions(candidate.version, latest.version) > 0
-      ? candidate
-      : latest;
-  }, null);
-
-const getReleaseCandidate = (payload: GithubReleasePayload | null) => {
-  if (!payload) {
-    return null;
-  }
-  const version = extractReleaseVersion(asString(payload.tag_name), asString(payload.name));
-  return version ? { version } : null;
-};
-
-const getTagCandidate = (payload: GithubTagPayload[] | null) => {
-  const firstTag = payload?.[0];
-  if (!firstTag) {
-    return null;
-  }
-  const version = extractReleaseVersion(asString(firstTag.name));
-  return version ? { version } : null;
-};
+// GitHub's generated source archives are separate from uploaded release assets.
+const hasAppDownload = (assets: unknown) =>
+  Array.isArray(assets) && assets.some((asset) =>
+    asset?.state === "uploaded" && /\.(dmg|exe|appimage|deb)$/i.test(asString(asset.name)),
+  );
 
 export const isSupportedReleaseUrl = (value: string) => {
   try {
@@ -223,34 +194,22 @@ export const getReleaseUpdateInfo = async (
   }, options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   try {
-    const [releasePayload, tagsPayload] = await Promise.all([
-      fetchJson<GithubReleasePayload>(
-        fetchImpl,
-        RELEASES_API_URL,
-        normalizedCurrentVersion,
-        controller.signal,
-      ),
-      fetchJson<GithubTagPayload[]>(
-        fetchImpl,
-        TAGS_API_URL,
-        normalizedCurrentVersion,
-        controller.signal,
-      ),
-    ]);
-    const latest = chooseLatestCandidate(
-      [getReleaseCandidate(releasePayload), getTagCandidate(tagsPayload)].filter(
-        Boolean,
-      ) as RemoteVersionCandidate[],
+    const release = await fetchJson<GithubReleasePayload>(
+      fetchImpl,
+      RELEASES_API_URL,
+      normalizedCurrentVersion,
+      controller.signal,
     );
-    if (!latest) {
+    if (!release || !hasAppDownload(release.assets)) {
       return null;
     }
-    if (compareReleaseVersions(latest.version, normalizedCurrentVersion) <= 0) {
+    const latestVersion = extractReleaseVersion(asString(release.tag_name), asString(release.name));
+    if (!latestVersion || compareReleaseVersions(latestVersion, normalizedCurrentVersion) <= 0) {
       return null;
     }
     return {
       currentVersion: normalizedCurrentVersion,
-      latestVersion: latest.version,
+      latestVersion,
       releasesUrl: RELEASES_PAGE_URL,
     };
   } finally {

@@ -1,6 +1,6 @@
-import { createStatisticsCharts } from "../modules/statistics-charts.js";
+import { createStatisticsCharts, type VocalTimelineEntry } from "../modules/statistics-charts.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
-import { aggregateOrchestraDurations, buildAdaptiveNumericDistribution, buildAdaptiveStyleNumericDistribution, findTandaPurityIssues } from "../../shared/playlist-diversity.js";
+import { aggregateOrchestraDurations, buildAdaptiveNumericDistribution, buildAdaptiveStyleNumericDistribution, classifyTandaVocalMix, findTandaPurityIssues } from "../../shared/playlist-diversity.js";
 import { toDisplayStyleLabel } from "../../shared/now-playing.js";
 import type { TandaPurityIssue } from "../../shared/playlist-diversity.js";
 import type { PlaylistItem, TandaDraft } from "../domain.js";
@@ -36,6 +36,7 @@ export interface StatisticsControllerOptions {
   focusPlaylistIndex: (index: number, trackId?: string) => void;
   getTempoSchedule: () => {
     offsets: ReadonlyMap<number, number>;
+    durations: ReadonlyMap<number, number>;
     totalSeconds: number;
     trackGapSeconds: number;
     startSeconds: number;
@@ -524,10 +525,12 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
       bpm: number;
       style: string;
       title: string;
+      orchestra: string;
       playlistIndex: number;
       trackId: string;
     }> = [];
     const schedule = options.getTempoSchedule();
+    const vocalTimeline: VocalTimelineEntry[] = [];
     const purityTandaIds = new Map<TandaPurityIssue, Set<string>>([
       ["mixedVocal", new Set()],
       ["multipleArtists", new Set()],
@@ -563,12 +566,13 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
           style: normalizeStyleName(track.genre ?? ""),
         }))).forEach((issue) => purityTandaIds.get(issue)?.add(item.tandaId));
       }
-      let trackStart = schedule.offsets.get(playlistIndex) ?? 0;
+      const scheduledStart = schedule.offsets.get(playlistIndex);
+      let trackStart = scheduledStart ?? 0;
       tracks.forEach((track) => {
         const duration = getEffectiveTrackDurationMs(track) / 1000;
         const seconds = Math.max(1, Math.round(duration));
         const orchestra =
-          resolveCanonicalArtistName(track.artist_summary || track.artist || "") ||
+          resolveCanonicalArtistName(track.artist_summary || track.artist || "").trim() ||
           t("nowPlayingUnknown");
         const style =
           normalizeStyleName(track.genre ?? "") || tandaStyleFallback || "unknown";
@@ -592,6 +596,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
             bpm,
             style,
             title: track.title || orchestra,
+            orchestra,
             playlistIndex,
             trackId: track.id,
           });
@@ -602,6 +607,13 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         }
         trackStart += duration + schedule.trackGapSeconds;
       });
+      if (item.kind === "tanda") {
+        vocalTimeline.push({
+          mix: classifyTandaVocalMix(tracks),
+          startSeconds: scheduledStart ?? 0,
+          endSeconds: (scheduledStart ?? 0) + (schedule.durations.get(playlistIndex) ?? 0),
+        });
+      }
     });
     const orchestraRows = aggregateOrchestraDurations(orchestraEntries);
     const yearRows = buildAdaptiveNumericDistribution(yearBuckets, 30, 30);
@@ -643,7 +655,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         playlistStatsPurityEl.appendChild(button);
       });
     }
-    renderTempoTimeline(
+    const highlightOrchestra = renderTempoTimeline(
       playlistStatsTempoTimelineEl,
       tempoTimeline,
       schedule.totalSeconds,
@@ -656,7 +668,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         renderPlaylist();
         focusPlaylistIndex(point.playlistIndex, point.trackId);
       },
-      schedule,
+      { ...schedule, vocalTimeline },
     );
     renderOrchestraChart(playlistStatsOrchestraEl, orchestraRows, Number.POSITIVE_INFINITY, (orchestra) => {
       setPlaylistFilterTextState(orchestra);
@@ -668,7 +680,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
       activateRightTab("playlist-tab");
       renderPlaylist();
       setPlaylistStatsModalVisible(false);
-    });
+    }, highlightOrchestra);
     renderStyleDistributionChart(
       playlistStatsYearEl,
       yearStyleRows.length > 0

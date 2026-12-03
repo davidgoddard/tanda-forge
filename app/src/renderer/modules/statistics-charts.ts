@@ -1,8 +1,14 @@
 import { computeScaledPercent } from "../../shared/chart-scale.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
 import { splitStyleLabel } from "../../shared/style-families.js";
-import { aggregateOrchestraDurations } from "../../shared/playlist-diversity.js";
+import { aggregateOrchestraDurations, type TandaVocalMix } from "../../shared/playlist-diversity.js";
 import { toDisplayStyleLabel } from "../../shared/now-playing.js";
+
+export type VocalTimelineEntry = {
+  mix: TandaVocalMix;
+  startSeconds: number;
+  endSeconds: number;
+};
 
 export const createStatisticsCharts = (
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -13,6 +19,7 @@ export const createStatisticsCharts = (
     bpm: number;
     style: string;
     title: string;
+    orchestra: string;
     playlistIndex: number;
     trackId: string;
   };
@@ -153,9 +160,10 @@ export const createStatisticsCharts = (
     points: TempoTimelinePoint[],
     totalSeconds: number,
     onSelect: (point: TempoTimelinePoint) => void,
-    { startSeconds, formatClockTime }: {
+    { startSeconds, formatClockTime, vocalTimeline }: {
       startSeconds: number;
       formatClockTime: (minutes: number) => string;
+      vocalTimeline: VocalTimelineEntry[];
     },
   ) => {
     if (!root) return;
@@ -163,7 +171,28 @@ export const createStatisticsCharts = (
     const data = points.filter((point) =>
       Number.isFinite(point.elapsedSeconds) && Number.isFinite(point.bpm) && point.bpm > 0,
     );
-    if (data.length === 0 || totalSeconds <= 0) {
+    if (vocalTimeline.length > 0) {
+      const summary = document.createElement("div");
+      summary.className = "vocal-mix-summary";
+      const label = document.createElement("strong");
+      label.textContent = t("playlistStatsVocalMix");
+      summary.append(label);
+      const categories: TandaVocalMix[] = ["Sung", "Instrumental", "Mixed", "Unknown"];
+      for (const mix of categories) {
+        const count = vocalTimeline.filter((entry) => entry.mix === mix).length;
+        if (!count && (mix === "Mixed" || mix === "Unknown")) continue;
+        const item = document.createElement("span");
+        const swatch = document.createElement("span");
+        swatch.className = "vocal-mix-swatch";
+        swatch.dataset.mix = mix;
+        swatch.setAttribute("aria-hidden", "true");
+        item.append(swatch, `${t(`playlistStatsVocal${mix}`)} ${count} (${Math.round(count * 100 / vocalTimeline.length)}%)`);
+        summary.append(item);
+      }
+      root.append(summary);
+    }
+    const showVocalStrip = vocalTimeline.some((entry) => entry.endSeconds > entry.startSeconds);
+    if (totalSeconds <= 0 || (data.length === 0 && !showVocalStrip)) {
       const empty = document.createElement("div");
       empty.className = "mini-chart-empty";
       empty.textContent = t("playlistStatsNoData");
@@ -173,11 +202,12 @@ export const createStatisticsCharts = (
 
     const svgNs = "http://www.w3.org/2000/svg";
     const width = 1000;
-    const height = 230;
-    const plot = { left: 58, right: 18, top: 16, bottom: 38 };
+    const stripSpace = showVocalStrip ? 24 : 0;
+    const height = (data.length > 0 ? 230 : 54) + stripSpace;
+    const plot = { left: 58, right: 18, top: 16, bottom: 38 + stripSpace };
     const bpms = data.map((point) => point.bpm);
-    const rawMin = Math.min(...bpms);
-    const rawMax = Math.max(...bpms);
+    const rawMin = bpms.length ? Math.min(...bpms) : 0;
+    const rawMax = bpms.length ? Math.max(...bpms) : 0;
     const padding = Math.max(5, Math.round((rawMax - rawMin) * 0.1));
     const minBpm = Math.max(0, Math.floor((rawMin - padding) / 5) * 5);
     const maxBpm = Math.ceil((rawMax + padding) / 5) * 5 || minBpm + 10;
@@ -191,7 +221,7 @@ export const createStatisticsCharts = (
     svg.setAttribute("aria-label", t("playlistStatsTempoTimeline"));
     svg.classList.add("tempo-timeline-svg");
 
-    for (let tick = 0; tick <= 4; tick += 1) {
+    for (let tick = 0; data.length > 0 && tick <= 4; tick += 1) {
       const bpm = minBpm + ((maxBpm - minBpm) * tick) / 4;
       const tickY = y(bpm);
       const line = document.createElementNS(svgNs, "line");
@@ -245,6 +275,7 @@ export const createStatisticsCharts = (
     const lastHour = Math.max(startSeconds, Math.floor(endSeconds / hour) * hour);
     if (x(totalSeconds) - x(lastHour - startSeconds) >= 55) svg.appendChild(endLabel);
 
+    const tempoMarkers: SVGCircleElement[] = [];
     data.forEach((point, index) => {
       if (index > 0) {
         const previous = data[index - 1]!;
@@ -262,6 +293,7 @@ export const createStatisticsCharts = (
       marker.setAttribute("r", "6");
       marker.setAttribute("fill", colorForStyleKey(point.style));
       marker.classList.add("tempo-timeline-point");
+      tempoMarkers.push(marker);
       marker.addEventListener("click", (event) => {
         event.stopPropagation();
         onSelect(point);
@@ -272,7 +304,43 @@ export const createStatisticsCharts = (
       svg.appendChild(marker);
     });
 
-    if (onSelect) {
+    if (showVocalStrip) {
+      const defs = document.createElementNS(svgNs, "defs");
+      const hatch = document.createElementNS(svgNs, "pattern");
+      hatch.setAttribute("id", "playlist-vocal-mixed-hatch");
+      hatch.setAttribute("patternUnits", "userSpaceOnUse");
+      hatch.setAttribute("width", "5");
+      hatch.setAttribute("height", "5");
+      hatch.setAttribute("patternTransform", "rotate(45)");
+      const stripe = document.createElementNS(svgNs, "rect");
+      stripe.setAttribute("width", "2");
+      stripe.setAttribute("height", "5");
+      stripe.setAttribute("fill", "currentColor");
+      hatch.append(stripe);
+      defs.append(hatch);
+      svg.append(defs);
+      const strip = document.createElementNS(svgNs, "g");
+      strip.setAttribute("class", "vocal-mix-strip");
+      strip.addEventListener("click", (event) => event.stopPropagation());
+      for (const entry of vocalTimeline) {
+        const startX = x(entry.startSeconds);
+        const span = x(entry.endSeconds) - startX;
+        if (span <= 0) continue;
+        const block = document.createElementNS(svgNs, "rect");
+        block.dataset.mix = entry.mix;
+        const inset = Math.min(0.5, span / 4);
+        block.setAttribute("x", String(startX + inset));
+        block.setAttribute("width", String(span - inset * 2));
+        block.setAttribute("y", String(height - plot.bottom + 8));
+        block.setAttribute("height", "10");
+        const title = document.createElementNS(svgNs, "title");
+        title.textContent = t(`playlistStatsVocal${entry.mix}`);
+        block.append(title);
+        strip.append(block);
+      }
+      svg.append(strip);
+    }
+    if (data.length > 0) {
       svg.classList.add("interactive");
       svg.addEventListener("click", (event) => {
         const transform = svg.getScreenCTM();
@@ -292,6 +360,13 @@ export const createStatisticsCharts = (
       });
     }
     root.appendChild(svg);
+    return (orchestra: string | null) => {
+      const hasMatches = orchestra !== null && data.some((point) => point.orchestra === orchestra);
+      svg.classList.toggle("orchestra-highlight", hasMatches);
+      tempoMarkers.forEach((marker, index) => {
+        marker.classList.toggle("orchestra-match", hasMatches && data[index]?.orchestra === orchestra);
+      });
+    };
   };
 
   const renderOrchestraChart = (
@@ -299,6 +374,7 @@ export const createStatisticsCharts = (
     rows: ReturnType<typeof aggregateOrchestraDurations>,
     maxBars = Number.POSITIVE_INFINITY,
     onSelectOrchestra?: (orchestra: string) => void,
+    onHighlightOrchestra?: (orchestra: string | null) => void,
   ) => {
     if (!root) {
       return;
@@ -316,6 +392,9 @@ export const createStatisticsCharts = (
     }
     const maxValue = Math.max(...data.map((row) => row.totalSeconds));
     const ORCHESTRA_LABEL_MAX = "Enrique Rodrigues".length;
+    let hoveredOrchestra: string | null = null;
+    let focusedOrchestra: string | null = null;
+    const updateHighlight = () => onHighlightOrchestra?.(hoveredOrchestra ?? focusedOrchestra);
     data.forEach((row, index) => {
       const item = document.createElement("div");
       item.className = "mini-chart-item orchestra-item";
@@ -356,6 +435,24 @@ export const createStatisticsCharts = (
         .map((styleRow) => `${styleRow.style}: ${formatTime(styleRow.seconds)}`)
         .join(", ");
       item.title = `${row.label}: ${formatTime(row.totalSeconds)} (${row.tandaCount} tanda)\n${styleDetail}`;
+      if (onHighlightOrchestra) {
+        item.addEventListener("pointerenter", () => {
+          hoveredOrchestra = row.label;
+          updateHighlight();
+        });
+        item.addEventListener("pointerleave", () => {
+          hoveredOrchestra = null;
+          updateHighlight();
+        });
+        item.addEventListener("focus", () => {
+          focusedOrchestra = row.label;
+          updateHighlight();
+        });
+        item.addEventListener("blur", () => {
+          focusedOrchestra = null;
+          updateHighlight();
+        });
+      }
       if (onSelectOrchestra) {
         item.classList.add("interactive");
         item.setAttribute("role", "button");

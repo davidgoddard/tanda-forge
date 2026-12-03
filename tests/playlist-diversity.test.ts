@@ -5,6 +5,7 @@ import {
   areArtistsGapSatisfied,
   buildAdaptiveNumericDistribution,
   buildAdaptiveStyleNumericDistribution,
+  classifyTandaVocalMix,
   collectEligibleArtistGroups,
   collectEligibleArtistStyleGroups,
   findTandaPurityIssues,
@@ -14,6 +15,21 @@ import {
   normalizeAvailabilityStyleGroup,
   normalizeArtistGroupKey,
 } from "../app/src/shared/playlist-diversity.js";
+
+describe("classifyTandaVocalMix", () => {
+  const instrumental = { instrumental: true, singer: null };
+  const sung = { instrumental: false, singer: null };
+  const unknown = { instrumental: null, singer: null };
+
+  it("classifies tandas without treating missing metadata as sung", () => {
+    expect(classifyTandaVocalMix([instrumental])).toBe("Instrumental");
+    expect(classifyTandaVocalMix([sung])).toBe("Sung");
+    expect(classifyTandaVocalMix([{ ...unknown, singer: "Fiorentino" }])).toBe("Sung");
+    expect(classifyTandaVocalMix([instrumental, sung, unknown])).toBe("Mixed");
+    expect(classifyTandaVocalMix([instrumental, unknown])).toBe("Unknown");
+    expect(classifyTandaVocalMix([])).toBe("Unknown");
+  });
+});
 
 describe("findTandaPurityIssues", () => {
   it("reports independently overlapping tanda consistency concerns", () => {
