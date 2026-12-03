@@ -44,13 +44,15 @@ export const parseAudioCodec = (payload: string): string | null => {
   }
 };
 
-export const SILENCE_DETECT_NOISE_DB = -40;
+// Keep quiet musical fades above the silence floor. A higher threshold (such as
+// -40 dB) can classify several seconds of a legitimate outro as trailing silence.
+export const SILENCE_DETECT_NOISE_DB = -60;
 export const SILENCE_DETECT_MIN_DURATION_SECONDS = 0.2;
 export const buildSilenceDetectFilter = () =>
   `silencedetect=noise=${SILENCE_DETECT_NOISE_DB}dB:d=${SILENCE_DETECT_MIN_DURATION_SECONDS}`;
 const SILENCE_AT_START_EPSILON_SECONDS = 0.05;
 const SILENCE_AT_END_EPSILON_MS = 1500;
-export const ANALYSIS_PIPELINE_VERSION = 2;
+export const ANALYSIS_PIPELINE_VERSION = 3;
 
 const extractJsonPayload = (payload: string) => {
   const trimmed = payload.trim();

@@ -1354,6 +1354,11 @@ In **Settings -> Library**, the controls are grouped by purpose and tied togethe
     scan retries that track instead of reusing the incomplete analysis.
 - **Library Scan** refreshes the database, analysis, and waveform PNG cache from the music and cortina folders.
 - Re-running **Scan Music** or **Scan Cortinas** imports newly discovered files, removes tracks whose files have disappeared, and skips overwriting stored editable metadata for already known tracks.
+- Playback does not support audio filenames containing literal URL escapes such
+  as `%20`. These files can appear in the library after a scan but fail to play.
+  Before scanning, rename files such as `Lisboa%20-%20Final%20Edit.m4a` to
+  `Lisboa - Final Edit.m4a`. If the file is already in the library, rescan the
+  relevant folder after renaming it.
 - In normal use, this means a rescan should skim quickly over existing known files and only do real work for genuinely new or changed files. If you add one CD's worth of tracks, the scan should mostly skim the existing collection and then spend its effort on that newly added material.
 - A normal rescan can still fill in metadata for a track if the stored Tanda Forge field is blank and the rescan can now read a non-blank value from the file or imported metadata source.
 - **Remove** beside a configured root unloads that folder from the library after an explicit warning about the tracks removed and dependent tandas/playlists invalidated.
