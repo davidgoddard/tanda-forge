@@ -6,6 +6,9 @@ Tanda Forge is a purpose-built DJ tool for Argentine Tango—designed around tan
 
 Fast when you need it. Safe when it matters. Flexible when the floor changes.
 
+
+## Download
+
 Available for all major platforms:
 
 * **macOS**
@@ -13,6 +16,11 @@ Available for all major platforms:
 * **Linux**
 
 👉 [Pre-built binaries for Tanda Forge on GitHub](https://github.com/davidgoddard/tanda-forge/releases/)
+
+## User Guide
+
+See [User Guide](docs/user-guide.md)
+
 
 ## Background
 
@@ -35,7 +43,7 @@ Tanda Forge is completely free and open source.
 * Built by tango DJs, for tango DJs
 * Open for contributions and community-driven improvement
 
-### AI-assisted library maintenance
+### Library maintenance
 
 Tanda Forge stores its library in a straightforward SQLite database named
 `tanda-player.db`. AI coding agents such as ChatGPT Codex can understand this
@@ -50,21 +58,7 @@ treated with care: ask the agent to identify the active database, create a
 backup, preserve relationships between tables, and verify database integrity
 afterwards. Do not perform bulk maintenance during live playback.
 
----
-
-## Download
-
-Available for all major platforms:
-
-* **macOS**
-* **Windows**
-* **Linux**
-
-👉 [Pre-built binaries for Tanda Forge on GitHub](https://github.com/davidgoddard/tanda-forge/releases/)
-
-## User Guide
-
-See [User Guide](docs/user-guide.md)
+As a side note, some operations have been added to the application for convenience even if very rare, for example, the Styles are editable meaning you can start with "Waltz" and then decide you want "Vals" and the built in rename will fix all tracks, tandas and playlists as well as the application screens.
 
 ---
 
