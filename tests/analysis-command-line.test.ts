@@ -81,6 +81,24 @@ describe("buildCommandLine", () => {
     });
   });
 
+  it("treats silence starting within the first 200 ms as leading silence", () => {
+    expect(
+      deriveTrimOffsetsFromSilence(185969, [0.160068], [3.661769]),
+    ).toEqual({
+      startOffsetMs: 3662,
+      endTrimMs: 0,
+    });
+  });
+
+  it("does not trim as leading silence when it starts after 200 ms", () => {
+    expect(
+      deriveTrimOffsetsFromSilence(185969, [0.201], [3.661769]),
+    ).toEqual({
+      startOffsetMs: 0,
+      endTrimMs: 0,
+    });
+  });
+
   it("does not shorten the track when the last silence ends well before the file end", () => {
     expect(
       deriveTrimOffsetsFromSilence(220000, [0, 20.2], [0.5, 21.1]),

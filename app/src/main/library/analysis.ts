@@ -50,9 +50,11 @@ export const SILENCE_DETECT_NOISE_DB = -60;
 export const SILENCE_DETECT_MIN_DURATION_SECONDS = 0.2;
 export const buildSilenceDetectFilter = () =>
   `silencedetect=noise=${SILENCE_DETECT_NOISE_DB}dB:d=${SILENCE_DETECT_MIN_DURATION_SECONDS}`;
-const SILENCE_AT_START_EPSILON_SECONDS = 0.05;
+// A brief signal can precede an otherwise silent intro. Treat silence detected
+// within one minimum detection window as leading silence.
+const SILENCE_AT_START_EPSILON_SECONDS = SILENCE_DETECT_MIN_DURATION_SECONDS;
 const SILENCE_AT_END_EPSILON_MS = 1500;
-export const ANALYSIS_PIPELINE_VERSION = 3;
+export const ANALYSIS_PIPELINE_VERSION = 4;
 
 const extractJsonPayload = (payload: string) => {
   const trimmed = payload.trim();
