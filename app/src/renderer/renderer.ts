@@ -1935,6 +1935,7 @@ const buildPlaylistTimeline = () => {
     });
   });
   const timing = buildPlaylistTiming(entries, {
+    gapBetweenTracksMs: getGapBetweenTracks() * 1000,
     gapBeforeTandaMs: getGapBeforeTanda() * 1000,
     gapBeforeCortinaMs: getGapBeforeCortina() * 1000,
     closingIndex: playlistItems.length,
@@ -8278,8 +8279,7 @@ const runPlaylistPlayback = async (
     runCompleted = true;
   };
   renderPlaylist();
-  const skipInitialGap = options?.skipInitialCortinaGap ?? false;
-  let skipInitialGapPending = skipInitialGap;
+  let skipInitialGapPending = options?.skipInitialCortinaGap ?? false;
   const startFromIdle = options?.startFromIdle ?? false;
   const suppressLeadInCortinaForSelectedStart =
     options?.suppressLeadInCortinaForSelectedStart ?? false;
@@ -8480,20 +8480,22 @@ const runPlaylistPlayback = async (
       cortinaDisplayPhase = "none";
       holdCortinaDisplayWhenIdle = false;
     }
-    continuedFromEndCortina = false;
     leadInCortinaPlayed = false;
     if (
       playlistPlayback.currentTrackIndex === 0 &&
       playlistPlayback.currentIndex > 0 &&
       !isResumeWithOffset
     ) {
-      if (!hasCortinasAt(playlistPlayback.currentIndex) && !skipInitialGap && !continuedFromGapOverlap) {
-        const ok = await waitBeforeTanda(runId);
+      if (!hasCortinasAt(playlistPlayback.currentIndex) && !skipInitialGapPending &&
+        !continuedFromGapOverlap && !continuedFromEndCortina) {
+        const ok = await waitForGap(getGapBetweenTracks() * 1000, runId);
         if (!ok) {
           return;
         }
       }
     }
+    skipInitialGapPending = false;
+    continuedFromEndCortina = false;
     continuedFromGapOverlap = false;
     let tailTransitionStartedByOverlap = false;
     for (
@@ -8542,17 +8544,18 @@ const runPlaylistPlayback = async (
         return;
       }
       const isLastTrackInItem = index === tracks.length - 1;
-      const nextCortinaIndex = isLastTrackInItem &&
-        shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount())
+      const endsAtThisTanda = isLastTrackInItem &&
+        shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount());
+      const nextCortinaIndex = endsAtThisTanda
         ? resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex + 1)
         : playlistPlayback.currentIndex + 1;
       const gapAfterTrackMs = !isLastTrackInItem
         ? getGapBetweenTracks() * 1000
           : hasCortinasAt(nextCortinaIndex)
             ? getGapBeforeCortina() * 1000
-            : playlistPlayback.currentIndex < playlistItems.length - 1 ||
-              shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount())
-            ? getGapBeforeTanda() * 1000
+            : !endsAtThisTanda && playlistPlayback.currentIndex < playlistItems.length - 1 &&
+                !shouldPauseAfterMarkedPerformanceStop(item.kind, isCurrentTandaMarkedPerformanceStop())
+            ? getGapBetweenTracks() * 1000
             : 0;
       const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
       const startAtSeconds =

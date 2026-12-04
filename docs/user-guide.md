@@ -1244,8 +1244,8 @@ Before dancers arrive, verify the main speakers and headphones separately at a s
 
 In **Settings -> Playlist**, the gap/timing controls work as follows:
 
-1. **Gap between tracks** controls transitions inside a tanda.
-2. **Gap before tanda** controls the handover from a cortina or prior item into the first track of the next tanda.
+1. **Gap between tracks** controls transitions inside a tanda and between playlist items when there is no cortina.
+2. **Gap before tanda** controls the handover from a cortina into the first track of the next tanda.
 3. **Gap before cortina** controls the handover from the last track of a tanda into the cortina.
 
 For all three controls:

@@ -32,12 +32,14 @@ type ScheduledItem = {
 export const buildPlaylistTiming = (
   items: ScheduledItem[],
   {
+    gapBetweenTracksMs,
     gapBeforeTandaMs,
     gapBeforeCortinaMs,
     closingIndex,
     closingDurationsMs,
     leadingCortinaDurationsMs,
   }: {
+    gapBetweenTracksMs: number;
     gapBeforeTandaMs: number;
     gapBeforeCortinaMs: number;
     closingIndex: number;
@@ -68,7 +70,7 @@ export const buildPlaylistTiming = (
       const lastCortina = item.cortinaDurationsMs[item.cortinaDurationsMs.length - 1] ?? 0;
       end += Math.max(-lastCortina, gapBeforeTandaMs);
     } else if (item.index !== 0) {
-      end += Math.max(-previousTail, gapBeforeTandaMs);
+      end += Math.max(-previousTail, gapBetweenTracksMs);
     }
     const start = end;
     end += item.durationMs;

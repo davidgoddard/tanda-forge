@@ -4051,6 +4051,11 @@ test.describe("Electron app end-to-end workflows", () => {
     const launched = await prepareMultipleCortinas();
     const { page } = launched;
     try {
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await page.locator("#gap-between-tracks").fill("0.4");
+      await page.locator("#gap-before-tanda").fill("-2");
+      await closeSettings(page);
       const indices = await page.locator("#playlist-list .cortina-row").evaluateAll((rows) =>
         rows.map((row) => (row as HTMLElement).dataset.cortinaIndex));
       for (const index of indices) {
@@ -4059,22 +4064,26 @@ test.describe("Electron app end-to-end workflows", () => {
       }
       await installVariableEndingMediaStub(page, 700, 6_000);
       await page.evaluate(() => {
-        const scope = window as unknown as { playedSources: string[] };
+        const scope = window as unknown as { playedSources: Array<{ source: string; at: number }> };
         scope.playedSources = [];
         const play = HTMLMediaElement.prototype.play;
         HTMLMediaElement.prototype.play = function () {
-          scope.playedSources.push(this.src);
+          scope.playedSources.push({ source: this.src, at: performance.now() });
           return play.call(this);
         };
       });
       await page.locator("#mode-select").selectOption("live");
       await dispatchExactClick(await getExpandedTandaDetailLine(playlistTandaRow(page, "Tango Trio"), "Alberto Gomez Tango Uno"));
       await expect.poll(() => page.evaluate(() =>
-        (window as unknown as { playedSources: string[] }).playedSources),
+        (window as unknown as { playedSources: Array<{ source: string }> }).playedSources.map(({ source }) => source)),
         { timeout: 8_000 },
       ).toEqual(expect.arrayContaining([expect.stringContaining("milonga-prueba")]));
-      const sources = await page.evaluate(() => (window as unknown as { playedSources: string[] }).playedSources);
-      expect(sources.some((source) => source.toLowerCase().includes("cortina"))).toBe(false);
+      const plays = await page.evaluate(() =>
+        (window as unknown as { playedSources: Array<{ source: string; at: number }> }).playedSources);
+      expect(plays.some(({ source }) => source.toLowerCase().includes("cortina"))).toBe(false);
+      const nextTandaStart = plays.findIndex(({ source }) => source.includes("milonga-prueba"));
+      expect(nextTandaStart).toBeGreaterThan(0);
+      expect(plays[nextTandaStart]!.at - plays[nextTandaStart - 1]!.at).toBeGreaterThanOrEqual(1050);
     } finally { await launched.close(); }
   });
 

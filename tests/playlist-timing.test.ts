@@ -9,7 +9,8 @@ const item = (index: number, cortinaDurationsMs: number[] = []) => ({
   index, durationMs: 60_000, lastTrackDurationMs: 10_000, cortinaDurationsMs,
 });
 const config = {
-  gapBeforeTandaMs: 4000,
+  gapBetweenTracksMs: 2500,
+  gapBeforeTandaMs: -4000,
   gapBeforeCortinaMs: 2000,
   closingIndex: 2,
   closingDurationsMs: [] as number[],
@@ -17,15 +18,15 @@ const config = {
 };
 
 describe("playlist timing", () => {
-  it("adds gaps only between playable items when cortinas are disabled", () => {
+  it("uses the normal inter-track gap between tandas with no cortina", () => {
     expect(buildPlaylistTiming([item(0), item(1)], config)).toEqual({
-      offsets: [0, 64_000], cortinaOffsets: new Map(), totalMs: 124_000,
+      offsets: [0, 62_500], cortinaOffsets: new Map(), totalMs: 122_500,
     });
   });
 
   it("uses each cortina's playable time, skips the opening gap and includes the closing row", () => {
     expect(buildPlaylistTiming([item(0, [20_000, 12_000]), item(1, [18_000])], {
-      ...config, closingDurationsMs: [20_000, 45_000],
+      ...config, gapBeforeTandaMs: 4000, closingDurationsMs: [20_000, 45_000],
     })).toEqual({
       offsets: [36_000, 120_000],
       cortinaOffsets: new Map([[0, [0, 20_000]], [1, [98_000]], [2, [182_000, 202_000]]]),
