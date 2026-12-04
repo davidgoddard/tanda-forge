@@ -193,11 +193,11 @@ Across the top are:
 #### Playlist diversity
 
 Click the graph button beside **Playlist** before going live. Start with
-**Tandas to review** to find sets worth auditioning, then scan the tempo
-timeline for sharp jumps and **Orchestra seconds** for artists that dominate
+**Tandas to review** to find sets worth auditioning, then scan the **Playlist
+timeline** for shifts in tempo, vocal mix, and style. Use **Orchestra seconds** for artists that dominate
 the running order. The year and tempo distributions show the overall spread.
 
-![Playlist diversity report with consistency counts, tempo timeline and orchestra seconds](../images/user-guide-v2/playlist-diversity.png)
+![Playlist diversity pop-up showing tandas to review and a shared timeline for tempo, vocal mix, and dance styles](../images/user-guide-v2/playlist-diversity.png)
 
 **Tandas to review** counts consistency
 issues separately: a mix of instrumental and sung tracks, multiple orchestras,
@@ -213,6 +213,15 @@ shares of all scheduled playlist tandas. The strip below the tempo plot shows
 where each tanda falls, with gaps for cortinas and standalone tracks. Hover
 over an **Orchestra seconds** bar, or focus it with the keyboard, to highlight
 that orchestra's tracks in the tempo plot.
+
+Below the clock axis of the **Playlist timeline**, the style strip shows each
+tanda or standalone track on the same time scale as the tempo and vocal mix.
+Sub-styles appear in the vertical labels, and cortinas are left as gaps. The full evening fits the
+panel width. A `+N` beside a style indicates additional styles in that tanda.
+Hover over a block for the full style list and time range, including when the
+block is too narrow for a vertical label.
+Click a style bar, style label, or vocal-mix block to jump to its tanda in the
+playlist.
 
 While the contents filter is active, a **Scheduled for** divider before each
 matching tanda keeps its predicted start time visible. This makes it easy to see
@@ -264,7 +273,9 @@ receives one track from the selected cortina set.
 Cortinas play in the displayed order. Each starts its own configured duration
 and fade cycle. The normal **Play** override lets the current cortina continue
 past its timed fade; **Stop** fades the current cortina and continues to the
-next cortina, or to the tanda when the list is finished. These overrides do not
+next cortina, or to the tanda when the list is finished. Stopping the last
+cortina before a tanda keeps the configured **Gap before tanda**, including
+an overlap into the end of the fade when the gap is negative. These overrides do not
 carry over to the following cortina. Active and already-played members cannot
 be replaced or removed during their sequence; upcoming members remain editable.
 
@@ -405,9 +416,10 @@ does **not** insert the lead-in cortina first when you do this.
 
 The stop button will cause a fade out and stop of the playlist.  Pressing play again will resume the playlist.
 
-Whilst a cortina plays, in the now playing area the system provides two buttons; stop and play.  "Stop" will cause a fade out and then playing of the first song in the next
-tanda.  "Play" will remove the auto-fade-out from the track and allow it to play in its entirity.  If having clicked "Play" the DJ wishes to then stop anyway clicking the 
-"Stop" will fade out and then continue in the playlist.
+While a cortina plays, **Stop** starts its fade and continues the playlist.
+If the next item is a tanda and **Gap before tanda** is negative, its first
+track mixes into the end of that fade. **Play** lets the cortina play to its
+end. You can still press **Stop** after choosing **Play**.
 
 Each track has a headphone icon shown next to the elipsis menu button if headphone output has been configured.  The system will try to ensure headphone output is not the live
 output when setting up but some systems can present the same output under different names such as "Default" and "Main speakers" and the app has no way to spot this so it is 
@@ -1367,6 +1379,12 @@ In **Settings -> Library**, the controls are grouped by purpose and tied togethe
     scan retries that track instead of reusing the incomplete analysis.
 - **Library Scan** refreshes the database, analysis, and waveform PNG cache from the music and cortina folders.
 - Re-running **Scan Music** or **Scan Cortinas** imports newly discovered files, removes tracks whose files have disappeared, and skips overwriting stored editable metadata for already known tracks.
+- If a library contains tracks analysed by an older version of the analysis
+  pipeline, Tanda Forge shows a reminder at startup. Run **Scan Music** and
+  **Scan Cortinas** outside a live session to refresh the affected tracks.
+  **Remind me next time** brings the notice back on the next startup if any
+  tracks still need refreshing. **Dismiss for this version** hides it for this
+  library until a newer analysis version is available.
 - Playback does not support audio filenames containing literal URL escapes such
   as `%20`. These files can appear in the library after a scan but fail to play.
   Before scanning, rename files such as `Lisboa%20-%20Final%20Edit.m4a` to

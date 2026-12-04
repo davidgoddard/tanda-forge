@@ -37,6 +37,7 @@ import type { BpmConfig } from "../shared/bpm";
 import { scanLibraryRoots } from "./library/scan";
 import type { LibraryRoot } from "./library/scan";
 import {
+  ANALYSIS_PIPELINE_VERSION,
   hasUsableCompressedRender,
   hasUsableWaveformPng,
   getCustomFfmpegToolsDir,
@@ -188,6 +189,7 @@ const bpmService = new BpmService(getDb, bpmFfmpegPath, () => scanInProgress || 
 let legacyOverridesByRootId = new Map<string, Map<string, LegacyTrackOverride>>();
 const LEGACY_OVERRIDES_STATE_KEY = "legacy-overrides-v1";
 const FFMPEG_TOOLS_DIR_STATE_KEY = "ffmpeg-tools-dir-v1";
+const ANALYSIS_REFRESH_DISMISSED_VERSION_KEY = "analysis-refresh-dismissed-version";
 const closeStateByWebContentsId = new Map<
   number,
   { allowClose: boolean; closeRequested: boolean }
@@ -1030,6 +1032,30 @@ const registerIpc = () => {
   });
 
   ipc.handle("app:getVersion", async () => app.getVersion());
+  ipc.handle("library:getAnalysisRefreshVersion", () => {
+    const version = ANALYSIS_PIPELINE_VERSION;
+    if (getAppStateValue(ANALYSIS_REFRESH_DISMISSED_VERSION_KEY) === String(version)) {
+      return null;
+    }
+    const stale = getDb().prepare(`
+      select 1
+      from tracks t
+      join library_roots r on r.id = t.root_id
+      where t.deleted_at is null and r.kind in ('music', 'cortina')
+        and (case when json_valid(t.analysis_json)
+          then case when json_type(t.analysis_json, '$.pipelineVersion') = 'integer'
+            then json_extract(t.analysis_json, '$.pipelineVersion')
+            else 0 end
+          else 0 end) < ?
+      limit 1
+    `).get(version);
+    return stale ? version : null;
+  });
+  ipc.handle("library:dismissAnalysisRefresh", (_event, version: number) => {
+    if (version === ANALYSIS_PIPELINE_VERSION) {
+      setAppStateValue(ANALYSIS_REFRESH_DISMISSED_VERSION_KEY, String(version));
+    }
+  });
   ipc.handle("app:getReleaseUpdateInfo", async (): Promise<ReleaseUpdateInfo | null> => {
     if (process.env.NODE_ENV === "test") {
       return null;
@@ -3025,12 +3051,13 @@ const registerIpc = () => {
         ) values (
           @id, @root_id, @relative_path, @full_path, @file_hash, @file_size, @file_mtime_ms,
           @title, @artist, @artist_summary, @album, @album_artist, @singer, @year, @genre, @bpm,
-          @notes, @instrumental, @duration_ms, 0, 0, -14.5, -1.5, '', '', '{}', '{}', @created_at, @updated_at, @last_scanned_at
+          @notes, @instrumental, @duration_ms, 0, 0, -14.5, -1.5, '', '', '{}', @analysis_json, @created_at, @updated_at, @last_scanned_at
         )
       `);
       seed.tracks.forEach((track) => {
         insertTrack.run({
           ...track,
+          analysis_json: JSON.stringify({ pipelineVersion: track.analysisPipelineVersion ?? ANALYSIS_PIPELINE_VERSION }),
           created_at: now,
           updated_at: now,
           last_scanned_at: now,

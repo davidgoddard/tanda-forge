@@ -803,6 +803,7 @@ let lastCortinaId: string | null = null;
 let cortinaPlaying = false;
 let cortinaAllowFull = false;
 let cortinaStopRequested = false;
+const manualCortinaFadeEnds = new WeakMap<HTMLAudioElement, number>();
 let cortinaStopPromise: Promise<void> | null = null;
 let cortinaAutoStopRevision = 0;
 let cortinaActiveIndex: number | null = null;
@@ -4603,6 +4604,21 @@ const setStatus = (message: string) => {
   }
 };
 
+const maybeShowAnalysisRefreshPopup = async (version: number | null) => {
+  const api = window.tanda;
+  if (!api || version === null) return;
+  try {
+    const dismiss = await showConfirmModal(
+      t("analysisRefreshMessage"),
+      t("analysisRefreshDismiss"),
+      { title: t("analysisRefreshTitle"), cancelLabel: t("analysisRefreshLater") },
+    );
+    if (dismiss) await api.dismissAnalysisRefresh(version);
+  } catch (error) {
+    console.warn("Could not check the library analysis version", error);
+  }
+};
+
 const maybeShowReleaseUpdatePopup = async () => {
   if (
     releaseUpdatePromptShown ||
@@ -7852,7 +7868,7 @@ const resolvePlaybackEndSeconds = (params: {
 const waitForPlaybackThreshold = (
   audio: HTMLAudioElement,
   runId: number,
-  targetSeconds: number,
+  reachedThreshold: () => boolean,
 ) =>
   new Promise<boolean>((resolve) => {
     const tick = () => {
@@ -7860,7 +7876,7 @@ const waitForPlaybackThreshold = (
         resolve(false);
         return;
       }
-      if (audio.paused || audio.ended || audio.currentTime >= targetSeconds) {
+      if (audio.paused || audio.ended || reachedThreshold()) {
         resolve(true);
         return;
       }
@@ -7999,22 +8015,26 @@ const requestImmediateCortinaStop = () => {
   }
   const activeCompanion = playback.main.compressedActive;
   const fadeMs = Math.max(0, getCortinaFadeSeconds() * 1000);
-  cortinaStopPromise = (async () => {
+  manualCortinaFadeEnds.set(activeAudio, performance.now() + fadeMs);
+  const stopPromise = (async () => {
     if (fadeMs > 0) {
-      await Promise.all([
+      const [completed] = await Promise.all([
         fadeOutAudio(activeAudio, fadeMs),
         activeCompanion && !activeCompanion.paused
           ? fadeOutAudio(activeCompanion, fadeMs)
           : Promise.resolve(),
       ]);
+      // The playlist crossfade may take over the outgoing audio.
+      if (!completed) return;
     } else {
       activeAudioFades.delete(activeAudio);
     }
     activeAudio.pause();
   })().finally(() => {
-    cortinaStopPromise = null;
+    if (cortinaStopPromise === stopPromise) cortinaStopPromise = null;
   });
-  return cortinaStopPromise;
+  cortinaStopPromise = stopPromise;
+  return stopPromise;
 };
 
 const playSingleCortina = async (
@@ -8110,17 +8130,23 @@ const playSingleCortina = async (
       gapBeforeTandaMs,
     );
     if (transitionTimeSeconds !== null) {
+      const overlapMs = resolveOverlapFadeMs(gapBeforeTandaMs);
+      const remainingManualFadeMs = () =>
+        (manualCortinaFadeEnds.get(activeAudio) ?? 0) - performance.now();
       const thresholdReached = await waitForPlaybackThreshold(
         activeAudio,
         runId,
-        transitionTimeSeconds,
+        () => cortinaStopRequested
+          ? remainingManualFadeMs() <= overlapMs
+          : !cortinaAllowFull && activeAudio.currentTime >= transitionTimeSeconds,
       );
       if (!thresholdReached) {
         return { ok: false, overlappedIntoNext: false, overlapFadeMs: null, track };
       }
-      if (cortinaAllowFull || cortinaStopRequested) {
-        // A DJ override cancels the scheduled handoff into the next tanda.
-      } else if (!activeAudio.paused && !activeAudio.ended
+      const fadeMs = cortinaStopRequested
+        ? Math.min(overlapMs, remainingManualFadeMs())
+        : cortinaAllowFull ? 0 : overlapMs;
+      if (fadeMs > 0 && !activeAudio.paused && !activeAudio.ended
         && cortinaActivePosition === getCortinaRowTracks(targetIndex).length - 1) {
         cortinaDisplayPhase = "none";
         holdCortinaDisplayWhenIdle = false;
@@ -8131,7 +8157,7 @@ const playSingleCortina = async (
         return {
           ok: true,
           overlappedIntoNext: true,
-          overlapFadeMs: resolveOverlapFadeMs(gapBeforeTandaMs),
+          overlapFadeMs: fadeMs,
           track,
         };
       }
@@ -8577,7 +8603,7 @@ const runPlaylistPlayback = async (
           const thresholdReached = await waitForPlaybackThreshold(
             activeAudio,
             runId,
-            transitionTimeSeconds,
+            () => activeAudio.currentTime >= transitionTimeSeconds,
           );
           if (!thresholdReached) {
             return;
@@ -15655,11 +15681,15 @@ const init = async () => {
   await ensureDefaultStyles("init");
   await loadStyles();
   await loadCortinaSets();
+  const analysisRefreshVersion = await window.tanda?.getAnalysisRefreshVersion?.().catch((error) => {
+    console.warn("Could not check the library analysis version", error);
+    return null;
+  });
   await refreshSearch();
   await loadPlaylistFromStorage();
   renderAllLists();
   window.setTimeout(() => {
-    void maybeShowReleaseUpdatePopup();
+    void maybeShowAnalysisRefreshPopup(analysisRefreshVersion ?? null).then(maybeShowReleaseUpdatePopup);
   }, 300);
   bpmController = createBpmController({
     api: window.tanda, t, confirm: showConfirmModal,

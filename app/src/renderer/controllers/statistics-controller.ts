@@ -1,4 +1,4 @@
-import { createStatisticsCharts, type VocalTimelineEntry } from "../modules/statistics-charts.js";
+import { createStatisticsCharts, type StyleTimelineEntry, type VocalTimelineEntry } from "../modules/statistics-charts.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
 import { aggregateOrchestraDurations, buildAdaptiveNumericDistribution, buildAdaptiveStyleNumericDistribution, classifyTandaVocalMix, findTandaPurityIssues } from "../../shared/playlist-diversity.js";
 import { toDisplayStyleLabel } from "../../shared/now-playing.js";
@@ -531,6 +531,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
     }> = [];
     const schedule = options.getTempoSchedule();
     const vocalTimeline: VocalTimelineEntry[] = [];
+    const styleTimeline: StyleTimelineEntry[] = [];
     const purityTandaIds = new Map<TandaPurityIssue, Set<string>>([
       ["mixedVocal", new Set()],
       ["multipleArtists", new Set()],
@@ -541,22 +542,8 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
       if (!item) {
         return;
       }
-      const tandaStyleFallback =
-        item.kind === "tanda"
-          ? (() => {
-              const tanda = resolveTandaDraft(item.tandaId);
-              if (!tanda || tanda.styles.length === 0) {
-                return "";
-              }
-              const normalized = tanda.styles
-                .map((style) => normalizeStyleName(style))
-                .filter(Boolean);
-              if (normalized.length === 0) {
-                return "";
-              }
-              return normalized[0] ?? "";
-            })()
-          : "";
+      const tanda = item.kind === "tanda" ? resolveTandaDraft(item.tandaId) : null;
+      const tandaStyleFallback = (tanda?.styles ?? []).map(normalizeStyleName).find(Boolean) ?? "";
       const tracks = resolvePlaylistTracks(item);
       if (item.kind === "tanda") {
         findTandaPurityIssues(tracks.map((track) => ({
@@ -567,6 +554,21 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         }))).forEach((issue) => purityTandaIds.get(issue)?.add(item.tandaId));
       }
       const scheduledStart = schedule.offsets.get(playlistIndex);
+      const scheduledDuration = schedule.durations.get(playlistIndex) ?? 0;
+      if (scheduledStart !== undefined && scheduledDuration > 0) {
+        // Each scheduled track contributes at most one style. Saved tanda
+        // labels can include historical styles and are only a fallback.
+        const styles = [...new Set(tracks.map((track) =>
+          normalizeStyleName(track.genre ?? "") || tandaStyleFallback,
+        ))].filter(Boolean);
+        styleTimeline.push({
+          playlistIndex,
+          startSeconds: scheduledStart,
+          endSeconds: scheduledStart + scheduledDuration,
+          styles,
+          title: tanda?.name ?? (item.kind === "track" ? item.track.title : ""),
+        });
+      }
       let trackStart = scheduledStart ?? 0;
       tracks.forEach((track) => {
         const duration = getEffectiveTrackDurationMs(track) / 1000;
@@ -609,6 +611,8 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
       });
       if (item.kind === "tanda") {
         vocalTimeline.push({
+          playlistIndex,
+          title: tanda?.name ?? "",
           mix: classifyTandaVocalMix(tracks),
           startSeconds: scheduledStart ?? 0,
           endSeconds: (scheduledStart ?? 0) + (schedule.durations.get(playlistIndex) ?? 0),
@@ -668,7 +672,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         renderPlaylist();
         focusPlaylistIndex(point.playlistIndex, point.trackId);
       },
-      { ...schedule, vocalTimeline },
+      { ...schedule, vocalTimeline, styleTimeline },
     );
     renderOrchestraChart(playlistStatsOrchestraEl, orchestraRows, Number.POSITIVE_INFINITY, (orchestra) => {
       setPlaylistFilterTextState(orchestra);

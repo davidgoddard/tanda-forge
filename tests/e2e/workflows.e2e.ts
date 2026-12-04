@@ -2787,7 +2787,10 @@ test.describe("Electron app end-to-end workflows", () => {
   });
 
   test("24 - available collection updates by artist+style and restores after playlist removal, with graph data", async () => {
-    const launched = await launchSeededApp("full");
+    const launched = await launchSeededApp("full", (seed) => {
+      seed.tracks.find((track) => track.id === "t16")!.genre = "Tango - Alternative";
+      seed.tracks.find((track) => track.id === "t17")!.genre = "Tango - Contemporary";
+    });
     const { page } = launched;
     try {
       await ensurePlaylistTab(page);
@@ -2825,6 +2828,19 @@ test.describe("Electron app end-to-end workflows", () => {
       await page.locator("#playlist-stats").click();
       await expect(page.locator("#playlist-stats-modal")).toHaveAttribute("aria-hidden", "false");
       await expect(page.locator("#playlist-stats-orchestra")).toContainText("Canaro");
+      const styleTimeline = page.locator("#playlist-stats-tempo-timeline #playlist-stats-style-timeline");
+      await expect(styleTimeline.locator(".style-timeline-label")).toHaveText(["Milonga", "Tango - Alternative +2"]);
+      await expect(styleTimeline.locator(".style-timeline-entry").last())
+        .toHaveAttribute("title", /Tango - Alternative \/ Tango - Contemporary/);
+      const mixedLabelHeight = await styleTimeline.locator(".style-timeline-label").last()
+        .evaluate((label) => label.getBoundingClientRect().height);
+      expect(mixedLabelHeight).toBeLessThanOrEqual(144);
+      await expect(styleTimeline.locator(".style-timeline-label").first()).toHaveCSS("writing-mode", "vertical-rl");
+      await expect(styleTimeline.locator(".style-timeline-label").first()).toHaveCSS("transform", "matrix(-1, 0, 0, -1, 0, 0)");
+      expect(await styleTimeline.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const styleStart = await styleTimeline.locator(".style-timeline-entry").first().boundingBox();
+      const vocalStart = await page.locator(".vocal-mix-strip rect").first().boundingBox();
+      expect(Math.abs(styleStart!.x - vocalStart!.x)).toBeLessThan(2);
       await expect(page.locator("#playlist-stats-year .mini-chart-item")).not.toHaveCount(0);
       await expect(page.locator("#playlist-stats-year")).toContainText("1937");
       await expect(page.locator("#playlist-stats-tempo .mini-chart-item")).not.toHaveCount(0);
@@ -2835,12 +2851,29 @@ test.describe("Electron app end-to-end workflows", () => {
       const timeline = page.locator("#playlist-stats-tempo-timeline");
       await expect(timeline.locator(".vocal-mix-summary")).toContainText("Playlist vocal mix");
       await expect(timeline.locator(".vocal-mix-strip rect")).toHaveCount(2);
+      const styleBlock = styleTimeline.locator(".style-timeline-entry").first();
+      await styleBlock.hover();
+      await expect(styleBlock).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const vocalBlock = timeline.locator(".vocal-mix-strip rect").first();
+      const stroke = await vocalBlock.evaluate((block) => getComputedStyle(block).stroke);
+      await vocalBlock.hover();
+      await expect(vocalBlock).toHaveCSS("stroke", stroke);
       await canaroBar.hover();
       await expect(timeline.locator(".tempo-timeline-point.orchestra-match")).not.toHaveCount(0);
       await page.locator("#playlist-stats-close").hover();
       await expect(timeline.locator(".tempo-timeline-point.orchestra-match")).toHaveCount(0);
       await canaroBar.focus();
       await expect(timeline.locator(".tempo-timeline-point.orchestra-match")).not.toHaveCount(0);
+      for (const [target, name] of [
+        [styleTimeline.locator(".style-timeline-bar").first(), "Canaro Milonga Pack A"],
+        [styleTimeline.locator(".style-timeline-label").last(), "Canaro Tango Pack"],
+        [timeline.locator(".vocal-mix-strip rect").first(), "Canaro Milonga Pack A"],
+      ] as const) {
+        await target.click();
+        await expect(page.locator("#playlist-stats-modal")).toHaveAttribute("aria-hidden", "true");
+        await expect(playlistTandaRow(page, name)).toHaveClass(/jump-highlight/);
+        await page.locator("#playlist-stats").click();
+      }
       await canaroBar.click();
       await expect(page.locator("#playlist-stats-modal")).toHaveAttribute("aria-hidden", "true");
       await expect(page.locator('button[data-tab="playlist-tab"]')).toHaveClass(/active/);
@@ -4140,6 +4173,56 @@ test.describe("Electron app end-to-end workflows", () => {
     } finally {
       await launched.close();
     }
+  });
+
+  test("manual cortina stop overlaps the final second of its fade into the next tanda", async () => {
+    const launched = await prepareMultipleCortinas();
+    const { page } = launched;
+    try {
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await page.locator("#gap-before-tanda").fill("-1");
+      await page.locator("#cortina-fade-duration").fill("2");
+      await page.locator("#playlist-cortina-duration").fill("15");
+      await closeSettings(page);
+      await installAdvancingMediaStub(page, 15_000, 30_000, 50);
+      await page.evaluate(() => {
+        const timing = { stoppedAt: 0, musicAt: 0, pausedAt: 0, cortinaWasPlaying: false };
+        Object.assign(window, { manualCortinaTiming: timing });
+        document.querySelector("#cortina-stop")!.addEventListener("click", () => {
+          timing.stoppedAt = performance.now();
+        }, { capture: true, once: true });
+        let cortina: HTMLMediaElement | undefined;
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () {
+          if (this.src.toLowerCase().includes("cortina")) {
+            cortina = this;
+            const started = play.call(this);
+            cortina.addEventListener("pause", () => { timing.pausedAt = performance.now(); }, { once: true });
+            return started;
+          } else if (cortina && !timing.musicAt) {
+            timing.musicAt = performance.now();
+            timing.cortinaWasPlaying = !cortina.paused;
+          }
+          return play.call(this);
+        };
+      });
+      await page.locator("#mode-select").selectOption("live");
+      await page.locator("#playlist-start").click();
+      await expect(page.locator("#cortina-stop")).toBeEnabled();
+      await expect(page.locator('#playlist-list .cortina-row[data-cortina-index="0"]')).toHaveClass(/active/);
+      await page.locator("#cortina-stop").click();
+      const readTiming = () => page.evaluate(() =>
+        (window as unknown as { manualCortinaTiming: {
+          stoppedAt: number; musicAt: number; pausedAt: number; cortinaWasPlaying: boolean;
+        } }).manualCortinaTiming);
+      await expect.poll(async () => (await readTiming()).pausedAt).toBeGreaterThan(0);
+      const timing = await readTiming();
+      expect(timing.cortinaWasPlaying).toBe(true);
+      expect(timing.musicAt - timing.stoppedAt).toBeGreaterThanOrEqual(850);
+      expect(timing.musicAt - timing.stoppedAt).toBeLessThan(1700);
+      expect(timing.pausedAt - timing.musicAt).toBeGreaterThan(500);
+    } finally { await launched.close(); }
   });
 
   test("47 - cortina play override keeps the cortina playing past the default fade cutoff", async () => {

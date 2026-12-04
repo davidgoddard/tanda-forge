@@ -5,10 +5,22 @@ import { aggregateOrchestraDurations, type TandaVocalMix } from "../../shared/pl
 import { toDisplayStyleLabel } from "../../shared/now-playing.js";
 
 export type VocalTimelineEntry = {
+  playlistIndex: number;
+  title: string;
   mix: TandaVocalMix;
   startSeconds: number;
   endSeconds: number;
 };
+
+export type StyleTimelineEntry = {
+  playlistIndex: number;
+  startSeconds: number;
+  endSeconds: number;
+  styles: string[];
+  title: string;
+};
+
+type TimelineSelection = { playlistIndex: number; trackId?: string };
 
 export const createStatisticsCharts = (
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -159,11 +171,12 @@ export const createStatisticsCharts = (
     root: HTMLDivElement | null,
     points: TempoTimelinePoint[],
     totalSeconds: number,
-    onSelect: (point: TempoTimelinePoint) => void,
-    { startSeconds, formatClockTime, vocalTimeline }: {
+    onSelect: (selection: TimelineSelection) => void,
+    { startSeconds, formatClockTime, vocalTimeline, styleTimeline }: {
       startSeconds: number;
       formatClockTime: (minutes: number) => string;
       vocalTimeline: VocalTimelineEntry[];
+      styleTimeline: StyleTimelineEntry[];
     },
   ) => {
     if (!root) return;
@@ -192,7 +205,7 @@ export const createStatisticsCharts = (
       root.append(summary);
     }
     const showVocalStrip = vocalTimeline.some((entry) => entry.endSeconds > entry.startSeconds);
-    if (totalSeconds <= 0 || (data.length === 0 && !showVocalStrip)) {
+    if (totalSeconds <= 0 || (data.length === 0 && !showVocalStrip && styleTimeline.length === 0)) {
       const empty = document.createElement("div");
       empty.className = "mini-chart-empty";
       empty.textContent = t("playlistStatsNoData");
@@ -217,6 +230,8 @@ export const createStatisticsCharts = (
       plot.top + (1 - (bpm - minBpm) / Math.max(1, maxBpm - minBpm)) * (height - plot.top - plot.bottom);
     const svg = document.createElementNS(svgNs, "svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("width", String(width));
+    svg.setAttribute("height", String(height));
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", t("playlistStatsTempoTimeline"));
     svg.classList.add("tempo-timeline-svg");
@@ -328,13 +343,26 @@ export const createStatisticsCharts = (
         if (span <= 0) continue;
         const block = document.createElementNS(svgNs, "rect");
         block.dataset.mix = entry.mix;
+        block.setAttribute("role", "button");
+        block.setAttribute("tabindex", "0");
+        block.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onSelect(entry);
+        });
+        block.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onSelect(entry);
+          }
+        });
         const inset = Math.min(0.5, span / 4);
         block.setAttribute("x", String(startX + inset));
         block.setAttribute("width", String(span - inset * 2));
         block.setAttribute("y", String(height - plot.bottom + 8));
         block.setAttribute("height", "10");
         const title = document.createElementNS(svgNs, "title");
-        title.textContent = t(`playlistStatsVocal${entry.mix}`);
+        title.textContent = [entry.title, t(`playlistStatsVocal${entry.mix}`)].filter(Boolean).join(" · ");
+        block.setAttribute("aria-label", title.textContent);
         block.append(title);
         strip.append(block);
       }
@@ -360,6 +388,14 @@ export const createStatisticsCharts = (
       });
     }
     root.appendChild(svg);
+    if (styleTimeline.length) {
+      const styles = renderStyleLane(styleTimeline, totalSeconds,
+        (offset) => formatClockTime(Math.floor((startSeconds + offset) / 60)),
+        onSelect);
+      styles.style.marginLeft = `${100 * plot.left / width}%`;
+      styles.style.marginRight = `${100 * plot.right / width}%`;
+      root.append(styles);
+    }
     return (orchestra: string | null) => {
       const hasMatches = orchestra !== null && data.some((point) => point.orchestra === orchestra);
       svg.classList.toggle("orchestra-highlight", hasMatches);
@@ -367,6 +403,53 @@ export const createStatisticsCharts = (
         marker.classList.toggle("orchestra-match", hasMatches && data[index]?.orchestra === orchestra);
       });
     };
+  };
+
+  const renderStyleLane = (
+    entries: StyleTimelineEntry[],
+    totalSeconds: number,
+    clock: (offset: number) => string,
+    onSelect: (selection: TimelineSelection) => void,
+  ) => {
+    const timeline = document.createElement("div");
+    timeline.id = "playlist-stats-style-timeline";
+    timeline.className = "style-timeline";
+    timeline.setAttribute("role", "group");
+    timeline.setAttribute("aria-label", t("playlistStatsStyleTimeline"));
+    const toPercent = (seconds: number) => 100 * Math.max(0, Math.min(1, seconds / totalSeconds));
+    for (const entry of entries) {
+      const block = document.createElement("button");
+      block.type = "button";
+      block.className = "style-timeline-entry";
+      block.addEventListener("click", () => onSelect(entry));
+      const left = toPercent(entry.startSeconds);
+      block.style.marginLeft = `${left}%`;
+      block.style.width = `${toPercent(entry.endSeconds) - left}%`;
+
+      const bar = document.createElement("span");
+      bar.className = "style-timeline-bar";
+      bar.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.className = "mini-chart-label style-timeline-label";
+      const styles = entry.styles.length ? entry.styles : [""];
+      const styleLabels = styles.map((style) => toDisplayStyleLabel(style) || t("nowPlayingUnknown"));
+      const [firstStyle, ...otherStyles] = styleLabels;
+      label.textContent = otherStyles.length > 0
+        ? `${firstStyle} +${otherStyles.length}`
+        : firstStyle ?? "";
+      const families = new Set(styles.map(resolveStyleColorGroup));
+      const colorStyle = families.size === 1 ? styles[0] ?? "" : "";
+      const mark = document.createElement("span");
+      mark.style.backgroundColor = colorForStyleKey(colorStyle);
+      mark.style.backgroundImage = patternForStyleKey(colorStyle);
+      bar.append(mark);
+      block.title = [entry.title, styleLabels.join(" / "), `${clock(entry.startSeconds)}–${clock(entry.endSeconds)}`]
+        .filter(Boolean).join(" · ");
+      block.setAttribute("aria-label", block.title);
+      block.append(bar, label);
+      timeline.append(block);
+    }
+    return timeline;
   };
 
   const renderOrchestraChart = (

@@ -221,6 +221,7 @@ export type TrackSearchRequest = {
 };
 
 export type E2ESeedTrack = {
+  analysisPipelineVersion?: number;
   id: string;
   root_id: "root-music" | "root-cortina";
   relative_path: string;
@@ -281,6 +282,8 @@ export type AppApi = {
   ping: () => Promise<string>;
   getAppVersion: () => Promise<string>;
   getReleaseUpdateInfo: () => Promise<ReleaseUpdateInfo | null>;
+  getAnalysisRefreshVersion: () => Promise<number | null>;
+  dismissAnalysisRefresh: (version: number) => Promise<void>;
   openReleasePage: (url?: string | null) => Promise<{ ok: boolean; error?: string }>;
   pickRoot: (kind: "music" | "cortina" | "background") => Promise<string | null>;
   pickDataLocation: () => Promise<string | null>;

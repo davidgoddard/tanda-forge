@@ -8,6 +8,7 @@ beforeEach(() => vi.clearAllMocks());
 const setup = (
   resolvePlaylistTracks: StatisticsControllerOptions["resolvePlaylistTracks"] =
     (item) => item?.kind === "track" ? [item.track] : [],
+  resolveTandaDraft: StatisticsControllerOptions["resolveTandaDraft"] = () => null,
 ) => {
   const options: StatisticsControllerOptions = {
     t: key => key, formatTime: String, searchDiversityModal: null,
@@ -15,7 +16,7 @@ const setup = (
     runSearchQuery: vi.fn(), setSettingsOpen: vi.fn(async () => {}), searchDiversityOpportunitiesEl: null,
     searchDiversityYearEl: null, searchDiversityTempoEl: null, searchDiversityStyleEl: null,
     searchDiversityStyleGapsEl: null, searchDiversitySummaryEl: null, playlistStatsModal: null,
-    playlistItems: [], resolveTandaDraft: () => null,
+    playlistItems: [], resolveTandaDraft,
     resolvePlaylistTracks,
     getEffectiveTrackDurationMs: () => 120000, yearValue: () => 1940, playlistStatsPurityEl: null,
     playlistFilterTandaIds: null, playlistFilterOrchestra: null, setPlaylistFilterTextState: vi.fn(),
@@ -78,8 +79,27 @@ describe("statistics controller", () => {
     controller.renderPlaylistStats();
     expect(charts.renderTempoTimeline.mock.lastCall?.[1]).toEqual([]);
     expect(charts.renderTempoTimeline.mock.lastCall?.[4].vocalTimeline).toEqual([
-      { mix: "Instrumental", startSeconds: 0, endSeconds: 120 },
-      { mix: "Instrumental", startSeconds: 260, endSeconds: 380 },
+      { playlistIndex: 0, title: "", mix: "Instrumental", startSeconds: 0, endSeconds: 120 },
+      { playlistIndex: 2, title: "", mix: "Instrumental", startSeconds: 260, endSeconds: 380 },
+    ]);
+  });
+
+  it("counts only scheduled track styles, including variants without BPM", () => {
+    const { options, controller } = setup(
+      () => [
+        { id: "a", genre: "Tango - Alternative", bpm: null } as TrackRow,
+        { id: "b", genre: "Tango - Traditional", bpm: null } as TrackRow,
+        { id: "c", genre: "Tango - Alternative", bpm: null } as TrackRow,
+      ],
+      () => ({
+        name: "Alternative tanda",
+        styles: ["Tango - Contemporary", "Tango - Electronic", "Milonga"],
+      }) as NonNullable<ReturnType<StatisticsControllerOptions["resolveTandaDraft"]>>,
+    );
+    options.playlistItems = [null, { kind: "tanda", tandaId: "a" }];
+    controller.renderPlaylistStats();
+    expect(charts.renderTempoTimeline.mock.lastCall?.[4].styleTimeline).toEqual([
+      { playlistIndex: 1, startSeconds: 130, endSeconds: 250, styles: ["Tango - Alternative", "Tango - Traditional"], title: "Alternative tanda" },
     ]);
   });
 
