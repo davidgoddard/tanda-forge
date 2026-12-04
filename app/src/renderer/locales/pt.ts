@@ -114,6 +114,7 @@ export const pt: TranslationMap = {
     releaseUpdateLater: "Depois",
     analysisRefreshTitle: "Atualização da análise da biblioteca",
     analysisRefreshMessage: "Algumas faixas foram analisadas com uma versão anterior do Tanda Forge. Em Configurações > Biblioteca, faça a varredura de músicas e cortinas para atualizar os cortes e a sonoridade. Faça isso fora de uma sessão ao vivo.",
+    analysisRefreshOpenLibrary: "Abrir configurações da biblioteca",
     analysisRefreshLater: "Lembrar na próxima inicialização",
     analysisRefreshDismiss: "Dispensar nesta versão",
     releaseUpdateOpenFailed: "Nao foi possivel abrir a pagina de releases: {message}",

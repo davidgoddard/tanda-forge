@@ -114,6 +114,7 @@ export const de: TranslationMap = {
     releaseUpdateLater: "Spaeter",
     analysisRefreshTitle: "Aktualisierung der Bibliotheksanalyse",
     analysisRefreshMessage: "Einige Titel wurden mit einer älteren Version von Tanda Forge analysiert. Führe unter Einstellungen > Bibliothek die Musik- und Cortina-Scans aus, um Schnittpunkte und Lautheit zu aktualisieren. Starte die Scans außerhalb einer Live-Sitzung.",
+    analysisRefreshOpenLibrary: "Bibliothekseinstellungen öffnen",
     analysisRefreshLater: "Beim nächsten Start erinnern",
     analysisRefreshDismiss: "Für diese Version ausblenden",
     releaseUpdateOpenFailed: "Release-Seite konnte nicht geoeffnet werden: {message}",

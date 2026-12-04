@@ -25,6 +25,11 @@ test("an older track triggers a startup reminder until this version is dismissed
     await expect(reminder).toHaveCount(0);
     await page.reload();
     await expect(reminder).toBeVisible();
+    await reminder.getByRole("button", { name: "Open Library settings" }).click();
+    await expect(reminder).toHaveCount(0);
+    await expect(page.locator('.settings-tab.active[data-tab="library"]')).toBeVisible();
+    expect(await page.evaluate(() => window.tanda!.getAnalysisRefreshVersion())).toBe(version);
+    await page.reload();
     await reminder.getByRole("button", { name: "Dismiss for this version" }).click();
     await expect.poll(() => page.evaluate(() => window.tanda!.getAnalysisRefreshVersion())).toBeNull();
     await launched.close({ cleanup: false });

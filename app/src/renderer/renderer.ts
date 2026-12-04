@@ -4608,12 +4608,21 @@ const maybeShowAnalysisRefreshPopup = async (version: number | null) => {
   const api = window.tanda;
   if (!api || version === null) return;
   try {
-    const dismiss = await showConfirmModal(
+    let dismiss = false;
+    const openLibrary = await showConfirmModal(
       t("analysisRefreshMessage"),
-      t("analysisRefreshDismiss"),
-      { title: t("analysisRefreshTitle"), cancelLabel: t("analysisRefreshLater") },
+      t("analysisRefreshOpenLibrary"),
+      {
+        title: t("analysisRefreshTitle"),
+        cancelLabel: t("analysisRefreshLater"),
+        alternate: { label: t("analysisRefreshDismiss"), select: () => { dismiss = true; } },
+      },
     );
     if (dismiss) await api.dismissAnalysisRefresh(version);
+    if (openLibrary) {
+      await setSettingsOpen(true);
+      activateSettingsTab(tabButtons, tabPanels, "library");
+    }
   } catch (error) {
     console.warn("Could not check the library analysis version", error);
   }

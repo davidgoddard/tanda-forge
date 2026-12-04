@@ -204,6 +204,7 @@ export const is: TranslationMap = {
   releaseUpdateLater: "Seinna",
   analysisRefreshTitle: "Uppfærsla á greiningu safns",
   analysisRefreshMessage: "Sum lög voru greind með eldri útgáfu af Tanda Forge. Farðu í Stillingar > Safn og skannaðu tónlist og cortinur til að uppfæra klippingu og hljóðstyrk. Gerðu það utan spilunar í beinni.",
+  analysisRefreshOpenLibrary: "Opna safnstillingar",
   analysisRefreshLater: "Minna mig á við næstu ræsingu",
   analysisRefreshDismiss: "Fela fyrir þessa útgáfu",
   releaseUpdateOpenFailed: "Ekki tokst að opna utgafusiduna: {message}",

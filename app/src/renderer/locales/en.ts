@@ -114,6 +114,7 @@ export const en: TranslationMap = {
     releaseUpdateLater: "Later",
     analysisRefreshTitle: "Library analysis update",
     analysisRefreshMessage: "Some library tracks were analysed with an older version of Tanda Forge. In Settings > Library, run Scan Music and Scan Cortinas to refresh their playback trims and loudness. Run the scans outside a live session.",
+    analysisRefreshOpenLibrary: "Open Library settings",
     analysisRefreshLater: "Remind me next time",
     analysisRefreshDismiss: "Dismiss for this version",
     releaseUpdateOpenFailed: "Could not open the releases page: {message}",
