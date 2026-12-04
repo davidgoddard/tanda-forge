@@ -1254,6 +1254,13 @@ For all three controls:
 - `0` means no added silence.
 - Negative values create overlap/crossfade between the outgoing and incoming items.
 
+Scheduled times use trimmed track lengths, the gaps or overlaps above, and each
+planned cortina's playable length. A timed cortina's fade is part of its
+play time. The estimated playlist finish includes the closing cortina, whose
+last track normally plays to its trimmed end. Unassigned cortinas use the
+configured duration until a track is chosen. Manual stops, pauses, and cortina
+overrides during playback can change the actual finish.
+
 ### 4) Adjust Trim Padding (Optional)
 
 1. In **System**, set **Trim padding (sec)** to extend auto-detected track trims.

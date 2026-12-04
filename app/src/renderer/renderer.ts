@@ -91,16 +91,14 @@ import {
   createCalibrationPulseLoop,
 } from "./modules/av-lag-calibration.js";
 import {
-  computeCortinaStartOffsetMs,
   computeElapsedMsForEntry,
-  computeTimelineOffsetsMs,
-  computeTimelineTotalMs,
   getMinutesOfDayFromMs,
   isPlaylistIndexLockedDuringLive,
   isPlaylistTandaSlotLockedDuringLive,
   shouldShowDisplayNextTanda,
   type TimelineEntry,
 } from "../shared/playlist-live.js";
+import { buildPlaylistTiming, computeCortinaDurationMs, computeTrackStartOffsetsMs } from "../shared/playlist-timing.js";
 import {
   parseClockMinutes,
 } from "../shared/playlist-window.js";
@@ -1883,21 +1881,22 @@ const getEffectiveTrackDurationMs = (track: TrackRow | null) => {
     return 0;
   }
   const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
-  return Math.max(0, track.duration_ms - startOffsetMs - endTrimMs);
+  return computeCortinaDurationMs(track.duration_ms, startOffsetMs, endTrimMs, null);
 };
+
+const getScheduledTrackSequenceDurationMs = (durations: number[]) =>
+  (computeTrackStartOffsetsMs(durations, getGapBetweenTracks() * 1000)[durations.length - 1] ?? 0) +
+  (durations[durations.length - 1] ?? 0);
 
 const getTandaDurationMs = (tanda: TandaDraft) => {
   const tracks = tanda.trackSlots.map((trackId) =>
     trackId ? trackCache.get(trackId) ?? null : null,
   );
-  const trackCount = tracks.filter(Boolean).length;
-  const gaps = Math.max(0, trackCount - 1) * getGapBetweenTracks() * 1000;
-  const durationMs = tracks.reduce(
-    (sum, track) => sum + getEffectiveTrackDurationMs(track),
-    0,
+  const durationMs = getScheduledTrackSequenceDurationMs(
+    tracks.filter(Boolean).map(getEffectiveTrackDurationMs),
   );
   if (durationMs > 0) {
-    return Math.max(0, durationMs + gaps);
+    return durationMs;
   }
   const fallback =
     typeof tanda.totalDurationMs === "number" && Number.isFinite(tanda.totalDurationMs)
@@ -1907,66 +1906,46 @@ const getTandaDurationMs = (tanda: TandaDraft) => {
 };
 
 const buildPlaylistTimeline = () => {
-  const entries: TimelineEntry[] = [];
+  const configuredCortinaMs = getCortinaDuration() * 1000 || 20_000;
+  const estimateCortinas = (index: number, playFinalToEnd = false) => {
+    if (!hasCortinasAt(index)) return [];
+    const tracks = getCortinaRowTracks(index);
+    if (!tracks.length) return [configuredCortinaMs];
+    return tracks.map((track, position) => {
+      const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
+      const cutoff = playFinalToEnd && position === tracks.length - 1
+        ? null
+        : configuredCortinaMs;
+      return track.duration_ms > 0
+        ? computeCortinaDurationMs(track.duration_ms, startOffsetMs, endTrimMs, cutoff)
+        : configuredCortinaMs;
+    });
+  };
+  const entries: (TimelineEntry & { lastTrackDurationMs: number; cortinaDurationsMs: number[] })[] = [];
   playlistItems.forEach((item, index) => {
-    if (!item) {
-      return;
-    }
-    if (item.kind === "track") {
-      const durationMs = getEffectiveTrackDurationMs(item.track);
-      entries.push({
-        index,
-        durationMs,
-        trackDurationsMs: [durationMs],
-      });
-      return;
-    }
     const tracks = resolvePlaylistTracks(item);
-    if (tracks.length === 0) {
-      const tanda = resolveTandaDraft(item.tandaId);
-      const fallbackDurationMs =
-        tanda &&
-        typeof tanda.totalDurationMs === "number" &&
-        Number.isFinite(tanda.totalDurationMs)
-          ? Math.max(0, tanda.totalDurationMs)
-          : 0;
-      if (fallbackDurationMs <= 0) {
-        return;
-      }
-      entries.push({
-        index,
-        durationMs: fallbackDurationMs,
-        trackDurationsMs: [fallbackDurationMs],
-      });
-      return;
-    }
+    if (tracks.length === 0) return;
     const trackDurationsMs = tracks.map((track) => getEffectiveTrackDurationMs(track));
-    const gaps =
-      Math.max(0, trackDurationsMs.length - 1) * getGapBetweenTracks() * 1000;
-    const durationMs =
-      Math.max(0, trackDurationsMs.reduce((total, value) => total + value, 0) + gaps);
     entries.push({
       index,
-      durationMs,
+      durationMs: getScheduledTrackSequenceDurationMs(trackDurationsMs),
       trackDurationsMs,
+      lastTrackDurationMs: trackDurationsMs[trackDurationsMs.length - 1] ?? 0,
+      cortinaDurationsMs: estimateCortinas(index),
     });
   });
-  if (entries.length === 0) {
-    return { entries, offsets: [], indexToOffset: new Map<number, number>() };
-  }
-  const offsets = computeTimelineOffsetsMs(entries, {
+  const timing = buildPlaylistTiming(entries, {
     gapBeforeTandaMs: getGapBeforeTanda() * 1000,
     gapBeforeCortinaMs: getGapBeforeCortina() * 1000,
-    cortinaDurationMs: getCortinaDuration() * 1000,
-    cortinaFadeMs: getCortinaFadeSeconds() * 1000,
-    cortinaEnabled: isCortinaEnabled(),
-    cortinaCounts: entries.map((entry) => getCortinaCount(entry.index)),
+    closingIndex: playlistItems.length,
+    closingDurationsMs: estimateCortinas(playlistItems.length, true),
+    leadingCortinaDurationsMs: estimateCortinas(0),
   });
   const indexToOffset = new Map<number, number>();
-  offsets.forEach((offset, idx) => {
+  timing.offsets.forEach((offset, idx) => {
     indexToOffset.set(entries[idx].index, offset);
   });
-  return { entries, offsets, indexToOffset };
+  return { entries, ...timing, indexToOffset };
 };
 
 const computeLiveBaseStartMs = (
@@ -1988,12 +1967,13 @@ const computeLiveBaseStartMs = (
     const offsetMs =
       entryIndex >= 0 ? timeline.offsets[entryIndex] ?? 0 : 0;
     if (entry) {
+      const track = resolvePlaylistTracks(playlistItems[resumeState.itemIndex] ?? null)[resumeState.trackIndex] ?? null;
       elapsedMs = computeElapsedMsForEntry({
         offsetMs,
         trackDurationsMs: entry.trackDurationsMs,
         trackIndex: resumeState.trackIndex,
         gapBetweenTracksMs: getGapBetweenTracks() * 1000,
-        progressMs: (resumeState.resumeTime ?? 0) * 1000,
+        progressMs: (resumeState.resumeTime ?? 0) * 1000 - getAdjustedTrimValues(track).startOffsetMs,
       });
     }
   }
@@ -2018,48 +1998,22 @@ const getLiveBaseStartMs = (
   return null;
 };
 
-const getLiveElapsedMs = (
-  timeline: ReturnType<typeof buildPlaylistTimeline>,
-) => {
-  if (timeline.entries.length === 0) {
-    return null;
-  }
-  const progressMs = (playback.main.active?.currentTime ?? 0) * 1000;
-  const gapBeforeTandaMs = getGapBeforeTanda() * 1000;
-  const gapBeforeCortinaMs = getGapBeforeCortina() * 1000;
-  const cortinaDurationMs = getCortinaDuration() * 1000;
-  const cortinaFadeMs = getCortinaFadeSeconds() * 1000;
+const getLiveElapsedMs = (timeline: ReturnType<typeof buildPlaylistTimeline>) => {
+  const { active, track } = playback.main;
+  if (!active || !track || active.paused || active.ended) return null;
+  const progressMs = Math.max(0, active.currentTime * 1000 - getAdjustedTrimValues(track).startOffsetMs);
   if (cortinaPlaying && cortinaActiveIndex !== null) {
-    if (cortinaActiveIndex === playlistItems.length) {
-      const totalMs = computeTimelineTotalMs(timeline.offsets, timeline.entries);
-      return totalMs + gapBeforeCortinaMs + cortinaActivePosition * (cortinaDurationMs + cortinaFadeMs) + progressMs;
-    }
-    const entryIndex = timeline.entries.findIndex(
-      (entry) => entry.index === cortinaActiveIndex,
-    );
-    if (entryIndex < 0) {
-      return null;
-    }
-    const offsetMs = timeline.offsets[entryIndex] ?? 0;
-    const cortinaStartMs = computeCortinaStartOffsetMs(
-      offsetMs,
-      gapBeforeTandaMs,
-      gapBeforeCortinaMs,
-      cortinaDurationMs * getCortinaCount(cortinaActiveIndex),
-      cortinaFadeMs * getCortinaCount(cortinaActiveIndex),
-    );
-    return cortinaStartMs + cortinaActivePosition * (cortinaDurationMs + cortinaFadeMs) + progressMs;
+    const offset = timeline.cortinaOffsets.get(cortinaActiveIndex)?.[cortinaActivePosition];
+    return playback.main.isCortinaPlayback && offset !== undefined &&
+      getCortinaRowTracks(cortinaActiveIndex)[cortinaActivePosition]?.id === track.id
+      ? offset + progressMs
+      : null;
   }
-  const entryIndex = timeline.entries.findIndex(
-    (entry) => entry.index === playlistPlayback.currentIndex,
-  );
-  if (entryIndex < 0) {
-    return null;
-  }
-  const entry = timeline.entries[entryIndex];
-  const offsetMs = timeline.offsets[entryIndex] ?? 0;
+  if (playback.main.isCortinaPlayback || track.id !== playlistPlayback.activeTrackId) return null;
+  const entry = timeline.entries.find(({ index }) => index === playlistPlayback.currentIndex);
+  if (!entry) return null;
   return computeElapsedMsForEntry({
-    offsetMs,
+    offsetMs: timeline.indexToOffset.get(entry.index) ?? 0,
     trackDurationsMs: entry.trackDurationsMs,
     trackIndex: playlistPlayback.currentTrackIndex,
     gapBetweenTracksMs: getGapBetweenTracks() * 1000,
@@ -2067,63 +2021,21 @@ const getLiveElapsedMs = (
   });
 };
 
-const getPlaylistStartTimes = () => {
-  const timeline = buildPlaylistTimeline();
+const getPlaylistScheduledTimes = (timeline: ReturnType<typeof buildPlaylistTimeline>) => {
   const baseStartMs = getLiveBaseStartMs(timeline);
   const startMinutes = getPlaylistStartTimeMinutes();
   const nowMs = Date.now();
-  const startTimes = new Map<number, number>();
-  timeline.offsets.forEach((offsetMs, idx) => {
-    const eventMs = baseStartMs ? baseStartMs + offsetMs : null;
-    const minutes =
-      eventMs !== null
-        ? getMinutesOfDayFromMs(eventMs + (eventMs > nowMs ? 59_999 : 0))
-        : startMinutes + Math.ceil(offsetMs / 60000);
-    startTimes.set(timeline.entries[idx].index, minutes);
-  });
-  return startTimes;
-};
-
-const getCortinaStartTimes = () => {
-  const timeline = buildPlaylistTimeline();
-  const baseStartMs = getLiveBaseStartMs(timeline);
-  const startMinutes = getPlaylistStartTimeMinutes();
-  const nowMs = Date.now();
-  const startTimes = new Map<number, number>();
-  if (!isCortinaEnabled()) {
-    return startTimes;
-  }
-  if (timeline.entries.length === 0) {
-    return startTimes;
-  }
-  const gapBeforeTandaMs = getGapBeforeTanda() * 1000;
-  const gapBeforeCortinaMs = getGapBeforeCortina() * 1000;
-  const cortinaDurationMs = getCortinaDuration() * 1000;
-  const cortinaFadeMs = getCortinaFadeSeconds() * 1000;
-  timeline.offsets.forEach((offsetMs, idx) => {
-    const cortinaStartMs = computeCortinaStartOffsetMs(
-      offsetMs,
-      gapBeforeTandaMs,
-      gapBeforeCortinaMs,
-      cortinaDurationMs * getCortinaCount(timeline.entries[idx].index),
-      cortinaFadeMs * getCortinaCount(timeline.entries[idx].index),
-    );
-    const eventMs = baseStartMs ? baseStartMs + cortinaStartMs : null;
-    const minutes =
-      eventMs !== null
-        ? getMinutesOfDayFromMs(eventMs + (eventMs > nowMs ? 59_999 : 0))
-        : startMinutes + Math.ceil(cortinaStartMs / 60000);
-    startTimes.set(timeline.entries[idx].index, minutes);
-  });
-  const totalMs = computeTimelineTotalMs(timeline.offsets, timeline.entries);
-  const endStartMs = totalMs + gapBeforeCortinaMs;
-  const endMs = baseStartMs ? baseStartMs + endStartMs : null;
-  const endMinutes =
-    endMs !== null
-      ? getMinutesOfDayFromMs(endMs + (endMs > nowMs ? 59_999 : 0))
-      : startMinutes + Math.ceil(endStartMs / 60000);
-  startTimes.set(playlistItems.length, endMinutes);
-  return startTimes;
+  const toMinutes = (offsetMs: number) => {
+    if (baseStartMs === null) return startMinutes + Math.ceil(offsetMs / 60000);
+    const eventMs = baseStartMs + offsetMs;
+    return getMinutesOfDayFromMs(eventMs + (eventMs > nowMs ? 59_999 : 0));
+  };
+  return {
+    startTimes: new Map([...timeline.indexToOffset].map(([index, offset]) => [index, toMinutes(offset)])),
+    cortinaStartTimes: new Map([...timeline.cortinaOffsets].map(([index, offsets]) => [
+      index, offsets.map(toMinutes),
+    ])),
+  };
 };
 
 const validateTandaForSlot = (tanda: TandaDraft, slotIndex: number) => {
@@ -7556,7 +7468,7 @@ const resetPlaylistRuntimeStateForImport = () => {
   clearPlaylistTarget();
 };
 
-const renderCortinaRows = (index: number, startMinutes?: number) => {
+const renderCortinaRows = (index: number, startTimes?: number[]) => {
   const tracks = getCortinaRowTracks(index);
   return (tracks.length ? tracks : [null]).map((track, position) => {
     const row = document.createElement("div");
@@ -7567,9 +7479,8 @@ const renderCortinaRows = (index: number, startMinutes?: number) => {
       && cortinaActivePosition === position);
     const time = document.createElement("span");
     time.className = "cortina-time";
-    time.textContent = startMinutes === undefined ? "" : `(${formatClockTime(
-      startMinutes + Math.floor(position * (getCortinaDuration() + getCortinaFadeSeconds()) / 60),
-    )})`;
+    const startMinutes = startTimes?.[position];
+    time.textContent = startMinutes === undefined ? "" : `(${formatClockTime(startMinutes)})`;
     const label = document.createElement("span");
     label.className = "cortina-meta";
     label.textContent = track ? resolveNowPlayingTrackLabel(track) : t("cortinaRowHint");
@@ -7613,8 +7524,7 @@ const renderPlaylist = () => {
       void ensureCortinaPlans(indices);
     }
   }
-  const startTimes = getPlaylistStartTimes();
-  const cortinaStartTimes = getCortinaStartTimes();
+  const { startTimes, cortinaStartTimes } = getPlaylistScheduledTimes(buildPlaylistTimeline());
   const filterText = normalizeClipboardFilter(playlistFilterText);
   const hasFilter = filterText.length > 0 || playlistFilterTandaIds !== null;
   const hasDuplicateFocus = Boolean(playlistDuplicateFocusTrackIds?.size);
@@ -7926,7 +7836,7 @@ const resolvePlaybackEndSeconds = (params: {
     endTrimSeconds,
   );
   const maxDurationSeconds =
-    Number.isFinite(params.maxDurationSeconds) && (params.maxDurationSeconds ?? 0) > 0
+    Number.isFinite(params.maxDurationSeconds) && (params.maxDurationSeconds ?? 0) > startAtSeconds
       ? Math.max(0, params.maxDurationSeconds ?? 0)
       : null;
   if (trimmedEndSeconds === null) {
@@ -8185,11 +8095,12 @@ const playSingleCortina = async (
   }
   if (options?.allowOverlapIntoNextTanda && !options.playToEnd) {
     const gapBeforeTandaMs = getGapBeforeTanda() * 1000;
-    const startAtSeconds = Math.max(0, track.start_offset_ms ?? 0) / 1000;
+    const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
+    const startAtSeconds = startOffsetMs / 1000;
     const playbackEndSeconds = resolvePlaybackEndSeconds({
       durationMs: track.duration_ms,
       startAtSeconds,
-      endTrimMs: track.end_trim_ms,
+      endTrimMs,
       maxDurationSeconds: effectiveDurationMs / 1000,
     });
     const transitionTimeSeconds = resolveScheduledTransitionTimeSeconds(
@@ -8643,15 +8554,16 @@ const runPlaylistPlayback = async (
               shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount())
             ? getGapBeforeTanda() * 1000
             : 0;
+      const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
       const startAtSeconds =
         Number.isFinite(resumeSeconds) && (resumeSeconds ?? 0) > 0
           ? resumeSeconds ?? 0
-          : Math.max(0, track.start_offset_ms ?? 0) / 1000;
+          : startOffsetMs / 1000;
       if (shouldUseOverlapForGapMs(gapAfterTrackMs)) {
         const playbackEndSeconds = resolvePlaybackEndSeconds({
           durationMs: track.duration_ms,
           startAtSeconds,
-          endTrimMs: track.end_trim_ms,
+          endTrimMs,
         });
         const transitionTimeSeconds = resolveScheduledTransitionTimeSeconds(
           playbackEndSeconds,
@@ -8907,10 +8819,7 @@ const ensurePlaylistSlot = (index: number) => {
   }
 };
 
-const getPlaylistTotalDurationMs = () => {
-  const timeline = buildPlaylistTimeline();
-  return computeTimelineTotalMs(timeline.offsets, timeline.entries);
-};
+const getPlaylistTotalDurationMs = () => buildPlaylistTimeline().totalMs;
 
 const yearValue = (track: TrackRow) => {
   const yearText = typeof track.year === "string" ? track.year : "";
@@ -15870,7 +15779,7 @@ const statisticsController = createStatisticsController({
     return {
       offsets: new Map([...timeline.indexToOffset].map(([index, ms]) => [index, ms / 1000])),
       durations: new Map(timeline.entries.map(({ index, durationMs }) => [index, durationMs / 1000])),
-      totalSeconds: computeTimelineTotalMs(timeline.offsets, timeline.entries) / 1000,
+      totalSeconds: timeline.totalMs / 1000,
       trackGapSeconds: getGapBetweenTracks(),
       startSeconds: liveStart
         ? liveStart.getHours() * 3600 + liveStart.getMinutes() * 60 + liveStart.getSeconds()

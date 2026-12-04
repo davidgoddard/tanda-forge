@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeCortinaStartOffsetMs,
   computeElapsedMsForEntry,
-  computeTimelineTotalMs,
   isPlaylistIndexLockedDuringLive,
   isPlaylistTandaSlotLockedDuringLive,
   shouldShowDisplayNextTanda,
@@ -20,20 +18,11 @@ describe("playlist live timing helpers", () => {
     expect(elapsed).toBe(180000 + 2000 + 30000);
   });
 
-  it("computes cortina start offsets", () => {
-    const offset = computeCortinaStartOffsetMs(100000, 4000, 2000, 40000, 2000);
-    expect(offset).toBe(100000 - 48000);
-  });
-
-  it("computes total timeline duration", () => {
-    const total = computeTimelineTotalMs(
-      [0, 64000],
-      [
-        { index: 0, durationMs: 60000, trackDurationsMs: [60000] },
-        { index: 1, durationMs: 60000, trackDurationsMs: [60000] },
-      ],
-    );
-    expect(total).toBe(124000);
+  it("clamps overlap to the outgoing track before adding live progress", () => {
+    expect(computeElapsedMsForEntry({
+      offsetMs: 10000, trackDurationsMs: [1000, 60000], trackIndex: 1,
+      gapBetweenTracksMs: -2000, progressMs: 500,
+    })).toBe(10500);
   });
 
   it("shows next tanda label only during active playlist playback", () => {

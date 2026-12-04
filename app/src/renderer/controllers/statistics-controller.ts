@@ -605,7 +605,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
           tempoStyles[style] = (tempoStyles[style] ?? 0) + 1;
           tempoStyleBuckets.set(bpm, tempoStyles);
         }
-        trackStart += duration + schedule.trackGapSeconds;
+        trackStart += Math.max(0, duration + schedule.trackGapSeconds);
       });
       if (item.kind === "tanda") {
         vocalTimeline.push({
