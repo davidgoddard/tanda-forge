@@ -1,6 +1,10 @@
 import type { TranslationMap } from "./types.js";
 
 export const it: TranslationMap = {
+  cortinaRemoveAll: "Rimuovi tutte le cortine",
+  performanceClearDisplay: "Cancella testo dal display",
+  performanceCueKeys: "Spazio o Invio per riprodurre · S per fermare",
+  playlistPerformanceHere: "Esibizione qui",
   systemGroupStyle: "Stile",
   styleEnable: "Attiva l’analisi automatica dello stile",
   stylePreference: "Quale stile deve usare Tanda Forge?",
@@ -811,6 +815,9 @@ export const it: TranslationMap = {
     statusStyleAdded: "Stile aggiunto: {style}.",
     statusStyleAddFailed: "Impossibile aggiungere stile.",
     statusTandaLocked: "Questa tanda e bloccata durante la riproduzione live.",
+    liveTandaEditTooLate: "Impossibile salvare la tanda: alcuni brani modificati sono in riproduzione o sono già stati riprodotti.",
+    confirmLiveTandaEdit:
+      "Modificare la tanda in riproduzione? I brani già riprodotti e quello attuale resteranno bloccati. Le modifiche ai brani successivi verranno applicate al salvataggio o alla fine della modifica.",
     statusWaveformLoading: "Generazione forma d'onda...",
     statusWaveformUnavailable: "Forma d'onda non disponibile per questo brano.",
     statusPlaylistLocked:

@@ -1,6 +1,10 @@
 import type { TranslationMap } from "./types.js";
 
 export const en: TranslationMap = {
+  cortinaRemoveAll: "Remove all cortinas",
+  performanceClearDisplay: "Clear display text",
+  performanceCueKeys: "Space or Enter to play · S to stop",
+  playlistPerformanceHere: "Performance Here",
   systemGroupStyle: "Style",
   styleEnable: "Enable automatic style analysis",
   stylePreference: "Which style should Tanda Forge use?",
@@ -876,6 +880,9 @@ export const en: TranslationMap = {
     statusStyleAdded: "Style added: {style}.",
     statusStyleAddFailed: "Could not add style.",
     statusTandaLocked: "This tanda is locked during live playback.",
+    liveTandaEditTooLate: "The tanda could not be saved because tracks you changed are already playing or have already played.",
+    confirmLiveTandaEdit:
+      "Edit the tanda that is currently playing? Tracks already played and the playing track will stay locked. Changes to upcoming tracks will affect this live playlist as soon as you save or finish editing.",
     statusWaveformLoading: "Generating waveform...",
     statusWaveformUnavailable: "Waveform unavailable for this track.",
     statusPlaylistLocked: "This playlist slot is locked during live playback.",

@@ -1089,6 +1089,10 @@ const MAX_GAIN_ONLY_STEP_DB_NON_LIVE = 24;
 let waveformTrackId: string | null = null;
 let openRowMenuId: string | null = null;
 let playlistOpenTandaIndex: number | null = null;
+let performanceMarkerIndex: number | null = null;
+let performanceDisplayTextCleared = false;
+let confirmedLiveTandaEditIndex: number | null = null;
+let liveTandaEdit: { original: TandaDraft; startedThrough: number } | null = null;
 let tandaEditorHostTab: RightPanelTab = "tanda-designer-tab";
 let preserveDesignerSourceStylesOnNextTabActivation = false;
 let searchDiversityRenderInFlight = false;
@@ -2550,7 +2554,7 @@ const updateExternalDisplay = () => {
     : nextStyle
       ? t("displayNowTanda", { style: nextStyle, artist: nextArtist })
       : "";
-  if (cortinaDisplayPhase !== "none") {
+  if (!performanceDisplayTextCleared && cortinaDisplayPhase !== "none") {
     holdCortinaDisplayWhenIdle = true;
     const payload: DisplayUpdatePayload = {
       title: cortinaHeadline,
@@ -2577,9 +2581,9 @@ const updateExternalDisplay = () => {
     displayLagScheduler.schedule(payload);
     return;
   }
-  const active = resolveDisplayBoardPlayingState();
+  const active = performanceDisplayTextCleared ? null : resolveDisplayBoardPlayingState();
   if (!active) {
-    if (holdCortinaDisplayWhenIdle) {
+    if (!performanceDisplayTextCleared && holdCortinaDisplayWhenIdle) {
       const payload: DisplayUpdatePayload = {
         title: cortinaHeadline,
         artist: cortinaSubline,
@@ -2621,7 +2625,12 @@ const updateExternalDisplay = () => {
       return;
     }
     lastDisplayPayloadSignature = signature;
-    displayLagScheduler.schedule(payload);
+    if (performanceDisplayTextCleared) {
+      displayLagScheduler.clear();
+      void window.tanda.updateDisplay(payload);
+    } else {
+      displayLagScheduler.schedule(payload);
+    }
     return;
   }
   const track = active?.state.track ?? null;
@@ -2812,8 +2821,35 @@ const handleTandaAction = async (event: Event) => {
   }
   ensureTandaDraft(resolved);
   const tanda = resolved;
-  if (isTandaLocked(tandaId)) {
+  const liveEdit = liveTandaEdit?.original.id === tandaId ? liveTandaEdit : null;
+  const rejectsLiveEdit = () => {
+    if (!liveEdit) return false;
+    const edited = tanda.trackSlots.filter(Boolean);
+    const original = liveEdit.original.trackSlots.filter(Boolean);
+    if (!original.slice(0, liveEdit.startedThrough + 1).some((id, i) => edited[i] !== id)) {
+      return false;
+    }
+    void showConfirmModal(t("liveTandaEditTooLate"));
+    return true;
+  };
+  const commitsEdit = action === "tanda-save" || action === "tanda-done";
+  if (liveEdit && action === "tanda-delete") return;
+  if (commitsEdit && rejectsLiveEdit()) return;
+  if (isTandaLocked(tandaId) && !(liveEdit && commitsEdit)) {
     setStatus(t("statusTandaLocked"));
+    return;
+  }
+  const tandaTrackRow = button.closest<HTMLElement>(".tanda-track-row");
+  const tandaSlotIndex = tandaTrackRow?.dataset.slotIndex
+    ? Number.parseInt(tandaTrackRow.dataset.slotIndex, 10)
+    : -1;
+  if (
+    tandaEditorHostTab === "playlist-tab" &&
+    playlistOpenTandaIndex !== null &&
+    tandaSlotIndex >= 0 &&
+    isPlaylistTandaSlotLocked(playlistOpenTandaIndex, tandaSlotIndex)
+  ) {
+    setStatus(t("statusPlaylistLocked"));
     return;
   }
   if (action === "tanda-fill-playlist") {
@@ -2874,15 +2910,14 @@ const handleTandaAction = async (event: Event) => {
         return;
       }
     }
-    tanda.trackSlots = cleanedSlots;
-    const totalDurationMs = tanda.trackSlots.reduce((sum, trackId) => {
+    const totalDurationMs = cleanedSlots.reduce((sum, trackId) => {
       if (!trackId) {
         return sum;
       }
       return sum + getEffectiveTrackDurationMs(trackCache.get(trackId) ?? null);
     }, 0);
     const instrumental = deriveInstrumental(
-      tanda.trackSlots.map((trackId) =>
+      cleanedSlots.map((trackId) =>
         trackId ? trackCache.get(trackId) ?? null : null,
       ),
     );
@@ -2899,7 +2934,7 @@ const handleTandaAction = async (event: Event) => {
     const existingId = wasPlaylistVariant ? tanda.masterTandaId ?? tanda.id : tanda.id;
     const [persistedMaster] = await window.tanda.getTandasByIds([existingId]);
     let savedId = existingId;
-    if (persistedMaster && !tandaContentsMatch(tanda, {
+    if (persistedMaster && !tandaContentsMatch({ ...tanda, trackSlots: cleanedSlots }, {
       name: persistedMaster.name,
       styles: persistedMaster.styles,
       rating: persistedMaster.rating,
@@ -2909,6 +2944,7 @@ const handleTandaAction = async (event: Event) => {
       if (!choice) return;
       if (choice === "new") savedId = crypto.randomUUID();
     }
+    if ((liveEdit && liveTandaEdit !== liveEdit) || rejectsLiveEdit()) return;
     const saved = await window.tanda.saveTanda({
       id: savedId,
       name: tanda.name,
@@ -2916,8 +2952,9 @@ const handleTandaAction = async (event: Event) => {
       rating: tanda.rating,
       instrumental,
       total_duration_ms: totalDurationMs,
-      track_slots: tanda.trackSlots,
+      track_slots: cleanedSlots,
     });
+    if (liveTandaEdit === liveEdit) liveTandaEdit = null;
     invalidateTrackTandaUsage();
     upsertTandaCache(saved);
     if (wasPlaylistVariant) {
@@ -2952,6 +2989,7 @@ const handleTandaAction = async (event: Event) => {
     return;
   }
   if (action === "tanda-done") {
+    if (liveTandaEdit === liveEdit) liveTandaEdit = null;
     finalizeTandaDraft(tanda, tandaEditorReturnTab);
     tandaEditorReturnTab = null;
     if (tandaEditorHostTab === "playlist-tab") {
@@ -4361,26 +4399,21 @@ const playTrackForMode = async (
     }
     const confirmed = await showConfirmModal(
       t("confirmLivePerformanceTrackPlay", { title: track.title }),
-      t("playNow"),
+      t("confirmOk"),
     );
     if (!confirmed) {
       return false;
     }
-    cortinaDisplayPhase = "none";
-    holdCortinaDisplayWhenIdle = false;
-    isPerformanceStopFinalCortinaActive = false;
-    holdPerformanceStopDisplayBlankWhenIdle = false;
-    return playOnChannel(
-      "main",
-      data.filePath,
-      data.trackId,
-      track,
-      data.gainDb,
-      {
+    return showPerformanceCue(track.title, () => {
+      cortinaDisplayPhase = "none";
+      holdCortinaDisplayWhenIdle = false;
+      isPerformanceStopFinalCortinaActive = false;
+      holdPerformanceStopDisplayBlankWhenIdle = false;
+      return playOnChannel("main", data.filePath, data.trackId, track, data.gainDb, {
         ...options,
         allowToggle: false,
-      },
-    );
+      });
+    });
   }
   const started = await playOnChannel(
     "main",
@@ -4398,6 +4431,99 @@ const playTrackForMode = async (
   }
   return started;
 };
+
+const showPerformanceCue = (title: string, start: () => Promise<boolean>) =>
+  new Promise<boolean>((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog performance-cue-dialog";
+    dialog.setAttribute("aria-label", title);
+    const heading = document.createElement("div");
+    heading.className = "confirm-title";
+    heading.textContent = title;
+    const instructions = document.createElement("div");
+    instructions.textContent = t("performanceCueKeys");
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+    const makeButton = (label: string) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      actions.append(button);
+      return button;
+    };
+    const close = makeButton(t("close"));
+    const stop = makeButton(t("playlistStop"));
+    const play = makeButton(t("playNow"));
+    play.className = "confirm-ok";
+    stop.disabled = true;
+    let busy = false;
+    let started = false;
+    let audio: HTMLAudioElement | undefined;
+    const finish = () => {
+      audio?.removeEventListener("ended", finish);
+      dialog.close();
+      dialog.remove();
+      resolve(started);
+    };
+    const stopCue = async () => {
+      if (busy || !audio) return;
+      busy = true;
+      audio.removeEventListener("ended", finish);
+      if (playback.main.active === audio) {
+        await stopChannelPlayback("main", getStopFadeSeconds() * 1000);
+      }
+      audio = undefined;
+      busy = false;
+      play.disabled = false;
+      stop.disabled = true;
+      close.disabled = false;
+      play.focus();
+      renderPlaylist();
+    };
+    play.onclick = async () => {
+      if (busy || audio || appMode !== "live" || isMainPlaybackActive()) return;
+      busy = true;
+      close.disabled = play.disabled = true;
+      try {
+        if (!(await start())) return;
+        started = true;
+        performanceMarkerIndex = playlistPlayback.resume?.itemIndex ??
+          (playlistPlayback.status === "idle" ? 0 : playlistPlayback.currentIndex);
+        renderPlaylist();
+        audio = playback.main.active;
+        if (!audio || audio.ended || audio.paused) {
+          finish();
+          return;
+        }
+        audio.addEventListener("ended", finish, { once: true });
+        stop.disabled = false;
+        close.disabled = false;
+        stop.focus();
+      } finally {
+        busy = false;
+        if (!audio) close.disabled = play.disabled = false;
+      }
+    };
+    stop.onclick = () => void stopCue();
+    close.onclick = finish;
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      if (!busy) finish();
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const button = event.key === " " || event.key === "Enter" ? play
+        : event.key.toLowerCase() === "s" ? stop : null;
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) button.click();
+    });
+    dialog.append(heading, instructions, actions);
+    document.body.append(dialog);
+    dialog.showModal();
+    play.focus();
+  });
 
 const fadeOutAudio = async (
   audio: HTMLAudioElement,
@@ -4622,6 +4748,7 @@ const maybeShowAnalysisRefreshPopup = async (version: number | null) => {
     if (openLibrary) {
       await setSettingsOpen(true);
       activateSettingsTab(tabButtons, tabPanels, "library");
+      document.getElementById("library-scan-section")?.scrollIntoView({ block: "start" });
     }
   } catch (error) {
     console.warn("Could not check the library analysis version", error);
@@ -7254,7 +7381,8 @@ const serializePlaylistItems = (items: (PlaylistItem | null)[]) => {
     if (item.kind === "track") {
       return { kind: "track", id: item.track.id };
     }
-    const snapshotSource = resolveTandaDraft(item.tandaId);
+    const snapshotSource = liveTandaEdit?.original.id === item.tandaId
+      ? liveTandaEdit.original : resolveTandaDraft(item.tandaId);
     const snapshot: PlaylistTandaSnapshot | undefined = snapshotSource?.playlistUnsaved
       ? {
           id: snapshotSource.id,
@@ -7448,6 +7576,7 @@ const applyStoredPlaylistState = async (storedState: StoredPlaylistState) => {
     }
     return null;
   });
+  performanceMarkerIndex = null;
   playlistItems = hydratedItems;
   cortinaOverrideByIndex.clear();
   resetCortinaPlans();
@@ -7557,6 +7686,12 @@ const renderPlaylist = () => {
   const hasFilteredLayout = hasFilter || hasDuplicateFocus;
   const hideLeadingPlaceholder = !hasFilteredLayout && playlistItems[0] === null;
   let visibleItems = 0;
+  const appendPerformanceMarker = () => {
+    const row = document.createElement("div");
+    row.className = "playlist-performance-marker";
+    row.textContent = t("playlistPerformanceHere");
+    fragment.append(row);
+  };
   if (playlistAutofillInProgress && !hasFilteredLayout) {
     const loadingRow = document.createElement("div");
     loadingRow.className = "list-row playlist-autofill-row";
@@ -7564,6 +7699,7 @@ const renderPlaylist = () => {
     fragment.appendChild(loadingRow);
   }
   playlistItems.forEach((item, index) => {
+    if (index === performanceMarkerIndex) appendPerformanceMarker();
     if (hideLeadingPlaceholder && index === 0 && item === null) {
       return;
     }
@@ -7767,6 +7903,9 @@ const renderPlaylist = () => {
       fragment.appendChild(row);
     }
   });
+  if (performanceMarkerIndex !== null && performanceMarkerIndex >= playlistItems.length) {
+    appendPerformanceMarker();
+  }
   if (!hasFilteredLayout && isCortinaEnabled() && playlistItems.some((item) => item?.kind === "tanda")) {
     fragment.append(...renderCortinaRows(playlistItems.length, cortinaStartTimes.get(playlistItems.length)));
   }
@@ -8263,6 +8402,7 @@ const runPlaylistPlayback = async (
     suppressLeadInCortinaForSelectedStart?: boolean;
   },
 ) => {
+  performanceDisplayTextCleared = false;
   if (isPausedForPerformanceStop || holdPerformanceStopDisplayBlankWhenIdle) {
     resetPlaylistToggleState(localStorage, PLAYLIST_PERFORMANCE_STOP_KEY);
     if (playlistPerformanceStopToggle) playlistPerformanceStopToggle.checked = false;
@@ -8301,6 +8441,7 @@ const runPlaylistPlayback = async (
   let runCompleted = false;
   const finalizeRunAsIdle = () => {
     playlistPlayback.status = "idle";
+    confirmedLiveTandaEditIndex = null;
     cortinaDisplayPhase = "none";
     playlistPlayback.activeTrackId = null;
     playlistPlayback.activeTandaId = null;
@@ -8535,14 +8676,25 @@ const runPlaylistPlayback = async (
     let tailTransitionStartedByOverlap = false;
     for (
       let index = playlistPlayback.currentTrackIndex;
-      index < tracks.length;
+      ;
       index += 1
     ) {
-      const track = tracks[index];
+      const currentItem = playlistItems[playlistPlayback.currentIndex];
+      if (!currentItem) {
+        break;
+      }
+      const currentTracks = resolvePlaylistTracks(currentItem);
+      if (index >= currentTracks.length) {
+        break;
+      }
+      const track = currentTracks[index];
+      if (currentItem.kind === "tanda" && liveTandaEdit?.original.id === currentItem.tandaId) {
+        liveTandaEdit.startedThrough = Math.max(liveTandaEdit.startedThrough, index);
+      }
       playlistPlayback.currentTrackIndex = index;
       playlistPlayback.activeTrackId = track.id;
       playlistPlayback.activeTandaId =
-        item.kind === "tanda" ? item.tandaId : null;
+        currentItem.kind === "tanda" ? currentItem.tandaId : null;
       renderPlaylist();
       const resumeSeconds =
         resumeState &&
@@ -8578,7 +8730,7 @@ const runPlaylistPlayback = async (
         isMarkedLastFinalCortinaActive = false;
         return;
       }
-      const isLastTrackInItem = index === tracks.length - 1;
+      const isLastTrackInItem = index === currentTracks.length - 1;
       const endsAtThisTanda = isLastTrackInItem &&
         shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount());
       const nextCortinaIndex = endsAtThisTanda
@@ -8618,16 +8770,24 @@ const runPlaylistPlayback = async (
             return;
           }
           if (!activeAudio.paused && !activeAudio.ended) {
-            if (appMode === "live") {
-              incrementTrackPlayCount(track.id);
+            const refreshedItem = playlistItems[playlistPlayback.currentIndex];
+            const hasUpcomingTrack = refreshedItem
+              ? index < resolvePlaylistTracks(refreshedItem).length - 1
+              : false;
+            if (hasUpcomingTrack || isLastTrackInItem) {
+              if (appMode === "live") {
+                incrementTrackPlayCount(track.id);
+              }
+              pendingTransitionFadeMs = resolveOverlapFadeMs(gapAfterTrackMs);
             }
-            pendingTransitionFadeMs = resolveOverlapFadeMs(gapAfterTrackMs);
-            if (!isLastTrackInItem) {
+            if (hasUpcomingTrack) {
               continue;
             }
-            continuedFromGapOverlap = true;
-            tailTransitionStartedByOverlap = true;
-            break;
+            if (isLastTrackInItem) {
+              continuedFromGapOverlap = true;
+              tailTransitionStartedByOverlap = true;
+              break;
+            }
           }
         }
       }
@@ -8638,7 +8798,11 @@ const runPlaylistPlayback = async (
       if (appMode === "live") {
         incrementTrackPlayCount(track.id);
       }
-      if (index < tracks.length - 1) {
+      const refreshedItem = playlistItems[playlistPlayback.currentIndex];
+      const hasUpcomingTrack = refreshedItem
+        ? index < resolvePlaylistTracks(refreshedItem).length - 1
+        : false;
+      if (hasUpcomingTrack) {
         const ok = await waitForGap(Math.max(0, getGapBetweenTracks() * 1000), runId);
         if (!ok) {
           return;
@@ -8646,21 +8810,22 @@ const runPlaylistPlayback = async (
       }
     }
     playedAny = true;
-    if (appMode === "live" && item.kind === "tanda") {
-      incrementTandaPlayCount(item.tandaId);
+    const completedItem = playlistItems[playlistPlayback.currentIndex] ?? item;
+    if (appMode === "live" && completedItem.kind === "tanda") {
+      incrementTandaPlayCount(completedItem.tandaId);
     }
     if (appMode === "live") {
       savePlayCounts();
     }
     const stopAfterThisTanda = shouldStopAfterMarkedLastTanda(
-      item.kind,
+      completedItem.kind,
       getMarkedLastTandaRemainingCount(),
     );
     const pauseAfterThisTandaForPerformance = shouldPauseAfterMarkedPerformanceStop(
-      item.kind,
+      completedItem.kind,
       isCurrentTandaMarkedPerformanceStop(),
     );
-    if (item.kind === "tanda" && isCurrentTandaMarkedLast()) {
+    if (completedItem.kind === "tanda" && isCurrentTandaMarkedLast()) {
       markedLastTandaRemainingCount = decrementLastTandaRemainingCount(
         getMarkedLastTandaRemainingCount(),
       );
@@ -8799,7 +8964,10 @@ const resumePlaylistPlayback = () => {
   return playlistRuntimeController.resumePlaylistPlayback();
 };
 
-const stopPlaylistPlayback = async () => playlistRuntimeController.stopPlaylistPlayback();
+const stopPlaylistPlayback = async () => {
+  await playlistRuntimeController.stopPlaylistPlayback();
+  confirmedLiveTandaEditIndex = null;
+};
 
 const stopPlaybackFromPlaylistControls = async () => {
   const fadeMs = getStopFadeSeconds() * 1000;
@@ -9502,6 +9670,7 @@ const clearPlaylistState = async () => {
   playlistPlayback.activeTrackId = null;
   playlistPlayback.activeTandaId = null;
   playlistPlayback.liveBaseStartMs = null;
+  performanceMarkerIndex = null;
   playlistItems = [null];
   clearPlaylistTarget();
   resetCortinaPlans();
@@ -9882,6 +10051,12 @@ const renderTandaDesigner = () => {
     container.innerHTML = "";
     drafts.forEach((tanda) => {
       const locked = isTandaLocked(tanda.id);
+      const hostedPlaylistIndex =
+        tandaEditorHostTab === "playlist-tab" ? playlistOpenTandaIndex : null;
+      const isSlotLocked = (slotIndex: number) =>
+        locked ||
+        (hostedPlaylistIndex !== null &&
+          isPlaylistTandaSlotLocked(hostedPlaylistIndex, slotIndex));
       const card = document.createElement("div");
       card.className = `tanda-card${tanda.id === selectedId ? " selected" : ""}`;
       if (locked) {
@@ -10102,6 +10277,7 @@ const renderTandaDesigner = () => {
     const trackList = document.createElement("div");
     trackList.className = "tanda-track-list";
     tanda.trackSlots.forEach((trackId, index) => {
+      const trackLocked = isSlotLocked(index);
       const row = document.createElement("div");
       row.className = `tanda-track-row${trackId ? "" : " placeholder"}`;
       row.dataset.tandaId = tanda.id;
@@ -10146,14 +10322,14 @@ const renderTandaDesigner = () => {
           "actionEditTrackShort",
           "tanda-edit-track",
         );
-        editButton.disabled = locked;
+        editButton.disabled = trackLocked;
         menu.appendChild(editButton);
         const searchButton = buildActionButton(
           "actionSearch",
           "actionSearchShort",
           "tanda-search-track",
         );
-        searchButton.disabled = locked;
+        searchButton.disabled = trackLocked;
         menu.appendChild(searchButton);
         if (isTrackUsedInOtherTanda(trackTandaUsageCache.get(trackId), tanda)) {
           const findTandasButton = buildActionButton(
@@ -10161,7 +10337,7 @@ const renderTandaDesigner = () => {
             "actionFindTandasShort",
             "tanda-find-track-tandas",
           );
-          findTandasButton.disabled = locked;
+          findTandasButton.disabled = trackLocked;
           menu.appendChild(findTandasButton);
         }
         const clipboardButton = buildActionButton(
@@ -10169,14 +10345,14 @@ const renderTandaDesigner = () => {
           "actionSendClipboardShort",
           "tanda-remove",
         );
-        clipboardButton.disabled = locked;
+        clipboardButton.disabled = trackLocked;
         menu.appendChild(clipboardButton);
         const discardButton = buildActionButton(
           "tandaDiscardTrack",
           "tandaDiscardTrackShort",
           "tanda-discard-track",
         );
-        discardButton.disabled = locked;
+        discardButton.disabled = trackLocked;
         menu.appendChild(discardButton);
         const menuButton = buildDetailMenuButton();
         menuButton.dataset.action = "tanda-track-menu";
@@ -10187,13 +10363,14 @@ const renderTandaDesigner = () => {
         "tandaMoveUpShort",
         "tanda-up",
       );
-      upButton.disabled = locked;
+      upButton.disabled = trackLocked || (index > 0 && isSlotLocked(index - 1));
       const downButton = buildActionButton(
         "tandaMoveDown",
         "tandaMoveDownShort",
         "tanda-down",
       );
-      downButton.disabled = locked;
+      downButton.disabled = trackLocked ||
+        (index + 1 < tanda.trackSlots.length && isSlotLocked(index + 1));
       actions.append(upButton, downButton);
       row.append(label, document.createElement("span"), actions);
       trackList.appendChild(row);
@@ -10210,7 +10387,7 @@ const renderTandaDesigner = () => {
     saveButton.textContent = t("tandaSave");
     saveButton.dataset.action = "tanda-save";
     saveButton.dataset.tandaId = tanda.id;
-    saveButton.disabled = locked;
+    saveButton.disabled = locked && liveTandaEdit?.original.id !== tanda.id;
     const doneButton = document.createElement("button");
     doneButton.textContent = t("tandaDone");
     doneButton.dataset.action = "tanda-done";
@@ -10220,7 +10397,7 @@ const renderTandaDesigner = () => {
     deleteButton.textContent = t("tandaDelete");
     deleteButton.dataset.action = "tanda-delete";
     deleteButton.dataset.tandaId = tanda.id;
-    deleteButton.disabled = locked;
+    deleteButton.disabled = locked || liveTandaEdit?.original.id === tanda.id;
     const clipButton = document.createElement("button");
     clipButton.textContent = t("tandaToClipboard");
     clipButton.dataset.action = "tanda-clip";
@@ -10414,7 +10591,13 @@ const clearPlaylistTarget = () => {
 };
 
 const clearPlaylistOpenTanda = () => {
+  if (liveTandaEdit) {
+    const draft = resolveTandaDraft(liveTandaEdit.original.id);
+    if (draft) Object.assign(draft, liveTandaEdit.original);
+    liveTandaEdit = null;
+  }
   playlistOpenTandaIndex = null;
+  confirmedLiveTandaEditIndex = null;
 };
 
 const cloneTandaWithNewId = (
@@ -10982,6 +11165,7 @@ const loadCortinaSets = async () => {
     return;
   }
   cortinaSets = await window.tanda.listCortinaSets();
+  cortinaTracksBySet.clear();
   const setValue = getCortinaSet();
   const options = ["", ...cortinaSets];
   if (playlistCortinaSetSelect) {
@@ -11099,6 +11283,7 @@ const ensureCortinaPlans = async (indices: number[]) => {
         if (cortinaPreviewQueue.length === 0) {
           await resetCortinaPreviewQueue();
         }
+        if (cortinaOverrideByIndex.has(index)) continue;
         const next = cortinaPreviewQueue.shift() ?? null;
         if (!next) {
           continue;
@@ -11132,6 +11317,7 @@ const cortinaPickerController = createCortinaPickerController({
     addButton: document.querySelector<HTMLButtonElement>("#cortina-modal-add"),
     replaceButton: document.querySelector<HTMLButtonElement>("#cortina-modal-replace"),
     removeButton: document.querySelector<HTMLButtonElement>("#cortina-modal-remove"),
+    removeAllButton: document.querySelector<HTMLButtonElement>("#cortina-modal-remove-all"),
     autofillButton: document.querySelector<HTMLButtonElement>("#cortina-modal-autofill"),
   },
   anySetId: CORTINA_ANY_ID,
@@ -11314,7 +11500,11 @@ const isTandaLocked = (tandaId: string) => {
     (item, index) =>
       item?.kind === "tanda" &&
       item.tandaId === tandaId &&
-      isPlaylistIndexLocked(index),
+      isPlaylistIndexLocked(index) &&
+      !(
+        index === confirmedLiveTandaEditIndex &&
+        index === playlistPlayback.currentIndex
+      ),
   );
 };
 
@@ -11325,7 +11515,8 @@ const resolvePlaylistTracks = (item: PlaylistItem | null): TrackRow[] => {
   if (item.kind === "track") {
     return [item.track];
   }
-  const tanda = resolveTandaDraft(item.tandaId);
+  const tanda = liveTandaEdit?.original.id === item.tandaId
+    ? liveTandaEdit.original : resolveTandaDraft(item.tandaId);
   if (!tanda) {
     return [];
   }
@@ -13718,6 +13909,11 @@ const init = async () => {
   }
   initAudioSimilarityInteractions();
   initDuplicateFocusInteractions();
+  document.getElementById("playlist-clear-display-text")?.addEventListener("click", () => {
+    performanceDisplayTextCleared = true;
+    lastDisplayPayloadSignature = "";
+    updateExternalDisplay();
+  });
 
   try {
     const version = await window.tanda.getAppVersion();
@@ -14309,6 +14505,8 @@ const init = async () => {
       resolveSearchStylesForPlaylistIndex,
       isCortinaIndexEditable,
       isPlaylistIndexLocked,
+      isCurrentPlaylistIndex: (index) =>
+        playlistPlayback.status === "playing" && playlistPlayback.currentIndex === index,
       isPlaylistTandaSlotLocked,
       getPlaylistTargetIndex,
       getPlaylistTrackTargetIndex,
@@ -14371,6 +14569,16 @@ const init = async () => {
       setStatusPlaylistLocked: () => {
         setStatus(t("statusPlaylistLocked"));
       },
+      confirmLiveTandaEdit: async () => {
+        const { currentIndex, runId } = playlistPlayback;
+        const confirmed = await showConfirmModal(t("confirmLiveTandaEdit"));
+        if (!confirmed || !isPlaylistRunActive(runId) ||
+            currentIndex !== playlistPlayback.currentIndex) {
+          return false;
+        }
+        confirmedLiveTandaEditIndex = currentIndex;
+        return true;
+      },
       setStatusPlaylistSwapInvalid: () => {
         setStatus(t("statusPlaylistSwapInvalid"));
       },
@@ -14409,7 +14617,17 @@ const init = async () => {
       setPlaylistOpenTandaIndex: (index) => {
         playlistOpenTandaIndex = index;
       },
-      ensurePlaylistEditableTanda,
+      ensurePlaylistEditableTanda: (id, index) => {
+        const draft = ensurePlaylistEditableTanda(id, index);
+        if (draft && index === confirmedLiveTandaEditIndex &&
+            liveTandaEdit?.original.id !== draft.id) {
+          liveTandaEdit = {
+            original: cloneTanda(draft),
+            startedThrough: playlistPlayback.currentTrackIndex,
+          };
+        }
+        return draft;
+      },
       createPlaceholderTanda,
       openTandaInDesigner,
       addTandaToActiveCollection,

@@ -10,6 +10,7 @@ type CortinaPickerElements = {
   replaceButton: HTMLButtonElement | null;
   removeButton: HTMLButtonElement | null;
   autofillButton: HTMLButtonElement | null;
+  removeAllButton?: HTMLButtonElement | null;
 };
 
 export type CortinaPickerControllerDeps = {
@@ -93,6 +94,10 @@ export const createCortinaPickerController = (deps: CortinaPickerControllerDeps)
     }
     if (elements.autofillButton) {
       elements.autofillButton.disabled = autofillInProgress
+        || !deps.readers.getEditableAutofillIndices().length;
+    }
+    if (elements.removeAllButton) {
+      elements.removeAllButton.disabled = autofillInProgress
         || !deps.readers.getEditableAutofillIndices().length;
     }
     elements.results?.querySelectorAll<HTMLElement>(".cortina-result").forEach((row) => {
@@ -206,7 +211,10 @@ export const createCortinaPickerController = (deps: CortinaPickerControllerDeps)
     targetIndex = index;
     targetPosition = position;
     selectedTrack = index === null ? null : deps.readers.getRowTracks(index)[position] ?? null;
-    selectedSet = deps.readers.getConfiguredSet() || deps.anySetId;
+    const configuredSet = deps.readers.getConfiguredSet();
+    selectedSet = deps.readers.getSets().includes(configuredSet)
+      ? configuredSet
+      : deps.anySetId;
     if (elements.setSelect) elements.setSelect.value = selectedSet;
     if (elements.searchInput) elements.searchInput.value = "";
     updateActions();
@@ -255,6 +263,16 @@ export const createCortinaPickerController = (deps: CortinaPickerControllerDeps)
   };
 
   const initialize = () => {
+    elements.removeAllButton?.addEventListener("click", () => {
+      if (autofillInProgress) return;
+      const indices = deps.readers.getEditableAutofillIndices();
+      if (!indices.length) return;
+      for (const index of indices) {
+        deps.actions.setOverrideTracks(index, []);
+      }
+      setVisible(false);
+      deps.actions.renderPlaylist();
+    });
     elements.autofillButton?.addEventListener("click", () => { void autofill(); });
     elements.addButton?.addEventListener("click", () => applySelection(true));
     elements.replaceButton?.addEventListener("click", () => applySelection(false));

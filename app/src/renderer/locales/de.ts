@@ -1,6 +1,10 @@
 import type { TranslationMap } from "./types.js";
 
 export const de: TranslationMap = {
+  cortinaRemoveAll: "Alle Cortinas entfernen",
+  performanceClearDisplay: "Anzeigetext ausblenden",
+  performanceCueKeys: "Leertaste oder Eingabe zum Abspielen · S zum Stoppen",
+  playlistPerformanceHere: "Auftritt hier",
   systemGroupStyle: "Stil",
   styleEnable: "Automatische Stilanalyse aktivieren",
   stylePreference: "Welchen Stil soll Tanda Forge verwenden?",
@@ -809,6 +813,9 @@ export const de: TranslationMap = {
     statusStyleAdded: "Stil hinzugefugt: {style}.",
     statusStyleAddFailed: "Stil konnte nicht hinzugefugt werden.",
     statusTandaLocked: "Diese Tanda ist im Live-Modus gesperrt.",
+    liveTandaEditTooLate: "Die Tanda konnte nicht gespeichert werden, weil geänderte Titel bereits laufen oder gespielt wurden.",
+    confirmLiveTandaEdit:
+      "Die aktuell laufende Tanda bearbeiten? Bereits gespielte Titel und der laufende Titel bleiben gesperrt. Änderungen an kommenden Titeln wirken sich aus, sobald du speicherst oder die Bearbeitung beendest.",
     statusWaveformLoading: "Wellenform wird erstellt...",
     statusWaveformUnavailable: "Wellenform fur diesen Titel nicht verfugbar.",
     statusPlaylistLocked: "Dieser Playlist-Slot ist im Live-Modus gesperrt.",

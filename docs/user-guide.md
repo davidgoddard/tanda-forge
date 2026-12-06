@@ -289,6 +289,12 @@ Tanda Forge JSON export/import preserves the lists and explicit empty
 positions. With **Include cortinas** selected, M3U export writes every cortina
 in order; M3U import still treats those entries as standalone tracks.
 
+For an alternative milonga without cortinas, open the picker and click
+**Remove all cortinas**. This leaves empty cortina placeholders so the playlist
+can run without cortina audio. During live playback, the action clears only
+upcoming editable positions. Use **Auto-fill playlist cortinas** to bring back
+the cortinas from a chosen set.
+
 Tandas show their overall style letter and then the name of the tanda if specified followed by a summary of the artist composition, whether sung, the years of the tracks in the tanda, the range of tempos in the tanda and the duration of the tanda.
 
 TIP - If you want to slip a final track in at the end of the evening such as a cumprasita or a venue favourite, add an empty tanda at the end, add your track of choice, then remove the cortina between it and the previous tanda and the song will simply play immediately after the last song of the previous tanda!  No need to modify the tandas in the playlist!
@@ -400,9 +406,13 @@ cortina, and if cortinas are in use, the system will play that cortina before th
 
 If the DJ clicks an individual track in **Search** or **Clipboard** while
 nothing is playing in **Live** mode, Tanda Forge asks for confirmation and
-then plays that track as a one-off item only.  It does **not** continue
-through the playlist afterwards.  This is intended for ad-hoc performance
-songs or announcements.
+opens the performance cue. Press **Space** or **Enter** to start, or **S** to
+stop and cue the track from the beginning again. The track plays on its own,
+and **Performance Here** marks the resume point in the playlist. To blank the
+audience board during the performance, use **Clear display text** at the
+bottom-right of the playlist.
+
+<img src="../images/user-guide/performance-cue.png" width="500px" alt="Performance cue for 9 De Julio with Close, Stop, and Play now controls">
 
 If the DJ clicks an individual **playlist** track while nothing is playing in
 **Live** mode, playlist playback starts from that track using the normal
@@ -464,6 +474,24 @@ artist part becomes the localized equivalent of `Various artists`. The display
 uses a smaller size and wider right-aligned line there so it is less likely to wrap.
 
 <img src="../images/user-guide/10-last-tanda.png" width="500px">
+
+To end the evening partway through a tanda, open the playing tanda in the
+playlist editor and confirm the live edit. Remove the upcoming tracks you
+want to skip, then click **Done** to close the editor and apply the changes to
+this playlist. You can leave the saved library tanda as it is. The current
+track and earlier tracks are locked. If a track affected by your edit starts
+before you click **Done**, the app rejects the change.
+
+Set **Remaining Tandas** to **0** and enable the last-tanda control. If you
+shortened a three-track tanda while its second track was playing, the board
+shows **This is the last tanda** with the revised **Playing 2/2** count.
+Playback then plays the final cortina if one is assigned.
+
+To finish with a different track, such as *La Cumparsita*, add it to the
+current tanda as the final track. You can also put it in a new one-track tanda
+immediately after the current one and remove the cortina between them in the
+picker. In that case, set **Remaining Tandas** to **1** so playback reaches
+the new tanda before ending.
 
 For live performances, there is a second playlist checkbox: "Stop after this tanda for a live performance".  This behaves differently from the "last tanda" option:
 - the tanda plays normally;
@@ -803,6 +831,14 @@ confirmation before closing while any unsaved tanda remains.
 - send more tracks into the open tanda from Search or Clipboard
 - change the tanda name and other tanda-level details
 - click **Save** to keep the tanda
+
+During live playback, the tanda that is currently playing can be opened for
+editing after a confirmation. The playing track and all tracks already played
+remain locked, but upcoming tracks can be removed, replaced or reordered. When
+the edit is saved (either by replacing the saved tanda or saving it as new), the
+playlist keeps that edited tanda and playback uses its revised upcoming tracks.
+For example, removing the third track while the second is playing makes the
+tanda finish after the second track. Past playlist tandas remain locked.
 
 Editing a tanda from inside the playlist does not immediately change its saved
 master. Tanda Forge creates a playlist-local version as soon as that tanda is

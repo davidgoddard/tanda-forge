@@ -1650,7 +1650,10 @@ const expectLiveStandaloneTrackPromptAndPlaySoon = async (
   }
   await expect(confirmOk).toBeVisible();
   await confirmIfPrompted(page);
+  await expect(page.locator(".performance-cue-dialog")).toBeVisible();
+  await page.keyboard.press("Enter");
   await expectNowPlayingContainsSoon(page, expectedToken, timeout);
+  await page.keyboard.press("Escape");
 };
 
 const ensureTandaRowExpanded = async (row: Locator) => {
@@ -3944,6 +3947,18 @@ test.describe("Electron app end-to-end workflows", () => {
       await rows.first().locator(".cortina-meta").click();
       await page.locator("#cortina-modal-autofill").click();
       await expect(page.locator('#playlist-list .cortina-row[data-track-id]')).toHaveCount(3);
+      await rows.first().locator(".cortina-meta").click();
+      await page.locator("#cortina-modal-remove-all").click();
+      await expect(page.locator("#playlist-list .cortina-row")).toHaveCount(3);
+      await expect(page.locator('#playlist-list .cortina-row[data-track-id]')).toHaveCount(0);
+      await page.reload();
+      await ensurePlaylistTab(page);
+      await expect(page.locator("#playlist-list .cortina-row")).toHaveCount(3);
+      await expect(page.locator('#playlist-list .cortina-row[data-track-id]')).toHaveCount(0);
+      await page.evaluate(() => localStorage.setItem("tanda-cortina-set", "Unavailable set"));
+      await rows.first().locator(".cortina-meta").click();
+      await page.locator("#cortina-modal-autofill").click();
+      await expect(page.locator('#playlist-list .cortina-row[data-track-id]')).toHaveCount(3);
       await expect(playlistTandaRow(page, "Tango Trio")).toBeVisible();
       await expect(playlistTandaRow(page, "Milonga Trio")).toBeVisible();
     } finally { await launched.close(); }
@@ -4415,6 +4430,36 @@ test.describe("Electron app end-to-end workflows", () => {
     }
   });
 
+  test("live performance cue starts and stops from the keyboard", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await installVariableEndingMediaStub(page, 60000, 1200);
+      await page.locator("#mode-select").selectOption("live");
+      await runSearch(page, "Alberto Gomez Tango Uno");
+      await searchTrackRow(page, "Alberto Gomez Tango Uno").click();
+      await page.locator(".confirm-modal:not(.hidden) .confirm-ok").click();
+      const cue = page.locator(".performance-cue-dialog");
+      const play = cue.getByRole("button", { name: "Play now" });
+      const stop = cue.getByRole("button", { name: "Stop", exact: true });
+      await expect(play).toBeFocused();
+      await expect(stop).toBeDisabled();
+      await page.keyboard.press("Space");
+      await expect(stop).toBeEnabled();
+      await page.keyboard.press("s");
+      await expect(play).toBeEnabled();
+      await page.keyboard.press("Enter");
+      await expect(stop).toBeEnabled();
+      await page.keyboard.press("s");
+      await expect(play).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await expect(cue).toHaveCount(0);
+      await expect(page.locator(".playlist-performance-marker")).toHaveText("Performance Here");
+    } finally {
+      await launched.close();
+    }
+  });
+
   test("43 - performance stop pauses after tanda, blanks display text, and resumes via the same cortina", async () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;
@@ -4525,6 +4570,9 @@ test.describe("Electron app end-to-end workflows", () => {
           artist: "Juan D'Arienzo",
           mode: "normal",
         });
+      await page.locator(".playlist-footer-controls #playlist-clear-display-text").click();
+      await expect.poll(() => page.evaluate(() => (window as any).__e2eDisplaySnapshot?.title ?? "")).toBe("");
+      await expect(page.locator("#playlist-stop")).toBeEnabled();
       await page.locator("#playlist-stop").click();
       await expect(page.locator("#playlist-start")).toBeEnabled({ timeout: 15_000 });
       await expect(page.locator("#playlist-stop")).toBeDisabled({ timeout: 15_000 });

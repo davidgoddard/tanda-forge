@@ -2086,6 +2086,17 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   background: var(--panel-solid);
 }
 
+.playlist-performance-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+#playlist-clear-display-text {
+  margin-inline-start: auto;
+}
+
 .playlist-last-toggle {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
@@ -2623,6 +2634,15 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 
 .style-rename-dialog:not([open]) { display: none; }
 .style-rename-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.performance-cue-dialog:not([open]) { display: none; }
+.performance-cue-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.playlist-performance-marker {
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: 600;
+  text-align: center;
+}
 .style-rename-dialog form, .style-rename-dialog label { display: grid; gap: 0.5rem; }
 
 .confirm-title {

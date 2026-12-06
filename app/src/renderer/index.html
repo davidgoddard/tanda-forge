@@ -476,12 +476,17 @@
                       />
                     </label>
                   </div>
-                  <label class="playlist-last-toggle" for="playlist-performance-stop">
-                    <input id="playlist-performance-stop" type="checkbox" />
-                    <span data-i18n="playlistCurrentPerformanceStop">
-                      Stop after this tanda for a live performance
-                    </span>
-                  </label>
+                  <div class="playlist-performance-controls">
+                    <label class="playlist-last-toggle" for="playlist-performance-stop">
+                      <input id="playlist-performance-stop" type="checkbox" />
+                      <span data-i18n="playlistCurrentPerformanceStop">
+                        Stop after this tanda for a live performance
+                      </span>
+                    </label>
+                    <button id="playlist-clear-display-text" type="button" data-i18n="performanceClearDisplay">
+                      Clear display text
+                    </button>
+                  </div>
                 </div>
               </div>
               <div id="tanda-designer-tab" class="tab-panel">
@@ -734,6 +739,7 @@
             <button id="cortina-modal-add" disabled data-i18n="cortinaAdd">Add</button>
             <button id="cortina-modal-replace" disabled data-i18n="cortinaReplace">Replace</button>
             <button id="cortina-modal-remove" disabled data-i18n="cortinaRemove">Remove</button>
+            <button id="cortina-modal-remove-all" disabled data-i18n="cortinaRemoveAll">Remove all cortinas</button>
             <button id="cortina-modal-autofill" data-i18n="cortinaAutofill">Auto-fill playlist cortinas</button>
           </footer>
         </div>

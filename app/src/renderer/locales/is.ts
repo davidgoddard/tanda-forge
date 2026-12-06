@@ -1,6 +1,10 @@
 import type { TranslationMap } from "./types.js";
 
 export const is: TranslationMap = {
+  cortinaRemoveAll: "Fjarlægja allar cortínur",
+  performanceClearDisplay: "Hreinsa texta af skjá",
+  performanceCueKeys: "Bilslá eða Enter til að spila · S til að stöðva",
+  playlistPerformanceHere: "Atriði hér",
   systemGroupStyle: "Stíll",
   styleEnable: "Virkja sjálfvirka stílgreiningu",
   stylePreference: "Hvaða stíl á Tanda Forge að nota?",
@@ -884,6 +888,8 @@ export const is: TranslationMap = {
   statusStyleAdded: "Style added: {style}.",
   statusStyleAddFailed: "Could not add style.",
   statusTandaLocked: "This tanda is locked during live playback.",
+    liveTandaEditTooLate: "Ekki var hægt að vista tönduna þar sem lög sem þú breyttir eru í spilun eða hafa þegar verið spiluð.",
+  confirmLiveTandaEdit: "Breyta töndunni sem er í spilun? Lög sem hafa þegar verið spiluð og lagið í spilun verða áfram læst. Breytingar á næstu lögum taka gildi þegar vistað er eða vinnslu lýkur.",
   statusWaveformLoading: "Generating waveform...",
   statusWaveformUnavailable: "Waveform unavailable for this track.",
   statusPlaylistLocked: "This playlist slot is locked during live playback.",

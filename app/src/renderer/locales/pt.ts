@@ -1,6 +1,10 @@
 import type { TranslationMap } from "./types.js";
 
 export const pt: TranslationMap = {
+  cortinaRemoveAll: "Remover todas as cortinas",
+  performanceClearDisplay: "Limpar texto do ecrã",
+  performanceCueKeys: "Espaço ou Enter para reproduzir · S para parar",
+  playlistPerformanceHere: "Atuação aqui",
   systemGroupStyle: "Estilo",
   styleEnable: "Ativar análise automática de estilo",
   stylePreference: "Que estilo deve o Tanda Forge usar?",
@@ -809,6 +813,9 @@ export const pt: TranslationMap = {
     statusStyleAdded: "Estilo adicionado: {style}.",
     statusStyleAddFailed: "Nao foi possivel adicionar o estilo.",
     statusTandaLocked: "Esta tanda esta bloqueada durante a reproducao.",
+    liveTandaEditTooLate: "Não foi possível guardar a tanda porque algumas faixas alteradas já estão a tocar ou já foram tocadas.",
+    confirmLiveTandaEdit:
+      "Editar a tanda que está a tocar? As faixas já tocadas e a faixa atual continuarão bloqueadas. As alterações às faixas seguintes serão aplicadas ao guardar ou terminar a edição.",
     statusWaveformLoading: "Gerando forma de onda...",
     statusWaveformUnavailable: "Forma de onda indisponivel para esta faixa.",
     statusPlaylistLocked: "Este slot esta bloqueado durante a reproducao.",

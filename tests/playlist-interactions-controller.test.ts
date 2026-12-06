@@ -43,6 +43,7 @@ const createBaseDeps = () => {
         resolveSearchStylesForPlaylistIndex: () => undefined,
         isCortinaIndexEditable: () => true,
         isPlaylistIndexLocked: () => false,
+        isCurrentPlaylistIndex: () => false,
         isPlaylistTandaSlotLocked: () => false,
         getPlaylistTargetIndex: () => null,
         getPlaylistTrackTargetIndex: () => null,
@@ -86,6 +87,7 @@ const createBaseDeps = () => {
         setCenterPlaylistTargetOnNextRender: () => {},
         renderPlaylist: () => {},
         setStatusPlaylistLocked: () => {},
+        confirmLiveTandaEdit: async () => false,
         setStatusPlaylistSwapInvalid: () => {},
         setStatusClipboardReadonlyRemove: () => {},
         setStatusCortinaLocked: () => {},
@@ -192,6 +194,38 @@ describe("playlist interactions controller", () => {
     await (playlistListEl as unknown as FakeClickable).dispatch("click", { target });
 
     expect(startPlaylistFrom).toHaveBeenCalledWith(0, "track-2");
+  });
+
+  it("opens the current live tanda for editing only after confirmation", async () => {
+    const { playlistListEl, playlistItems, deps } = createBaseDeps();
+    playlistItems[0] = { kind: "tanda", tandaId: "tg1" };
+    const tanda = { id: "tg1", trackSlots: ["a", "b", "c"], styles: ["Tango"] } as any;
+    deps.readers.isPlaylistIndexLocked = () => true;
+    deps.readers.isCurrentPlaylistIndex = () => true;
+    deps.actions.confirmLiveTandaEdit = vi.fn(async () => true);
+    deps.actions.ensurePlaylistEditableTanda = vi.fn(() => tanda);
+    deps.actions.openTandaInDesigner = vi.fn();
+    const row = {
+      dataset: { index: "0", tandaId: "tg1" },
+      classList: { contains: () => false },
+      closest: () => null,
+    } as unknown as HTMLElement;
+    const target = {
+      closest: (selector: string) => {
+        if (selector === ".list-row") return row;
+        if (selector === "#playlist-tanda-editor") return null;
+        if (selector === "button[data-action]") return { dataset: { action: "tanda-edit" } };
+        return null;
+      },
+      classList: { contains: () => false },
+    };
+
+    const controller = createPlaylistInteractionsController(deps as any);
+    controller.initialize();
+    await (playlistListEl as unknown as FakeClickable).dispatch("click", { target });
+
+    expect(deps.actions.confirmLiveTandaEdit).toHaveBeenCalledOnce();
+    expect(deps.actions.openTandaInDesigner).toHaveBeenCalledWith("tg1", tanda, "playlist-tab");
   });
 
   it("finds tandas from an expanded playlist track without starting playback", async () => {

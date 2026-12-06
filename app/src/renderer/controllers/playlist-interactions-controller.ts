@@ -40,6 +40,7 @@ export type PlaylistInteractionsControllerDeps = {
     resolveSearchStylesForPlaylistIndex: (index: number) => string[] | undefined;
     isCortinaIndexEditable: (index: number | null) => boolean;
     isPlaylistIndexLocked: (index: number) => boolean;
+    isCurrentPlaylistIndex: (index: number) => boolean;
     isPlaylistTandaSlotLocked: (index: number, slotIndex: number) => boolean;
     getPlaylistTargetIndex: () => number | null;
     getPlaylistTrackTargetIndex: () => number | null;
@@ -89,6 +90,7 @@ export type PlaylistInteractionsControllerDeps = {
     setCenterPlaylistTargetOnNextRender: (value: boolean) => void;
     renderPlaylist: () => void;
     setStatusPlaylistLocked: () => void;
+    confirmLiveTandaEdit: () => Promise<boolean>;
     setStatusPlaylistSwapInvalid: () => void;
     setStatusClipboardReadonlyRemove: () => void;
     setStatusCortinaLocked: () => void;
@@ -440,8 +442,14 @@ export const createPlaylistInteractionsController = (
         }
         const index = row.dataset.index ? Number.parseInt(row.dataset.index, 10) : -1;
         if (index >= 0 && deps.readers.isPlaylistIndexLocked(index)) {
-          deps.actions.setStatusPlaylistLocked();
-          return;
+          if (!deps.readers.isCurrentPlaylistIndex(index)) {
+            deps.actions.setStatusPlaylistLocked();
+            return;
+          }
+          const confirmed = await deps.actions.confirmLiveTandaEdit();
+          if (!confirmed) {
+            return;
+          }
         }
         const source =
           index >= 0
