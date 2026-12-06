@@ -4089,6 +4089,8 @@ test.describe("Electron app end-to-end workflows", () => {
       await page.locator("#playlist-start").click();
       await expect.poll(() => page.evaluate(() => (window as any).__e2eDisplaySnapshot?.title), { timeout: 12_000 }).toBe("Time for a Special Performance");
       await expect(page.locator("#playlist-start")).toBeEnabled({ timeout: 8_000 });
+      await expect(page.locator("#playlist-list .playlist-performance-marker")).toHaveText("Performance Here");
+      await expect(page.locator(".playlist-performance-marker ~ .tanda-row").first()).toContainText("Milonga Trio");
       await dispatchExactClick(await getExpandedTandaDetailLine(playlistTandaRow(page, "Milonga Trio"), "Milonga de Prueba"));
       await expect(page.locator("#playlist-performance-stop")).not.toBeChecked();
       expect(await page.evaluate(() => localStorage.getItem("tanda-playlist-performance-stop"))).not.toBe("1");

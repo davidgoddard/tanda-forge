@@ -8885,6 +8885,7 @@ const runPlaylistPlayback = async (
         finalCortinaTrack = cortinaResult.track;
       }
       playlistPlayback.status = performanceResume ? "paused" : "idle";
+      performanceMarkerIndex = performanceResume?.itemIndex ?? playlistPlayback.currentIndex;
       playlistPlayback.activeTrackId = null;
       playlistPlayback.activeTandaId = null;
       playlistPlayback.liveBaseStartMs = null;
