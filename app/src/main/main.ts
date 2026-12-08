@@ -12,7 +12,8 @@ if (process.platform === "darwin" && process.arch === "x64") {
   app.commandLine.appendSwitch("disable-gpu");
 }
 import fs from "fs";
-import { createHash, randomUUID } from "crypto";
+import { createHash, randomBytes, randomUUID } from "crypto";
+import { RemoteDisplayService } from "./remote-display";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
 import { renameStyleFamily } from "./style/rename-family";
@@ -739,6 +740,28 @@ const saveLegacyOverrides = () => {
     now,
   );
 };
+
+const listDisplayImageFiles = async (group: unknown, allowLinkedGroup = false): Promise<string[]> => {
+  if (group !== "images" && group !== "cortina_images") return [];
+  const roots = getDb()
+    .prepare("select path from library_roots where kind = 'background'")
+    .all() as { path: string }[];
+  const files = new Set<string>();
+  for (const root of roots) {
+    if (!root.path) continue;
+    try {
+      const groupPath = path.join(root.path, group);
+      if (!allowLinkedGroup && !(await fs.promises.lstat(groupPath)).isDirectory()) continue;
+      for (const file of await walkImageFiles(groupPath)) files.add(file);
+    } catch {
+      // A background root may be disconnected.
+    }
+  }
+  return [...files];
+};
+
+const remoteDisplay = new RemoteDisplayService((group) =>
+  maintenance.request("remote-display:catalog", () => listDisplayImageFiles(group)));
 
 const getAppStateValue = (key: string) => {
   const db = getDb();
@@ -2779,35 +2802,27 @@ const registerIpc = () => {
     return { ok: true, ...measured };
   });
 
-  ipc.handle(
-    "backgrounds:list",
-    async (
-      _event,
-      group: "images" | "cortina_images" = "images",
-    ): Promise<string[]> => {
-    const db = getDb();
-    const roots = db
-      .prepare("select path from library_roots where kind = 'background'")
-      .all() as { path: string }[];
-    const imageFiles: string[] = [];
-    for (const root of roots) {
-      if (!root.path || !fs.existsSync(root.path)) {
-        continue;
-      }
-      try {
-        const groupPath = path.join(root.path, group);
-        if (!fs.existsSync(groupPath)) {
-          continue;
-        }
-        imageFiles.push(...(await walkImageFiles(groupPath)));
-      } catch {
-        // Continue with other roots when one path is not readable.
-      }
+  ipc.handle("backgrounds:list", async (_event, group = "images") =>
+    (await listDisplayImageFiles(group, true)).map(toDataUrl));
+
+  ipc.handle("display:remote-enabled", async (event, enabled: unknown) => {
+    if (event.sender !== mainAppWindow?.webContents ||
+        event.senderFrame !== event.sender.mainFrame || typeof enabled !== "boolean") {
+      throw new Error("Invalid remote display settings request");
     }
-    const uniqueFiles = Array.from(new Set(imageFiles));
-    return uniqueFiles.map((filePath) => toDataUrl(filePath));
-    },
-  );
+    if (enabled) {
+      const key = "remote-display-token-v1";
+      let token = getAppStateValue(key);
+      if (!token) {
+        token = randomBytes(32).toString("base64url");
+        setAppStateValue(key, token);
+      }
+      await remoteDisplay.start(token);
+    } else {
+      remoteDisplay.stop();
+    }
+    return remoteDisplay.status();
+  });
 
   ipc.handle("display:open", async () => {
     const window = ensureDisplayWindow();
@@ -2825,6 +2840,7 @@ const registerIpc = () => {
 
   ipc.handle("display:update", async (_event, payload: DisplayUpdatePayload) => {
     lastDisplayPayload = payload ?? {};
+    remoteDisplay.update(lastDisplayPayload);
     if (!displayWindow || displayWindow.isDestroyed()) {
       return;
     }
@@ -3235,7 +3251,10 @@ app.whenReady().then(() => {
   bpmService.start();
 });
 
-app.on("before-quit", () => bpmService.stop());
+app.on("before-quit", () => {
+  remoteDisplay.stop();
+  bpmService.stop();
+});
 
 app.on("activate", () => {
   if (!mainAppWindow || mainAppWindow.isDestroyed()) {

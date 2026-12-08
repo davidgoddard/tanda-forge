@@ -25,7 +25,8 @@
     "verify:full": "node scripts/run-quiet.js -- npm run preflight"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0"
+    "better-sqlite3": "^13.2.0",
+    "bonjour-service": "^1.4.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

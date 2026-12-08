@@ -29,6 +29,7 @@ export type RootRemovalPreview = {
 };
 
 export type DisplayUpdatePayload = {
+  avLagMs?: number;
   title?: string;
   artist?: string;
   singer?: string;
@@ -44,6 +45,10 @@ export type DisplayUpdatePayload = {
   autoFitText?: boolean;
   mode?: "normal" | "cortina";
 };
+
+export type RemoteDisplayStatus =
+  | { running: false }
+  | { running: true; url: string; addresses: string[]; token: string; discoveryWarning: boolean };
 
 export type TrackRow = {
   id: string;
@@ -724,6 +729,7 @@ export type AppApi = {
     lastPayload: DisplayUpdatePayload | null;
   }>;
   updateDisplay: (payload: DisplayUpdatePayload) => Promise<void>;
+  setRemoteDisplayEnabled: (enabled: boolean) => Promise<RemoteDisplayStatus>;
   onDisplayUpdate: (handler: (payload: DisplayUpdatePayload) => void) => () => void;
   closeApp: () => Promise<void>;
   respondToCloseRequest: (allowed: boolean) => Promise<void>;

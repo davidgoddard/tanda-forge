@@ -1047,4 +1047,10 @@ export const es: TranslationMap = {
     confirmCloseWithDesignerTandas: "Se perderan {count} tanda(s) sin guardar del Disenador al cerrar. Las tandas sin guardar de la lista se conservaran. Cerrar de todos modos?",
     confirmCloseWithClipboardAndDesignerTandas: "Se perderan {clipboardCount} tanda(s) del portapapeles y {designerCount} del Disenador al cerrar. Las tandas sin guardar de la lista se conservaran. Cerrar de todos modos?",
     clipboardUnsavedTandaTooltip: "Tanda sin guardar. Se perdera al cerrar la aplicacion si no la guarda.",
-  };
+    displayRemoteEnabled: "Activar pantallas remotas",
+    displayRemoteHelp: "Comparte los datos de pantalla y los fondos por HTTP en una red local de confianza.",
+    displayRemoteAddresses: "Direcciones del servidor",
+    displayRemoteToken: "Token de acceso",
+    displayRemoteError: "No se pudo activar la pantalla remota. Comprueba si el puerto está ocupado.",
+    displayRemoteDiscoveryError: "La detección automática no está disponible. Usa una dirección IP.",
+};

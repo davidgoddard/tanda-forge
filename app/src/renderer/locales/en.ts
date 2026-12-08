@@ -1048,4 +1048,10 @@ export const en: TranslationMap = {
     lang_pt: "Portuguese",
     lang_it: "Italian",
     lang_is: "Icelandic",
-  };
+    displayRemoteEnabled: "Enable remote display support",
+    displayRemoteHelp: "Share display data and backgrounds over HTTP on a trusted local network.",
+    displayRemoteAddresses: "Server addresses",
+    displayRemoteToken: "Access token",
+    displayRemoteError: "Could not start remote display support. Check whether the port is already in use.",
+    displayRemoteDiscoveryError: "Automatic discovery is unavailable. Use an IP address.",
+};

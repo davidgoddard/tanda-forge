@@ -1741,6 +1741,18 @@
           <div class="settings-tab" data-tab="display-board">
             <h3 data-i18n="tabDisplayBoard">Display Board</h3>
             <div class="settings-grid settings-compact-grid settings-display-board-grid">
+              <div class="settings-field">
+                <label for="display-remote-enabled" data-i18n="displayRemoteEnabled">Enable remote display support</label>
+                <input id="display-remote-enabled" type="checkbox" />
+                <p data-i18n="displayRemoteHelp">Share display data and backgrounds over HTTP on a trusted local network.</p>
+                <p id="display-remote-status" role="status"></p>
+                <div id="display-remote-connection" hidden>
+                  <label for="display-remote-urls" data-i18n="displayRemoteAddresses">Server addresses</label>
+                  <div id="display-remote-urls"></div>
+                  <label for="display-remote-token" data-i18n="displayRemoteToken">Access token</label>
+                  <input id="display-remote-token" type="text" readonly autocomplete="off" />
+                </div>
+              </div>
               <div class="settings-field av-lag-settings-card">
                 <label for="display-av-lag" data-i18n="displayAvLagLabel">
                   Audio/video lag (seconds)

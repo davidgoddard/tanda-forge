@@ -213,6 +213,7 @@ const api: AppApi = {
   openDisplay: async () => ipcRenderer.invoke("display:open"),
   getDisplayStatus: async () => ipcRenderer.invoke("display:status"),
   updateDisplay: async (payload) => ipcRenderer.invoke("display:update", payload),
+  setRemoteDisplayEnabled: async (enabled) => ipcRenderer.invoke("display:remote-enabled", enabled),
   onDisplayUpdate: (handler) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
       handler(payload as never);

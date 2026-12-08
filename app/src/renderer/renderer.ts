@@ -11068,7 +11068,7 @@ const getDisplayLagSeconds = () => {
 };
 
 const displayLagScheduler = createDisplayLagScheduler<DisplayUpdatePayload>(
-  (payload) => void window.tanda?.updateDisplay(payload),
+  (payload) => void window.tanda?.updateDisplay({ ...payload, avLagMs: getDisplayLagSeconds() * 1000 }),
   getDisplayLagSeconds(),
 );
 
@@ -15037,6 +15037,39 @@ const init = async () => {
     });
   }
   settingsPlaylistController.initialize();
+  const remoteEnabled = document.querySelector<HTMLInputElement>("#display-remote-enabled");
+  const remoteConnection = document.getElementById("display-remote-connection");
+  const remoteUrls = document.getElementById("display-remote-urls");
+  const remoteToken = document.querySelector<HTMLInputElement>("#display-remote-token");
+  const remoteStatus = document.getElementById("display-remote-status");
+  if (remoteEnabled && remoteConnection && remoteUrls && remoteToken && remoteStatus) {
+    const storageKey = "tanda-display-remote-enabled";
+    const applyRemoteSetting = async () => {
+      remoteEnabled.disabled = true;
+      remoteStatus.textContent = "";
+      try {
+        const requested = remoteEnabled.checked;
+        const status = await window.tanda?.setRemoteDisplayEnabled(requested);
+        if (!status || status.running !== requested) throw new Error("Remote display service did not start");
+        localStorage.setItem(storageKey, requested ? "1" : "0");
+        remoteConnection.hidden = !status.running;
+        remoteUrls.textContent = status.running ? [status.url, ...status.addresses].join(" · ") : "";
+        remoteToken.value = status.running ? status.token : "";
+        if (status.running && status.discoveryWarning) remoteStatus.textContent = t("displayRemoteDiscoveryError");
+      } catch (error) {
+        remoteEnabled.checked = false;
+        remoteConnection.hidden = true;
+        remoteToken.value = "";
+        remoteStatus.textContent = t("displayRemoteError");
+        console.warn("Could not apply remote display setting", error);
+      } finally {
+        remoteEnabled.disabled = false;
+      }
+    };
+    remoteEnabled.checked = localStorage.getItem(storageKey) === "1";
+    remoteEnabled.addEventListener("change", () => void applyRemoteSetting());
+    if (remoteEnabled.checked) void applyRemoteSetting();
+  }
 
   displayLagCalibrateBtn?.addEventListener("click", openAvLagCalibration);
   displayLagModalClose?.addEventListener("click", closeAvLagCalibration);
