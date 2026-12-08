@@ -270,6 +270,10 @@ const extractQuotedPhrases = (query: string) => {
 
 export const parseScopedSearchQuery = (query: string): ScopedSearchQuery => {
   const trimmed = query.trim();
+  if (/^\d{2,3}$/.test(trimmed)) {
+    const bpm = Number(trimmed);
+    if (bpm > 0) return { scope: "all", query: `bpm:${bpm}` };
+  }
   const match = trimmed.match(/^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/i);
   if (!match) {
     return { scope: "all", query: trimmed };

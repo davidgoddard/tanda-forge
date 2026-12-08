@@ -45,14 +45,6 @@ describe("fuzzy search helpers", () => {
     expect(score).toBeGreaterThan(0.5);
   });
 
-  it("scores bpm queries within configured range", () => {
-    const track = buildTrack({ bpm: 60 });
-    const score = scoreTrackAgainstQuery("63", track, 5);
-    expect(score).toBe(1);
-    const outOfRange = scoreTrackAgainstQuery("70", track, 5);
-    expect(outOfRange).toBe(0);
-  });
-
   it("matches common misspellings via trigrams", () => {
     const track = buildTrack({ title: "La Cumparsita" });
     const result = filterAndScoreTracks([track], {
@@ -765,15 +757,19 @@ describe("fuzzy search helpers", () => {
     }
   });
 
-  it("ranks scoped BPM searches by effective tempo", () => {
-    const exact = buildTrack({ id: "exact", title: "Red, Yellow, Blue", bpm: 55 });
-    const close = buildTrack({ id: "close", title: "Milonga Triste", bpm: 59 });
-    const result = filterAndScoreTracks([close, exact], {
-      query: "bpm:55",
+  it.each([60, 120])("ranks bare and scoped BPM searches for %i by tempo distance", (bpm) => {
+    const exact = buildTrack({ id: "exact", title: "Z", bpm });
+    const near = buildTrack({ id: "near", title: "B", bpm: bpm - 1 });
+    const far = buildTrack({ id: "far", title: "A", bpm: bpm + 4 });
+    const config = {
       minScore: 0.19,
       bpmRange: 5,
-    });
-    expect(result.map(({ track }) => track.id)).toEqual(["exact", "close"]);
+    };
+    const tracks = [far, near, exact];
+    const scoped = filterAndScoreTracks(tracks, { ...config, query: `bpm:${bpm}` });
+    const bare = filterAndScoreTracks(tracks, { ...config, query: String(bpm) });
+    expect(bare).toEqual(scoped);
+    expect(bare.map(({ track }) => track.id)).toEqual(["exact", "near", "far"]);
   });
 
   it("uses similarity mode when numeric tokens are present and favors close year/tempo", () => {

@@ -56,9 +56,16 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
     await page.locator("#search-button").click();
     const row=page.locator('#search-tracks [data-track-id="t1"]').first();
     await expect(row).toBeVisible();
-    const menu=row.locator('button[data-action="row-menu"]');
-    if(await menu.count())await menu.click();
-    await page.locator('button[data-action="edit-track"]:visible').first().click();
+    const openEditor = async () => {
+      await expect(async () => {
+        const edit = page.locator('.row-menu button[data-action="edit-track"]:visible');
+        if (!(await edit.isVisible())) {
+          await row.locator('button[data-action="row-menu"]').click({ timeout: 1000 });
+        }
+        await edit.click({ timeout: 1000 });
+      }).toPass({ timeout: 10_000 });
+    };
+    await openEditor();
     await expect(page.locator("#track-editor-bpm")).toHaveValue("66");
     await expect(page.locator("#track-editor-genre")).toHaveValue("Tango");
     const readEditorColors = () => page.evaluate(() => ({
@@ -86,8 +93,7 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
     await page.locator("#track-editor-save").click();
     await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({bpm:66,bpm_override:null});
     expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({genre:"Tango",user_style:null});
-    if(await menu.count())await menu.click();
-    await page.locator('button[data-action="edit-track"]:visible').first().click();
+    await openEditor();
     for(const kind of ["style"]) {
       const header=page.locator(`#track-editor-${kind}-details`).locator("..");
       const label=await header.locator("label").boundingBox();
