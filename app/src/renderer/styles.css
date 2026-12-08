@@ -2093,10 +2093,6 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   gap: 0.55rem;
 }
 
-#playlist-clear-display-text {
-  margin-inline-start: auto;
-}
-
 .playlist-last-toggle {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
@@ -2799,16 +2795,24 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 
 .track-editor-header {
   align-items: stretch;
+  cursor: grab;
+  user-select: none;
+}
+
+.track-editor-header:active {
+  cursor: grabbing;
 }
 
 .track-editor-header h2 {
+  flex: 1;
   margin: 0;
   display: flex;
   align-items: center;
 }
 
 .track-editor-waveform {
-  flex: 1;
+  flex: 0 1 70%;
+  cursor: pointer;
   min-width: 260px;
   max-width: 420px;
   height: 48px;

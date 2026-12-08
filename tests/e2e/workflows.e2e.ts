@@ -4488,7 +4488,9 @@ test.describe("Electron app end-to-end workflows", () => {
 
       await ensurePlaylistTab(page);
       await page.locator("#playlist-performance-stop").check();
+      const displayOpened = launched.app.waitForEvent("window");
       await page.locator("#open-display").click();
+      const display = await displayOpened;
       await startPlaylistAndExpectTrackSoon(page, "tango uno");
 
       await expect
@@ -4572,8 +4574,8 @@ test.describe("Electron app end-to-end workflows", () => {
           artist: "Juan D'Arienzo",
           mode: "normal",
         });
-      await page.locator(".playlist-footer-controls #playlist-clear-display-text").click();
-      await expect.poll(() => page.evaluate(() => (window as any).__e2eDisplaySnapshot?.title ?? "")).toBe("");
+      await expect(display.locator("#display-title")).toHaveText("Busqueda Artistica");
+      await expect(display.locator("#display-artist")).toHaveText("Juan D'Arienzo");
       await expect(page.locator("#playlist-stop")).toBeEnabled();
       await page.locator("#playlist-stop").click();
       await expect(page.locator("#playlist-start")).toBeEnabled({ timeout: 15_000 });
@@ -4584,6 +4586,8 @@ test.describe("Electron app end-to-end workflows", () => {
           { timeout: 5_000 },
         )
         .toContain("idle");
+      await expect(display.locator("#display-title")).toBeEmpty();
+      await expect(display.locator("#display-artist")).toBeEmpty();
 
       await page.locator("#playlist-start").click();
       await expect

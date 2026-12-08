@@ -2,7 +2,6 @@ import type { TranslationMap } from "./types.js";
 
 export const de: TranslationMap = {
   cortinaRemoveAll: "Alle Cortinas entfernen",
-  performanceClearDisplay: "Anzeigetext ausblenden",
   performanceCueKeys: "Leertaste oder Eingabe zum Abspielen · S zum Stoppen",
   playlistPerformanceHere: "Auftritt hier",
   systemGroupStyle: "Stil",

@@ -2,7 +2,6 @@ import type { TranslationMap } from "./types.js";
 
 export const is: TranslationMap = {
   cortinaRemoveAll: "Fjarlægja allar cortínur",
-  performanceClearDisplay: "Hreinsa texta af skjá",
   performanceCueKeys: "Bilslá eða Enter til að spila · S til að stöðva",
   playlistPerformanceHere: "Atriði hér",
   systemGroupStyle: "Stíll",

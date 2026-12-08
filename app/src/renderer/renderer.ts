@@ -1090,7 +1090,6 @@ let waveformTrackId: string | null = null;
 let openRowMenuId: string | null = null;
 let playlistOpenTandaIndex: number | null = null;
 let performanceMarkerIndex: number | null = null;
-let performanceDisplayTextCleared = false;
 let confirmedLiveTandaEditIndex: number | null = null;
 let liveTandaEdit: { original: TandaDraft; startedThrough: number } | null = null;
 let tandaEditorHostTab: RightPanelTab = "tanda-designer-tab";
@@ -1713,7 +1712,7 @@ const setTrackEditorOpen = (open: boolean) => {
     return;
   }
   updateTrackEditorPresentation();
-  if (!open || appMode !== "edit") {
+  if (open && !isTrackEditorOpen()) {
     resetModalCardPosition(trackEditor);
   }
   trackEditor.classList.toggle("open", open);
@@ -2554,7 +2553,34 @@ const updateExternalDisplay = () => {
     : nextStyle
       ? t("displayNowTanda", { style: nextStyle, artist: nextArtist })
       : "";
-  if (!performanceDisplayTextCleared && cortinaDisplayPhase !== "none") {
+  const active = resolveDisplayBoardPlayingState();
+  if (!active) {
+    const payload: DisplayUpdatePayload = {
+      title: "",
+      artist: "",
+      singer: "",
+      progressText: "",
+      nextTandaHintText: "",
+      nextTandaText: "",
+      backgroundIntervalSec: getDisplayBackgroundIntervalSec(),
+      useBackgroundImages: getDisplayUseBackgroundImages(),
+      imageDimOpacity: getDisplayImageDimOpacity(),
+      fontScale: getDisplayFontScale(),
+      cortinaFontScale: getDisplayCortinaFontScale(),
+      edgePaddingVmin: getDisplayEdgePaddingVmin(),
+      autoFitText: getDisplayAutoFitText(),
+      mode: "normal",
+    };
+    setE2eDisplaySnapshot(payload);
+    const signature = JSON.stringify(payload);
+    if (signature === lastDisplayPayloadSignature) {
+      return;
+    }
+    lastDisplayPayloadSignature = signature;
+    displayLagScheduler.schedule(payload);
+    return;
+  }
+  if (cortinaDisplayPhase !== "none") {
     holdCortinaDisplayWhenIdle = true;
     const payload: DisplayUpdatePayload = {
       title: cortinaHeadline,
@@ -2579,58 +2605,6 @@ const updateExternalDisplay = () => {
     }
     lastDisplayPayloadSignature = signature;
     displayLagScheduler.schedule(payload);
-    return;
-  }
-  const active = performanceDisplayTextCleared ? null : resolveDisplayBoardPlayingState();
-  if (!active) {
-    if (!performanceDisplayTextCleared && holdCortinaDisplayWhenIdle) {
-      const payload: DisplayUpdatePayload = {
-        title: cortinaHeadline,
-        artist: cortinaSubline,
-        singer: "",
-        progressText: "",
-        nextTandaHintText: "",
-        nextTandaText: "",
-        backgroundIntervalSec: getDisplayBackgroundIntervalSec(),
-        useBackgroundImages: getDisplayUseBackgroundImages(),
-        imageDimOpacity: getDisplayImageDimOpacity(),
-        fontScale: getDisplayFontScale(),
-        cortinaFontScale: getDisplayCortinaFontScale(),
-        edgePaddingVmin: getDisplayEdgePaddingVmin(),
-        autoFitText: getDisplayAutoFitText(),
-        mode: "cortina",
-      };
-      setE2eDisplaySnapshot(payload);
-      const signature = JSON.stringify(payload);
-      if (signature === lastDisplayPayloadSignature) {
-        return;
-      }
-      lastDisplayPayloadSignature = signature;
-      displayLagScheduler.schedule(payload);
-      return;
-    }
-    const payload: DisplayUpdatePayload = {
-      backgroundIntervalSec: getDisplayBackgroundIntervalSec(),
-      useBackgroundImages: getDisplayUseBackgroundImages(),
-      imageDimOpacity: getDisplayImageDimOpacity(),
-      fontScale: getDisplayFontScale(),
-      cortinaFontScale: getDisplayCortinaFontScale(),
-      edgePaddingVmin: getDisplayEdgePaddingVmin(),
-      autoFitText: getDisplayAutoFitText(),
-      mode: "normal",
-    };
-    setE2eDisplaySnapshot(payload);
-    const signature = JSON.stringify(payload);
-    if (signature === lastDisplayPayloadSignature) {
-      return;
-    }
-    lastDisplayPayloadSignature = signature;
-    if (performanceDisplayTextCleared) {
-      displayLagScheduler.clear();
-      void window.tanda.updateDisplay(payload);
-    } else {
-      displayLagScheduler.schedule(payload);
-    }
     return;
   }
   const track = active?.state.track ?? null;
@@ -5650,7 +5624,7 @@ const attachModalDrag = (modal: HTMLElement | null) => {
     window.removeEventListener("mouseup", onMouseUp);
   };
   header.addEventListener("mousedown", (event) => {
-    if (appMode !== "edit") {
+    if (event.button !== 0 || (modal !== trackEditor && appMode !== "edit")) {
       return;
     }
     const target = event.target as HTMLElement;
@@ -8402,7 +8376,6 @@ const runPlaylistPlayback = async (
     suppressLeadInCortinaForSelectedStart?: boolean;
   },
 ) => {
-  performanceDisplayTextCleared = false;
   if (isPausedForPerformanceStop || holdPerformanceStopDisplayBlankWhenIdle) {
     resetPlaylistToggleState(localStorage, PLAYLIST_PERFORMANCE_STOP_KEY);
     if (playlistPerformanceStopToggle) playlistPerformanceStopToggle.checked = false;
@@ -13910,11 +13883,6 @@ const init = async () => {
   }
   initAudioSimilarityInteractions();
   initDuplicateFocusInteractions();
-  document.getElementById("playlist-clear-display-text")?.addEventListener("click", () => {
-    performanceDisplayTextCleared = true;
-    lastDisplayPayloadSignature = "";
-    updateExternalDisplay();
-  });
 
   try {
     const version = await window.tanda.getAppVersion();

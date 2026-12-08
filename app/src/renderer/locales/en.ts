@@ -2,7 +2,6 @@ import type { TranslationMap } from "./types.js";
 
 export const en: TranslationMap = {
   cortinaRemoveAll: "Remove all cortinas",
-  performanceClearDisplay: "Clear display text",
   performanceCueKeys: "Space or Enter to play · S to stop",
   playlistPerformanceHere: "Performance Here",
   systemGroupStyle: "Style",
