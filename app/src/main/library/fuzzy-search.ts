@@ -370,7 +370,7 @@ const parseQuery = (query: string): ParsedQuery => {
   };
 };
 
-const scoreArtistScopedQuery = (query: string, track: TrackRow): ScoreBreakdown => {
+const scoreArtistScopedQuery = (query: string, track: SearchTrackRow): ScoreBreakdown => {
   const trimmed = query.trim();
   if (!trimmed) {
     return {
@@ -776,7 +776,9 @@ type ScoreBreakdown = {
   lexicalRank: LexicalRank;
 };
 
-type SearchTrackRow = TrackRow & {
+export type SearchTrackRow = Pick<TrackRow,
+  "id" | "title" | "artist" | "artist_summary" | "singer" | "album"
+  | "year" | "genre" | "bpm" | "notes" | "instrumental"> & {
   album_artist?: string | null;
 };
 
@@ -788,14 +790,14 @@ export type FuzzySearchConfig = {
   sortDir?: "asc" | "desc";
 };
 
-export const buildTrackSearchText = (track: TrackRow) =>
+export const buildTrackSearchText = (track: SearchTrackRow) =>
   [
     track.title,
     track.artist_summary,
     track.artist,
     track.singer,
     track.album,
-    (track as SearchTrackRow).album_artist,
+    track.album_artist,
     track.genre,
     track.year,
     track.notes,
@@ -805,57 +807,15 @@ export const buildTrackSearchText = (track: TrackRow) =>
 
 export const scoreTrackAgainstQuery = (
   query: string,
-  track: TrackRow,
+  track: SearchTrackRow,
   bpmRange: number,
 ) => {
-  return scoreTrackWithBreakdown(query, track, bpmRange).score;
+  return scoreTrackWithBreakdown(prepareTrackQuery(query), track, bpmRange).score;
 };
 
-const scoreTrackWithBreakdown = (
-  query: string,
-  track: TrackRow,
-  bpmRange: number,
-): ScoreBreakdown => {
-  const searchTrack = track as SearchTrackRow;
+const prepareTrackQuery = (query: string) => {
   const scoped = parseScopedSearchQuery(query);
   const trimmed = scoped.query.trim();
-  if (!trimmed || scoped.scope === "album") {
-    return {
-      score: scoped.scope === "album"
-        ? Number(Boolean(trimmed) && track.album?.trim().toLowerCase() === trimmed.toLowerCase())
-        : 1,
-      mode: "lookup",
-      artistScore: 0,
-      titleScore: 0,
-      yearScore: null,
-      tempoScore: null,
-      notesScore: null,
-      textMatchedTerms: 0,
-      textUnmatchedFieldTokens: 0,
-      lexicalRank: EMPTY_LEXICAL_RANK,
-    };
-  }
-  if (scoped.scope === "artist") {
-    return scoreArtistScopedQuery(trimmed, track);
-  }
-  if (isNumericQuery(trimmed)) {
-    const numeric = Number.parseInt(trimmed, 10);
-    const score = trimmed.length === 4
-      ? scoreYearMatch(numeric, track.year ?? "")
-      : scoreBpmMatch(numeric, track.bpm, bpmRange);
-    return {
-      score,
-      mode: "similarity",
-      artistScore: 0,
-      titleScore: 0,
-      yearScore: trimmed.length === 4 ? score : null,
-      tempoScore: trimmed.length === 4 ? null : score,
-      notesScore: null,
-      textMatchedTerms: 0,
-      textUnmatchedFieldTokens: 0,
-      lexicalRank: EMPTY_LEXICAL_RANK,
-    };
-  }
   const parsed = parseQuery(trimmed);
   const directOrchestraId = ORCHESTRA_ALIAS_INDEX.get(normalizeOrchestraText(trimmed));
   const resolvedOrchestra = directOrchestraId
@@ -865,10 +825,6 @@ const scoreTrackWithBreakdown = (
     ? resolvedOrchestra.aliases.some((alias) =>
         /\b(?:orquesta|orchestra)\b/.test(normalizeSearchText(alias)))
     : false;
-  if (parsed.mode === "lookup" && isExplicitOrchestra) {
-    return scoreArtistScopedQuery(trimmed, track);
-  }
-  const components: Array<{ score: number; weight: number }> = [];
   const lookupWeights = {
     title: 0.3,
     artist: 0.42,
@@ -894,6 +850,57 @@ const scoreTrackWithBreakdown = (
       textTerms.flatMap((term) => getTokens(term)).filter((token) => token.length > 0),
     ),
   );
+  const lexicalQuery = normalizeSearchText(textTerms.join(" "));
+  const numeric = isNumericQuery(trimmed) ? Number.parseInt(trimmed, 10) : null;
+  return { scoped, trimmed, parsed, isExplicitOrchestra, weights, textTerms, queryCoverageTokens, lexicalQuery, numeric };
+};
+
+const scoreTrackWithBreakdown = (
+  prepared: ReturnType<typeof prepareTrackQuery>,
+  track: SearchTrackRow,
+  bpmRange: number,
+): ScoreBreakdown => {
+  const { scoped, trimmed, parsed, isExplicitOrchestra, weights, textTerms, queryCoverageTokens, lexicalQuery, numeric } = prepared;
+  if (!trimmed || scoped.scope === "album") {
+    return {
+      score: scoped.scope === "album"
+        ? Number(Boolean(trimmed) && track.album?.trim().toLowerCase() === trimmed.toLowerCase())
+        : 1,
+      mode: "lookup",
+      artistScore: 0,
+      titleScore: 0,
+      yearScore: null,
+      tempoScore: null,
+      notesScore: null,
+      textMatchedTerms: 0,
+      textUnmatchedFieldTokens: 0,
+      lexicalRank: EMPTY_LEXICAL_RANK,
+    };
+  }
+  if (scoped.scope === "artist") {
+    return scoreArtistScopedQuery(trimmed, track);
+  }
+  if (numeric !== null) {
+    const score = trimmed.length === 4
+      ? scoreYearMatch(numeric, track.year ?? "")
+      : scoreBpmMatch(numeric, track.bpm, bpmRange);
+    return {
+      score,
+      mode: "similarity",
+      artistScore: 0,
+      titleScore: 0,
+      yearScore: trimmed.length === 4 ? score : null,
+      tempoScore: trimmed.length === 4 ? null : score,
+      notesScore: null,
+      textMatchedTerms: 0,
+      textUnmatchedFieldTokens: 0,
+      lexicalRank: EMPTY_LEXICAL_RANK,
+    };
+  }
+  if (parsed.mode === "lookup" && isExplicitOrchestra) {
+    return scoreArtistScopedQuery(trimmed, track);
+  }
+  const components: Array<{ score: number; weight: number }> = [];
   const artistField = [
     track.artist_summary || "",
     track.artist || "",
@@ -989,7 +996,7 @@ const scoreTrackWithBreakdown = (
     components.push({ score: tempoScore, weight: weights.tempo });
   }
   const notesField = track.notes || "";
-  const supportingField = [track.album || "", searchTrack.album_artist || "", track.genre || ""]
+  const supportingField = [track.album || "", track.album_artist || "", track.genre || ""]
     .filter(Boolean)
     .join(" ");
   const notesScoreBase = scoreTermsAgainstField(textTerms, notesField);
@@ -1001,7 +1008,6 @@ const scoreTrackWithBreakdown = (
     notesField,
     supportingField,
   ].filter(Boolean).join(" ");
-  const lexicalQuery = normalizeSearchText(textTerms.join(" "));
   const lexicalRank = queryCoverageTokens.length > 0
     ? buildBestLexicalRank(lexicalQuery, queryCoverageTokens, [
         { value: titleField, priority: 6 },
@@ -1054,7 +1060,7 @@ const scoreTrackWithBreakdown = (
       track.artist,
       track.singer,
       track.album,
-      searchTrack.album_artist,
+      track.album_artist,
       track.genre,
       track.year,
       track.notes,
@@ -1106,12 +1112,11 @@ const scoreTrackWithBreakdown = (
     (combinedTextMetrics?.queryCoverage ?? 0) >= 0.999
       ? 0.3 * (combinedTextMetrics?.averageSimilarity ?? 0)
       : 0;
-  const normalizedLookupPhrase = normalizeSearchText(textTerms.join(" "));
   const exactPrimaryFieldBoost =
     parsed.mode === "lookup" &&
-    normalizedLookupPhrase.length > 0 &&
+    lexicalQuery.length > 0 &&
     [titleField, artistField, singerField]
-      .some((field) => containsWholePhrase(normalizeSearchText(field), normalizedLookupPhrase))
+      .some((field) => containsWholePhrase(normalizeSearchText(field), lexicalQuery))
       ? 1
       : 0;
   const rawScore = Math.max(
@@ -1137,12 +1142,12 @@ const scoreTrackWithBreakdown = (
   };
 };
 
-export const filterAndScoreTracks = (
-  tracks: TrackRow[],
+export const filterAndScoreTracks = <TTrack extends SearchTrackRow>(
+  tracks: TTrack[],
   config: FuzzySearchConfig,
 ) => {
-  const scopedQuery = parseScopedSearchQuery(config.query);
-  const parsedQuery = parseQuery(scopedQuery.query);
+  const prepared = prepareTrackQuery(config.query);
+  const { scoped: scopedQuery, parsed: parsedQuery } = prepared;
   const singleTokenLookup = parsedQuery.mode === "lookup"
     && parsedQuery.phraseTokens.length === 0
     && parsedQuery.textTokens.length === 1;
@@ -1170,7 +1175,7 @@ export const filterAndScoreTracks = (
   const scored = tracks
     .map((track) => ({
       track,
-      breakdown: scoreTrackWithBreakdown(config.query, track, config.bpmRange),
+      breakdown: scoreTrackWithBreakdown(prepared, track, config.bpmRange),
     }))
     .filter((entry) =>
       scopedQuery.scope === "album"
@@ -1181,7 +1186,7 @@ export const filterAndScoreTracks = (
   const sortBy = config.sortBy?.toLowerCase() ?? "score";
   const sortDir = config.sortDir ?? "desc";
   const direction = sortDir === "desc" ? -1 : 1;
-  const getSortValue = (track: TrackRow) => {
+  const getSortValue = (track: SearchTrackRow) => {
     switch (sortBy) {
       case "title":
         return track.title ?? "";
