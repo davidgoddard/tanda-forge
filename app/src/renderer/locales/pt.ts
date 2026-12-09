@@ -1059,4 +1059,10 @@ export const pt: TranslationMap = {
     confirmCloseWithDesignerTandas: "{count} tanda(s) nao guardada(s) do Designer serao perdidas. As tandas nao guardadas da playlist serao mantidas. Fechar mesmo assim?",
     confirmCloseWithClipboardAndDesignerTandas: "{clipboardCount} tanda(s) da area de transferencia e {designerCount} do Designer serao perdidas. As tandas nao guardadas da playlist serao mantidas. Fechar mesmo assim?",
     clipboardUnsavedTandaTooltip: "Tanda nao guardada. Sera perdida ao fechar se nao for guardada.",
-  };
+    displayRemoteEnabled: "Ativar ecrãs remotos",
+    displayRemoteHelp: "Partilhe os dados do ecrã e os fundos por HTTP numa rede local de confiança.",
+    displayRemoteAddresses: "Endereços do servidor",
+    displayRemoteToken: "Token de acesso",
+    displayRemoteError: "Não foi possível ativar os ecrãs remotos. Verifique se a porta está em uso.",
+    displayRemoteDiscoveryError: "A deteção automática não está disponível. Use um endereço IP.",
+};

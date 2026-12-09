@@ -5188,7 +5188,7 @@ const getDisplayLagSeconds = () => {
 };
 
 const displayLagScheduler = createDisplayLagScheduler<DisplayUpdatePayload>(
-  (payload) => void window.tanda?.updateDisplay(payload),
+  (payload) => void window.tanda?.updateDisplay({ ...payload, avLagMs: getDisplayLagSeconds() * 1000 }),
   getDisplayLagSeconds(),
 );
 

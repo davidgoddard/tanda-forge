@@ -1043,4 +1043,10 @@ export const is: TranslationMap = {
   lang_pt: "Portúgalska",
   lang_it: "Ítalska",
   lang_is: "Íslenska",
+  displayRemoteEnabled: "Virkja fjarskjái",
+  displayRemoteHelp: "Deildu skjágögnum og bakgrunnum með HTTP á traustu staðarneti.",
+  displayRemoteAddresses: "Vistföng þjóns",
+  displayRemoteToken: "Aðgangslykill",
+  displayRemoteError: "Ekki tókst að virkja fjarskjái. Athugaðu hvort gáttin sé í notkun.",
+  displayRemoteDiscoveryError: "Sjálfvirk leit er ekki tiltæk. Notaðu IP-vistfang.",
 };

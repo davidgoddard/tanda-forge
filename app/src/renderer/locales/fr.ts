@@ -1057,4 +1057,10 @@ export const fr: TranslationMap = {
     confirmCloseWithDesignerTandas: "{count} tanda(s) non enregistree(s) du Designer seront perdues. Les tandas non enregistrees de la playlist seront conservees. Fermer quand meme ?",
     confirmCloseWithClipboardAndDesignerTandas: "{clipboardCount} tanda(s) du presse-papiers et {designerCount} du Designer seront perdues. Les tandas non enregistrees de la playlist seront conservees. Fermer quand meme ?",
     clipboardUnsavedTandaTooltip: "Tanda non enregistree. Elle sera perdue a la fermeture si vous ne l'enregistrez pas.",
-  };
+    displayRemoteEnabled: "Activer les écrans distants",
+    displayRemoteHelp: "Partagez les données d’affichage et les arrière-plans par HTTP sur un réseau local de confiance.",
+    displayRemoteAddresses: "Adresses du serveur",
+    displayRemoteToken: "Jeton d’accès",
+    displayRemoteError: "Impossible d’activer les écrans distants. Vérifiez si le port est déjà utilisé.",
+    displayRemoteDiscoveryError: "La découverte automatique est indisponible. Utilisez une adresse IP.",
+};

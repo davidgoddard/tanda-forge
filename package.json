@@ -5,7 +5,7 @@
   "version": "0.5.19",
   "private": true,
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "main": "dist/main/main.js",
   "scripts": {
@@ -22,10 +22,12 @@
     "verify:renderer": "node scripts/run-quiet.js -- npx --no-install tsc -p tsconfig.renderer.json --noEmit",
     "verify:main": "node scripts/run-quiet.js -- npx --no-install tsc -p tsconfig.main.json --noEmit",
     "verify:e2e": "node scripts/run-quiet.js -- npm run test:e2e --",
-    "verify:full": "node scripts/run-quiet.js -- npm run preflight"
+    "verify:full": "node scripts/run-quiet.js -- npm run preflight",
+    "test:e2e:network": "playwright test --config playwright.network.config.ts"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0"
+    "better-sqlite3": "^13.2.0",
+    "bonjour-service": "^1.4.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
@@ -78,5 +80,10 @@
         "to": "icons"
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.1.6",
+    "minimatch@>=7 <11.0.8": "^11.0.12",
+    "node-gyp": "^13.2.0"
   }
 }
