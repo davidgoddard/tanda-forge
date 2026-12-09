@@ -13,6 +13,7 @@ if (process.platform === "darwin" && process.arch === "x64") {
 }
 import fs from "fs";
 import { createHash, randomBytes, randomUUID } from "crypto";
+import { resizeDisplayImage } from "./remote-display-images";
 import { RemoteDisplayService } from "./remote-display";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
@@ -760,8 +761,11 @@ const listDisplayImageFiles = async (group: unknown, allowLinkedGroup = false): 
   return [...files];
 };
 
+const displayBackgroundFiles = new Map<string, { path: string; group: "images" | "cortina_images" }>();
+
 const remoteDisplay = new RemoteDisplayService((group) =>
-  maintenance.request("remote-display:catalog", () => listDisplayImageFiles(group)));
+  maintenance.request("remote-display:catalog", () => listDisplayImageFiles(group)),
+  undefined, undefined, undefined, resizeDisplayImage);
 
 const getAppStateValue = (key: string) => {
   const db = getDb();
@@ -918,6 +922,8 @@ const ensureDisplayWindow = () => {
     }
   });
   displayWindow.on("closed", () => {
+    remoteDisplay.releaseLocalBackground();
+    displayBackgroundFiles.clear();
     displayWindow = null;
   });
   return displayWindow;
@@ -2804,6 +2810,27 @@ const registerIpc = () => {
 
   ipc.handle("backgrounds:list", async (_event, group = "images") =>
     (await listDisplayImageFiles(group, true)).map(toDataUrl));
+
+  ipc.handle("display:backgrounds", async (event, group: unknown) => {
+    if (event.sender !== displayWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+        (group !== "images" && group !== "cortina_images")) throw new Error("Invalid display background request");
+    const files = await listDisplayImageFiles(group, true);
+    return files.map((file) => {
+      const id = createHash("sha256").update(group).update("\0").update(file).digest("hex");
+      displayBackgroundFiles.set(id, { path: file, group });
+      return { id, url: toDataUrl(file) };
+    });
+  });
+
+  ipc.handle("display:background-selected", async (event, id: unknown) => {
+    if (event.sender !== displayWindow?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error("Invalid display background selection");
+    }
+    if (id === null) return remoteDisplay.selectLocalBackground(null);
+    const selected = typeof id === "string" ? displayBackgroundFiles.get(id) : undefined;
+    if (!selected) throw new Error("Unknown display background");
+    await remoteDisplay.selectLocalBackground(selected.path, selected.group);
+  });
 
   ipc.handle("display:remote-enabled", async (event, enabled: unknown) => {
     if (event.sender !== mainAppWindow?.webContents ||

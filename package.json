@@ -2,7 +2,7 @@
   "name": "tanda-forge",
   "description": "Tanda Forge desktop app for preparing and playing tandas.",
   "author": "David Goddard<tangotandaplayer@gmail.com>",
-  "version": "0.5.17",
+  "version": "0.5.19",
   "private": true,
   "engines": {
     "node": ">=22.12.0"
@@ -22,7 +22,8 @@
     "verify:renderer": "node scripts/run-quiet.js -- npx --no-install tsc -p tsconfig.renderer.json --noEmit",
     "verify:main": "node scripts/run-quiet.js -- npx --no-install tsc -p tsconfig.main.json --noEmit",
     "verify:e2e": "node scripts/run-quiet.js -- npm run test:e2e --",
-    "verify:full": "node scripts/run-quiet.js -- npm run preflight"
+    "verify:full": "node scripts/run-quiet.js -- npm run preflight",
+    "test:e2e:network": "playwright test --config playwright.network.config.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
@@ -79,5 +80,9 @@
         "to": "icons"
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.1.6",
+    "minimatch@>=7 <11.0.8": "^11.0.12"
   }
 }

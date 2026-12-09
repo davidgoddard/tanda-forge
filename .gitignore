@@ -4,6 +4,8 @@ coverage/
 .DS_Store
 .git/tmp/
 tmp/
+/db-fixes/
+/docs/release-notes/
 design/legacy/
 exports/
 test-results/

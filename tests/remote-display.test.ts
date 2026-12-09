@@ -58,3 +58,62 @@ it("serves authenticated snapshots, events and approved assets until disabled", 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it("mirrors the desktop selection and dimming without mixing image groups", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "tanda-selection-"));
+  const normal = join(dir, "normal.png"), cortina = join(dir, "cortina.png");
+  const service = new RemoteDisplayService(async group => group === "images" ? [normal] : [cortina], 0, false, "127.0.0.1");
+  try {
+    await writeFile(normal, "normal"); await writeFile(cortina, "cortina");
+    service.update({ mode: "normal", useBackgroundImages: true, imageDimOpacity: 0.25 });
+    await service.start("token");
+    const status = service.status(); if (!status.running) throw new Error("not running");
+    const base = status.url.replace("tanda-forge.local", "127.0.0.1") + "/api/display/v1";
+    const state = async () => (await fetch(base + "/state", { headers: { Authorization: "Bearer token" } })).json();
+    await expect.poll(async () => (await state()).background.cortinaAssets.length).toBe(1);
+    await service.selectLocalBackground(normal, "images");
+    let snapshot = await state();
+    expect(snapshot.background.timeline.assetIds).toEqual([snapshot.background.normalAssets[0].id]);
+    expect(snapshot.background.dimOpacity).toBe(0.25);
+    service.update({ mode: "cortina", useBackgroundImages: true, imageDimOpacity: 0.8 });
+    await service.selectLocalBackground(cortina, "cortina_images");
+    snapshot = await state();
+    expect(snapshot.background.timeline.assetIds).toEqual([snapshot.background.cortinaAssets[0].id]);
+    expect(snapshot.background.dimOpacity).toBe(0);
+    await service.selectLocalBackground(null);
+    expect((await state()).background.timeline).toBeNull();
+    service.releaseLocalBackground();
+    expect((await state()).background.timeline).not.toBeNull();
+  } finally { service.stop(); await rm(dir, { recursive: true, force: true }); }
+});
+
+it("validates and caches device-sized images behind authentication", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "tanda-resize-"));
+  const image = join(dir, "image.png");
+  const requests: number[][] = [];
+  const service = new RemoteDisplayService(async group => group === "images" ? [image] : [], 0, false, "127.0.0.1",
+    async (_file, width, height) => { requests.push([width, height]); return Buffer.from("resized JPEG"); });
+  try {
+    await writeFile(image, "original");
+    service.update({ useBackgroundImages: true }); await service.start("token");
+    const status = service.status(); if (!status.running) throw new Error("not running");
+    const base = status.url.replace("tanda-forge.local", "127.0.0.1") + "/api/display/v1";
+    const opts = { headers: { Authorization: "Bearer token" } };
+    const state = async () => (await fetch(base + "/state", opts)).json();
+    await expect.poll(async () => (await state()).background.normalAssets.length).toBe(1);
+    const asset = base + "/assets/" + (await state()).background.normalAssets[0].id;
+    expect((await fetch(asset + "?width=1280&height=720")).status).toBe(401);
+    for (const query of ["width=0&height=720", "width=9999&height=720", "width=10.5&height=20", "width=1280"]) {
+      expect((await fetch(asset + "?" + query, opts)).status).toBe(400);
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(asset + "?width=1280&height=720", opts);
+      expect(response.headers.get("content-type")).toBe("image/jpeg");
+      expect(await response.text()).toBe("resized JPEG");
+    }
+    expect(requests).toEqual([[1280, 720]]);
+    expect(await (await fetch(asset, opts)).text()).toBe("original");
+    service.update({ useBackgroundImages: false });
+    expect((await fetch(asset + "?width=1280&height=720", opts)).status).toBe(404);
+  } finally { service.stop(); await rm(dir, { recursive: true, force: true }); }
+});

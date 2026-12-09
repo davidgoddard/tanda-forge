@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { constants, type Stats } from "node:fs";
-import { open, realpath, stat } from "node:fs/promises";
+import { open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { hostname, networkInterfaces } from "node:os";
 import { extname } from "node:path";
@@ -55,18 +55,22 @@ export class RemoteDisplayService {
   private catalog = emptyCatalog();
   private images = new Map<string, Image>();
   private scanning = false;
+  private resized = new Map<string, Buffer>();
+  private resizing = new Map<string, Promise<Buffer>>();
   private token = "";
   private display: DisplayUpdatePayload = {};
   private revision = 0;
   private instanceId = randomUUID();
   private epochMs = Date.now();
   private effectiveAtMs = this.epochMs;
+  private localBackground: { path: string; group: Group; epochMs: number } | null | undefined;
 
   constructor(
     private readonly listFiles: (group: Group) => Promise<string[]>,
     private readonly port = PORT,
     private readonly advertise = true,
     private readonly bindAddress = "0.0.0.0",
+    private readonly resizeImage?: (file: FileHandle, width: number, height: number) => Promise<Buffer>,
   ) {}
 
   async start(token: string) {
@@ -111,6 +115,7 @@ export class RemoteDisplayService {
     this.token = "";
     this.catalog = emptyCatalog();
     this.images.clear();
+    this.resized.clear();
   }
 
   status(): RemoteDisplayStatus {
@@ -138,6 +143,23 @@ export class RemoteDisplayService {
     }
     this.broadcast();
     if (refresh && display.useBackgroundImages) void this.refreshImages();
+  }
+
+  async selectLocalBackground(path: string | null, group: Group = "images") {
+    if (path === null) {
+      this.localBackground = null;
+    } else {
+      const canonical = await realpath(path);
+      if (this.localBackground?.path === canonical && this.localBackground.group === group) return;
+      this.localBackground = { path: canonical, group, epochMs: Date.now() };
+    }
+    this.broadcast();
+  }
+
+  releaseLocalBackground() {
+    this.localBackground = undefined;
+    this.epochMs = Date.now();
+    this.broadcast();
   }
 
   private stopDiscovery() {
@@ -222,7 +244,15 @@ export class RemoteDisplayService {
     const serverTimeMs = Date.now();
     const normalAssets = this.catalog.images.map(({ asset }) => asset);
     const cortinaAssets = this.catalog.cortina_images.map(({ asset }) => asset);
-    const active = this.display.mode === "cortina" ? cortinaAssets : normalAssets;
+    let group: Group = this.display.mode === "cortina" ? "cortina_images" : "images";
+    let active = group === "cortina_images" ? cortinaAssets : normalAssets;
+    let epoch = this.epochMs;
+    if (this.localBackground !== undefined) {
+      const selected = this.localBackground;
+      group = selected?.group ?? group;
+      active = selected ? this.catalog[group].filter((image) => image.path === selected.path).map(({ asset }) => asset) : [];
+      epoch = selected?.epochMs ?? epoch;
+    }
     return {
       apiVersion: 1,
       instanceId: this.instanceId,
@@ -233,8 +263,10 @@ export class RemoteDisplayService {
       background: {
         normalAssets,
         cortinaAssets,
+        group,
+        dimOpacity: group === "cortina_images" ? 0 : Math.max(0, Math.min(0.9, this.display.imageDimOpacity ?? 0.68)),
         timeline: remoteBackgroundAt(
-          active, this.epochMs, Math.max(5, this.display.backgroundIntervalSec ?? 20) * 1000, serverTimeMs,
+          active, epoch, Math.max(5, this.display.backgroundIntervalSec ?? 20) * 1000, serverTimeMs,
         ),
       },
     };
@@ -270,7 +302,7 @@ export class RemoteDisplayService {
     if (req.url === `${BASE}/info`) {
       return json({
         service: "tanda-forge-display", apiVersion: 1, instanceId: this.instanceId,
-        capabilities: ["state", "events", "background-assets"], auth: "bearer",
+        capabilities: ["state", "events", "background-assets", ...(this.resizeImage ? ["resized-background-assets"] : [])], auth: "bearer",
       });
     }
     const supplied = Buffer.from(req.headers.authorization ?? "");
@@ -288,7 +320,14 @@ export class RemoteDisplayService {
       this.sendEvent(res, this.event());
       return;
     }
-    const id = req.url?.match(/^\/api\/display\/v1\/assets\/([0-9a-f]{64})$/)?.[1];
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const id = url.pathname.match(/^\/api\/display\/v1\/assets\/([0-9a-f]{64})$/)?.[1];
+    const sized = url.searchParams.has("width") || url.searchParams.has("height");
+    const width = Number(url.searchParams.get("width"));
+    const height = Number(url.searchParams.get("height"));
+    if (sized && (!Number.isInteger(width) || !Number.isInteger(height) ||
+        width < 1 || height < 1 || width > 3840 || height > 2160)) return end(400);
+    if (sized && !this.resizeImage) return end(501);
     const image = id ? this.images.get(id) : undefined;
     if (!image) return end(404);
     const file = await open(image.path,
@@ -298,6 +337,36 @@ export class RemoteDisplayService {
     try {
       const details = await file.stat();
       if (!details.isFile() || fileVersion(details) !== image.version) return end(404);
+      if (sized) {
+        if (details.size > 64 * 1024 * 1024) return end(413);
+        const key = `${id}:${width}x${height}`;
+        let bytes = this.resized.get(key);
+        if (!bytes) {
+          let pending = this.resizing.get(key);
+          if (!pending) {
+            // One conversion at a time protects live playback from CPU spikes.
+            if (this.resizing.size) { res.setHeader("Retry-After", "3"); return end(503); }
+            pending = this.resizeImage!(file, width, height);
+            this.resizing.set(key, pending);
+          }
+          try {
+            bytes = await pending;
+            if (this.images.get(id!) === image) {
+              this.resized.set(key, bytes);
+              while (this.resized.size > 16 || [...this.resized.values()].reduce((sum, item) => sum + item.length, 0) > 32 * 1024 * 1024) {
+                this.resized.delete(this.resized.keys().next().value!);
+              }
+            }
+          } catch { return end(422); }
+          finally { if (this.resizing.get(key) === pending) this.resizing.delete(key); }
+        } else {
+          this.resized.delete(key);
+          this.resized.set(key, bytes);
+        }
+        res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": bytes.length });
+        res.end(bytes);
+        return;
+      }
       res.writeHead(200, { "Content-Type": image.asset.mimeType, "Content-Length": image.asset.size });
       await pipeline(file.createReadStream({ autoClose: false }), res);
     } finally {

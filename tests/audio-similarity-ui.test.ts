@@ -208,11 +208,14 @@ describe("audio similarity report UI", () => {
     expect(styles).toContain(".audio-similarity-lazy-dialog > div { min-height: 0; overflow: auto;");
   });
 
+  const duplicateNavigation = fs.readFileSync("app/src/renderer/controllers/playlist-duplicate-navigation.ts", "utf8");
+  const playlistView = fs.readFileSync("app/src/renderer/controllers/playlist-view-controller.ts", "utf8");
+
   it("renders press-and-hold duplicate focus with the scheduled filter layout", () => {
-    expect(renderer).toContain("let playlistDuplicateFocusTrackIds: Set<string> | null = null");
-    expect(renderer).toContain("const hasFilteredLayout = hasFilter || hasDuplicateFocus");
-    expect(renderer).toContain('firstMatch.scrollIntoView({ block: "center", behavior: "smooth" })');
-    expect(renderer).toContain('playlistDuplicateFocusStatus?.classList.remove("hidden")');
+    expect(duplicateNavigation).toContain("let playlistDuplicateFocusTrackIds: Set<string> | null = null");
+    expect(playlistView).toContain("const hasFilteredLayout = hasFilter || hasDuplicateFocus");
+    expect(duplicateNavigation).toContain('firstMatch.scrollIntoView({ block: "center", behavior: "smooth" })');
+    expect(duplicateNavigation).toContain('playlistDuplicateFocusStatus?.classList.remove("hidden")');
     expect(renderer).toContain('playlistDuplicateFocusClear?.addEventListener("click", (event) =>');
     expect(similarity).toContain("event.stopPropagation()");
     expect(renderer).toContain('document.addEventListener("pointerup", cancelPlaylistDuplicateFocusTimer)');
@@ -223,7 +226,7 @@ describe("audio similarity report UI", () => {
   });
 
   it("does not draw a progress marker over playlist track titles", () => {
-    expect(renderer).not.toContain("playlist-playback-position");
+    expect(renderer + playlistView).not.toContain("playlist-playback-position");
     expect(styles).not.toContain("playlist-playback-position");
     expect(styles).not.toContain("--playlist-playback-position");
   });
@@ -252,11 +255,11 @@ describe("audio similarity report UI", () => {
 
   it("resolves confirmed equivalents when a tanda duplicate jumps to the playlist", () => {
     expect(renderer).toContain("const canonicalDuplicateTrackId = (trackId: string) =>");
-    expect(renderer).toContain("const wantedKey = buildCanonicalTandaKey(Array.from(wanted))");
-    expect(renderer).toContain("wantedCanonicalIds.has(canonicalDuplicateTrackId(trackId))");
-    expect(renderer).toContain("return { index, trackIds: matchingTrackIds }");
-    expect(renderer).toContain("focusPlaylistIndex(location.index, location.trackIds, true)");
-    expect(renderer).toContain('matchedTracks.forEach((track) => track.classList.add("track-jump-highlight"))');
+    expect(duplicateNavigation).toContain("const wantedKey = deps.buildCanonicalTandaKey(Array.from(wanted))");
+    expect(duplicateNavigation).toContain("wantedCanonicalIds.has(deps.canonicalDuplicateTrackId(trackId))");
+    expect(duplicateNavigation).toContain("return { index, trackIds: matchingTrackIds }");
+    expect(duplicateNavigation).toContain("focusPlaylistIndex(location.index, location.trackIds, true)");
+    expect(duplicateNavigation).toContain('matchedTracks.forEach((track) => track.classList.add("track-jump-highlight"))');
   });
 
   it("keeps duplicate status dots inside a consistent icon box", () => {

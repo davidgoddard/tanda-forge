@@ -30,7 +30,7 @@ It evolved from the original Raspberry Pi Tanda Player and focuses on practical 
 
 This project is a collaboration between David Goddard (design and requirements) and ChatGPT Codex (implementation, tests, and documentation).
 
-![Main screen layout](images/user-guide/01-main-layout.png)
+![Main screen layout](images/user-guide/01-workspace.png)
 ![Display screen layout](images/user-guide/02-display-board.png)
 
 ---

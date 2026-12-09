@@ -4462,31 +4462,6 @@ test.describe("Electron app end-to-end workflows", () => {
     }
   });
 
-  test("remote display settings start and stop the HTTP service", async () => {
-    const launched = await launchSeededApp("full");
-    const { page } = launched;
-    const base = "http://127.0.0.1:45821/api/display/v1";
-    try {
-      await openSettings(page);
-      await page.locator('button[data-tab="display-board"]').click();
-      const toggle = page.locator("#display-remote-enabled");
-      await expect(toggle).not.toBeChecked();
-      await toggle.check();
-      await expect(page.locator("#display-remote-urls")).toContainText("tanda-forge.local:45821");
-      await expect(page.locator("#display-remote-token")).toHaveValue(/^[\w-]{43}$/);
-      const token = await page.locator("#display-remote-token").inputValue();
-      const response = await fetch(base + "/state", { headers: { Authorization: `Bearer ${token}` } });
-      expect(response.ok).toBe(true);
-      expect(await response.json()).toMatchObject({ apiVersion: 1, display: { mode: "normal" } });
-
-      await toggle.uncheck();
-      await expect(page.locator("#display-remote-connection")).toBeHidden();
-      await expect(fetch(base + "/info")).rejects.toThrow();
-    } finally {
-      await launched.close();
-    }
-  });
-
   test("43 - performance stop pauses after tanda, blanks display text, and resumes via the same cortina", async () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;

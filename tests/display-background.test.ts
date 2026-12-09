@@ -74,3 +74,27 @@ describe("display text wrapping", () => {
     expect(runtime).toContain("for (let attempt = 0; attempt < 10; attempt += 1)");
   });
 });
+
+describe("desktop background selection reporting", () => {
+  it.each(["normal", "cortina"])("reports the displayed %s image identity", async (mode) => {
+    const { runInNewContext } = await import("node:vm");
+    const runtime = fs.readFileSync(path.join(process.cwd(), "app/src/renderer/display.js"), "utf8");
+    const start = runtime.indexOf("const advanceBackground =");
+    const end = runtime.indexOf("const applyBackgroundMode =", start);
+    const normal = { id: "normal-id", url: "data:image/png;base64,bm9ybWFs" };
+    const cortina = { id: "cortina-id", url: "data:image/png;base64,Y29ydGluYQ==" };
+    const imageB = { style: { backgroundImage: "" } };
+    const cortinaImageB = { style: { backgroundImage: "" } };
+    const reported: string[] = [];
+    await runInNewContext(runtime.slice(start, end) + "advanceBackground()", {
+      mode, useBackgroundImages: true, normalImages: [normal], cortinaImages: [cortina],
+      normalQueue: [normal], cortinaQueue: [cortina], activeNormalLayer: "a", activeCortinaLayer: "a",
+      imageA: { style: {} }, imageB, cortinaImageA: { style: {} }, cortinaImageB,
+      lastNormalBackground: null, reportBackground: (id: string) => reported.push(id),
+      setLayerVisible: () => {}, scheduleRotation: () => {},
+    });
+    const selected = mode === "normal" ? normal : cortina;
+    expect(reported).toEqual([selected.id]);
+    expect((mode === "normal" ? imageB : cortinaImageB).style.backgroundImage).toBe(`url("${selected.url}")`);
+  });
+});

@@ -1,288 +1,193 @@
+import type { PlaylistPlaybackState,PlaybackState,OutputChannel,AudioDynamicsConfig,CortinaDisplayPhase } from "./playback-types.js";
+import type { PlayOptions } from "./controllers/channel-playback-controller.js";
 import { createTandaPresentation } from "./modules/tanda-presentation.js";
+import { createPlaylistTandaEdits } from "./controllers/playlist-tanda-edits.js";
+import { createPlaylistTrackEdits } from "./controllers/playlist-track-edits.js";
+import { createAudioDeviceSettings } from "./controllers/audio-device-settings.js";
+import { createPlaylistDuplicateNavigation } from "./controllers/playlist-duplicate-navigation.js";
+import { createCortinaPlanController } from "./controllers/cortina-plan-controller.js";
+import { createRendererRowMenus } from "./controllers/renderer-row-menus.js";
+import { createPlaylistTimelineController } from "./controllers/playlist-timeline-controller.js";
+import { createLibraryDropController } from "./controllers/library-drop-controller.js";
+import { createPlaylistPersistenceController } from "./controllers/playlist-persistence-controller.js";
+import { createAudioOutputRouting } from "./controllers/audio-output-routing.js";
+import { createNowPlayingDisplayController } from "./controllers/now-playing-display-controller.js";
+import { createRendererStartup } from "./controllers/renderer-startup.js";
+import { createStylesCatalogController } from "./controllers/styles-catalog-controller.js";
+import { createLibrarySetupController } from "./controllers/library-setup-controller.js";
+import { createTandaEditActions } from "./controllers/tanda-edit-actions.js";
+import { createChannelPlaybackController } from "./controllers/channel-playback-controller.js";
+import { createPlaylistPlaybackSequence } from "./controllers/playlist-playback-sequence.js";
+import { createClipboardContentController } from "./controllers/clipboard-content-controller.js";
+import { createPlaylistViewController } from "./controllers/playlist-view-controller.js";
+import { createTrackResultsView } from "./controllers/track-results-view.js";
+import { createTandaResultsView } from "./controllers/tanda-results-view.js";
+import { createTandaDesignerView } from "./controllers/tanda-designer-view.js";
 import {
-  ensureAudioDspRuntime,
-  releaseAudioDspRuntime,
-  setAudioLevel,
-  getAudioLevel,
-  resumeAudioContextForElement,
-  sampleRuntimeRms,
-  ensureSharedAudioContextRunning,
-  type AudioDspRuntime,
+ensureAudioDspRuntime,
+releaseAudioDspRuntime,
+setAudioLevel,
+getAudioLevel,sampleRuntimeRms,type AudioDspRuntime
 } from "./modules/web-audio-runtime.js";
 import { runDesignerGeneration } from "./controllers/tanda-designer-generation.js";
+import { createTandaCandidateSelector } from "./controllers/tanda-candidate-selector.js";
+import { resolveSearchResultTanda } from "../shared/tanda-search-resolution.js";
 import { createStyleSettingsController } from "./controllers/style-settings-controller.js";
 import { createStatisticsController } from "./controllers/statistics-controller.js";
 import { createDiagnosticsTrackReview } from "./controllers/diagnostics-track-review-controller.js";
 import { createAudioSimilarityController } from "./controllers/audio-similarity-controller.js";
 import { createCortinaPickerController } from "./controllers/cortina-picker-controller.js";
+import { createOrchestraRegistryController } from "./controllers/orchestra-registry-controller.js";
+import {
+CLIPBOARD_AVAILABLE_ID,
+CLIPBOARD_LEAST_ID,
+CLIPBOARD_NEW_ID,
+CLIPBOARD_STYLE_REVIEW_ID,
+CLIPBOARD_TOP_ID,
+CLIPBOARD_UNSTYLED_ID,
+READ_ONLY_CLIPBOARD_COLLECTION_IDS,
+createClipboardCollectionsController,
+ensureClipboardCollection,
+isPinnedClipboardCollection,
+isReadOnlyClipboardCollection,
+} from "./controllers/clipboard-collections-controller.js";
 
 import { queryRendererElements } from "./modules/renderer-elements.js";
+import { resetModalCardPosition } from "./modules/modal-drag.js";
 import { createConfirmationDialog } from "./modules/confirmation-dialog.js";
 import { createChoiceDialogs } from "./modules/choice-dialogs.js";
 import { createClearDialogs } from "./modules/clear-dialogs.js";
-import { buildTrackSecondaryText, visibleTrackMetadata } from "./modules/track-metadata-view.js";
 import { createBpmController } from "./controllers/bpm-controller.js";
-import { matchesRating, normalizeRatingFilter, type RatingFilter, type RatingSnapshot } from "../shared/rating-filter.js";
+import { initializeTrackEditorActions } from "./controllers/track-editor-actions.js";
+import { normalizeRatingFilter,type RatingFilter } from "../shared/rating-filter.js";
 import {
-  deriveInstrumental,
-  normalizeStyleName,
-  summarizeArtistName,
-  summarizeTrackArtist,
-  summarizeTandaTracks,
-  collectStylesFromTracks,
+normalizeStyleName,
+summarizeArtistName,
+summarizeTrackArtist
 } from "../shared/tanda-utils.js";
 import { applySearchSortDefaults } from "../shared/search-sort.js";
-import {
-  belongsToSavedTanda,
-  getSavedTandaId,
-} from "./tanda-deletion.js";
-import {
-  getTandaCompletionAnchors,
-  tandaCompletionCombinationKey,
-} from "../shared/tanda-completion.js";
 
 import type {
-  ClipboardCollection,
-  PlaylistItem,
-  TandaDraft,
+ClipboardCollection,
+PlaylistItem,
+TandaDraft,
 } from "./domain.js";
 import {
-  buildTrackSimilarityQuery,
-  buildTrackSearchQuery,
-  dedupeQueryTokens,
+buildTrackSimilarityQuery,
+buildTrackSearchQuery,
+dedupeQueryTokens,
 } from "../shared/search-query.js";
 import {
-  selectTandaVariantStyle,
-  toggleTandaBaseStyle,
-} from "../shared/tanda-style-selection.js";
-import {
-  buildTandaSearchQuery,
-  resolveTrackSearchStyles,
-  resolveTandaSearchStyles,
+buildTandaSearchQuery,
+resolveTrackSearchStyles,
+resolveTandaSearchStyles,
 } from "../shared/tanda-search.js";
 import {
-  formatSequenceRule,
-  getSequenceRule,
-  parseSequence,
-  validateSequenceCodes,
-  validateSequenceSyntax,
-  validateTandaForRule,
-  type SequenceEntry,
-  type StyleMap,
+formatSequenceRule,
+getSequenceRule,
+parseSequence,validateTandaForRule,
+type SequenceEntry,
+type StyleMap
 } from "../shared/playlist-sequence.js";
-import { buildFamilyStyleIndex, composeStyleLabel, deriveFamiliesFromStyles, expandStyleFilters, formatStylePillLabel, parseStyleFamilies, serializeStyleFamilies, splitStyleLabel, styleFamilyMapFromFamilies, type StyleFamily } from "../shared/style-families.js";
-import { parseLegacyStyleMappingState, type LegacyStyleMappingState } from "../shared/legacy-style-mappings.js";
+import { composeStyleLabel,parseStyleFamilies,splitStyleLabel,styleFamilyMapFromFamilies,type StyleFamily } from "../shared/style-families.js";
+import { parseLegacyStyleMappingState,type LegacyStyleMappingState } from "../shared/legacy-style-mappings.js";
 import {
-  buildPlaylistDuplicateIndex,
-  getDuplicateStatusForTanda,
-  getDuplicateStatusForTrack,
-  type PlaylistDuplicateIndex,
-  type PlaylistDuplicateSource,
-} from "../shared/playlist-duplicates.js";
-import {
-  getDefaultSlotSize,
-  getDefaultStylesForRule,
+getDefaultSlotSize,
+getDefaultStylesForRule,
 } from "../shared/playlist-defaults.js";
-import { shouldAutoCenterPlaylist } from "../shared/playlist-autocenter.js";
-import type { DisplayUpdatePayload, LibraryRoot, SystemBackupStatus } from "../shared/types.js";
+import type { DisplayUpdatePayload,LibraryRoot,SystemBackupStatus } from "../shared/types.js";
 import { createDisplayLagScheduler } from "./modules/display-lag.js";
 import {
-  createCalibrationClickWav,
-  createCalibrationPulseLoop,
-} from "./modules/av-lag-calibration.js";
-import {
-  computeElapsedMsForEntry,
-  getMinutesOfDayFromMs,
-  isPlaylistIndexLockedDuringLive,
-  isPlaylistTandaSlotLockedDuringLive,
-  shouldShowDisplayNextTanda,
-  type TimelineEntry,
+isPlaylistIndexLockedDuringLive,
+isPlaylistTandaSlotLockedDuringLive,
+shouldShowDisplayNextTanda
 } from "../shared/playlist-live.js";
-import { buildPlaylistTiming, computeCortinaDurationMs, computeTrackStartOffsetsMs } from "../shared/playlist-timing.js";
 import {
-  parseClockMinutes,
+parseClockMinutes,
 } from "../shared/playlist-window.js";
-import { reorderClipboardCollections } from "../shared/clipboard-order.js";
-import {
-  moveTandaToCollection,
-  moveTrackToCollection,
-} from "../shared/clipboard-move.js";
-import { applyClipboardClear, resolveClipboardSelectionAfterClear } from "../shared/clipboard-clear.js";
 import { resolveCollectionForClipboardWrite } from "../shared/clipboard-target.js";
-import { computeTrimmedEnd } from "../shared/audio-trim.js";
-import { resolveBaseDurationSeconds, resolveClampedCurrentSeconds, resolveDisplayDurationSeconds, resolveEffectiveDurationSeconds, resolveProgressRatio, resolveWaveformSeekTargetSeconds } from "../shared/now-playing.js";
+import { resolveWaveformSeekTargetSeconds } from "../shared/now-playing.js";
 import {
-  COMPRESSION_TAIL_RESET_LEAD_SECONDS,
-  isCompressionControlLockedForPrep,
-  shouldAutoResetCompressionMixNearEnd,
-  shouldResetCompressionMixForNewTrack,
-  shouldWarmCompressionInBackground,
-  shouldUseCompressionSource,
+isCompressionControlLockedForPrep,shouldUseCompressionSource
 } from "../shared/audio-compression.js";
 import { resolveCompressionSliderUiState } from "../shared/compression-ui.js";
 import {
-  applyGainStepGuard,
-  gainDbToLinear,
-  resolvePlaybackNormalization,
+gainDbToLinear
 } from "../shared/audio-normalization.js";
-import { computeFadeDurationMs, computeCortinaFadeLevel } from "../shared/audio-fade.js";
-import { createLightingNotifier, createLightingPlaybackNotifier } from "../shared/lighting-notifier.js";
-import { clampNumber, computeDynamicsFrame, computeParallelMixGains, resolveWetCompensation, computeTrackLevelerFrame, depthPercentToMix, dbToLinear, linearToDb, smoothToward } from "../shared/audio-dynamics.js";
+import { clampNumber,computeDynamicsFrame,computeParallelMixGains,resolveWetCompensation,computeTrackLevelerFrame,depthPercentToMix,dbToLinear,linearToDb,smoothToward } from "../shared/audio-dynamics.js";
 import { requiresPlaybackTranscode } from "../shared/audio-playback-source.js";
 import {
-  dedupeAudioOutputs,
-  getOutputCandidateIds,
-  resolveRequestedOutputDeviceId,
-  resolveStoredOutputDevice,
-  type AudioOutputDevice,
+type AudioOutputDevice
 } from "../shared/audio-outputs.js";
 import {
-  clampLastTandaOffset,
-  decrementLastTandaRemainingCount,
-  resolveLastTandaRemainingCount,
-  resolveContinuationIndexAfterEndCortina,
-  resolveOverlapFadeMs,
-  resolveTandaPlaylistDestination,
-  resolveScheduledTransitionTimeSeconds,
-  shouldEnablePlaylistStart,
-  shouldPauseAfterMarkedPerformanceStop,
-  shouldRouteTToOpenPlaylistTanda,
-  shouldEnablePlaylistStop,
-  shouldPlayStandaloneTrackFromClick,
-  shouldPreservePausedPerformanceResumeOnStop,
-  shouldContinueAfterEndCortina,
-  shouldInsertCortinaBeforeTanda,
-  shouldSkipLeadInCortinaForSelectedStart,
-  shouldStartPlaylistFromClick,
-  shouldStopAfterMarkedLastTanda,
-  shouldTreatClickStartAsIdle,
-  shouldUseOverlapForGapMs,
+clampLastTandaOffset,resolveLastTandaRemainingCount,shouldRouteTToOpenPlaylistTanda,shouldPreservePausedPerformanceResumeOnStop,shouldStartPlaylistFromClick,
+shouldStopAfterMarkedLastTanda,
+shouldTreatClickStartAsIdle
 } from "../shared/playlist-flow.js";
 import { computeAutoClearRemainingMs } from "../shared/playlist-filter.js";
-import { normalizePlaylistItems } from "../shared/playlist-normalize.js";
 
-import { basenameForDisplay } from "../shared/path-display.js";
+import { cloneTanda,finalizeTandaOwnership,isTandaEmpty,resolveTandaEditorHost } from "./modules/tanda-draft-ownership.js";
 import {
-  collectStoredPlaylistTrackIds,
-  parseStoredPlaylistState,
-  type PlaylistTandaSnapshot,
-  serializeStoredPlaylistState,
-  type StoredCortinaAssignment,
-  type StoredPlaylistItem,
-  type StoredPlaylistState,
-} from "../shared/playlist-storage.js";
-import { tandaContentsMatch } from "../shared/playlist-tanda-variant.js";
-import { cloneTanda, finalizeTandaOwnership, isTandaEmpty, resolveTandaEditorHost } from "./modules/tanda-draft-ownership.js";
-import {
-  findExactOrderedTandaMatch,
-  filterForArtistDiversity,
-  getTandaGenerationPhaseRules,
-  groupGenerationSeedsByArtist,
-  hasFineGrainedStyleCapacity,
-  orderTandaTracksByBpm,
-  scoreTandaTrackCohesion,
-  TANDA_GENERATION_PHASES,
-} from "../shared/playlist-auto-generation.js";
-import { resolveSearchResultTanda } from "../shared/tanda-search-resolution.js";
-import {
-  PLAYLIST_EXPORT_VERSION,
-  type PlaylistExportManifest,
-  type PortableTrackRef,
-} from "../shared/library-transfer.js";
-import { areArtistsGapSatisfied, filterByArtistRepeatGap, collectEligibleArtistStyleGroups, isTandaArtistStyleAvailable, normalizeAvailabilityStyleGroup, normalizeArtistGroupKey } from "../shared/playlist-diversity.js";
-import { ORCHESTRA_SEED_DATA } from "../shared/orchestra-seed.js";
-import {
-  buildOrchestraAliasIndex,
-  convertSeedToRegistry,
-  normalizeRegistryEntry,
-  resolveOrchestraCanonical,
-  type OrchestraRegistryEntry,
+buildOrchestraAliasIndex,resolveOrchestraCanonical,
+type OrchestraRegistryEntry
 } from "../shared/orchestra-registry.js";
 import {
-  getCortinaRowIndices,
-  getUnassignedCortinaRowIndices,
+getUnassignedCortinaRowIndices
 } from "../shared/cortina-plan.js";
 import {
-  SUPPORTED_LANGUAGES,
-  translate,
-  translations,
-  type LanguageKey,
+SUPPORTED_LANGUAGES,
+translate,
+translations,
+type LanguageKey,
 } from "./i18n.js";
 import { resolveTrackEditorPathLines } from "./track-editor-path.js";
 import { setSearchUiState as setSearchUiStateView } from "./modules/search-view.js";
 import {
-  buildTrackLabel as buildTrackLabelView,
-  getDisplayBoardPlayingState as getDisplayBoardPlayingStateView,
-  getNowPlayingState as getNowPlayingStateView,
+buildTrackLabel as buildTrackLabelView,
+getDisplayBoardPlayingState as getDisplayBoardPlayingStateView,
+getNowPlayingState as getNowPlayingStateView,
 } from "./modules/playback-view.js";
 import { createWaveformController } from "./modules/waveform-view.js";
 import {
-  buildTrackPrimaryLabel,
-  buildTrackSecondaryLabel,
-} from "./modules/track-display.js";
-import {
-  resolveCurrentProgressText,
-  resolveLastTandaCountdownText,
-  resolveNextTandaLabel,
-  resolveNextTandaStyle,
-  resolveTandaDisplayStyle,
+resolveCurrentProgressText,
+resolveLastTandaCountdownText,
+resolveNextTandaLabel,
+resolveNextTandaStyle,
+resolveTandaDisplayStyle,
 } from "./modules/display-view.js";
-import { shouldIgnoreNowPlayingSectionClick } from "./modules/now-playing-interactions.js";
 import { createSearchController } from "./controllers/search-controller.js";
-import { createSettingsCatalogController } from "./controllers/settings-catalog-controller.js";
-import { createSettingsDiagnosticsController } from "./controllers/settings-diagnostics-controller.js";
-import { createSettingsGeneralController } from "./controllers/settings-general-controller.js";
-import { createAppRuntimeController } from "./controllers/app-runtime-controller.js";
-import { createLibraryListInteractionsController } from "./controllers/library-list-interactions-controller.js";
-import { createPanelInteractionsController, showPanelTab } from "./controllers/panel-interactions-controller.js";
-import { createPlaylistInteractionsController } from "./controllers/playlist-interactions-controller.js";
-import { createSettingsLibraryController } from "./controllers/settings-library-controller.js";
-import { createSettingsPlaylistController } from "./controllers/settings-playlist-controller.js";
-import { createSettingsSearchAudioController } from "./controllers/settings-search-audio-controller.js";
-import { createSettingsShellController } from "./controllers/settings-shell-controller.js";
+import { createSettingsDiagnosticsController,initializeDiagnosticsActions } from "./controllers/settings-diagnostics-controller.js";
+import { showPanelTab } from "./controllers/panel-interactions-controller.js";
 import { createPlaybackCompressionController } from "./controllers/playback-compression-controller.js";
 import { createPlaylistRuntimeController } from "./controllers/playlist-runtime-controller.js";
 import { createTrackEditorDraftController } from "./controllers/track-editor-draft-controller.js";
-import { resolveTrackEditorFieldSearch } from "./modules/track-editor-view.js";
-import { buildTandaTrackLabel } from "./modules/tanda-track-view.js";
 import {
-  buildClipboardTandaFilterText,
-  normalizeClipboardFilter,
+buildClipboardTandaFilterText
 } from "./modules/clipboard-view.js";
 import {
-  createAutoGeneratedTandaIndicator,
-  shouldShowPlaylistUnsavedIndicator,
-  matchesPlaylistFilter,
-  resetPlaylistLastTandaState,
-  resetPlaylistToggleState,
-  resolvePlaylistWindowMs,
+resolvePlaylistWindowMs
 } from "./modules/playlist-view.js";
 import {
-  activateSettingsTab,
-  pulseSettingsSection,
-  resolveOutputModeValue,
-  scrollSettingsContentTo,
+activateSettingsTab
 } from "./modules/settings-view.js";
 import {
-  deriveLibraryWorkflow,
-  getLibraryWorkflowGuidanceKey,
-  resolveLibraryWorkflowExpandedStep,
-  type LibraryWorkflowReadiness,
-  type LibraryWorkflowStepKey,
+type LibraryWorkflowReadiness,
+type LibraryWorkflowStepKey
 } from "./modules/library-workflow.js";
 
 import {
-  createRendererUiStore,
-  type SearchState,
-  type OutputMode,
-  type RightPanelTab,
-  type SearchTab,
+createRendererUiStore,
+type SearchState,
+type OutputMode,
+type RightPanelTab,
+type SearchTab,
 } from "../shared/state/renderer-ui-store.js";
 
 const startupFlowPhaseItems = Array.from(
   document.querySelectorAll<HTMLElement>("#startup-flow-phases .startup-flow-phase"),
 );
 
+const rendererElements = queryRendererElements();
 const {
   statusEl,
   addMusicBtn,
@@ -470,10 +375,6 @@ const {
   gapBeforeCortinaInput,
   playlistStartTimeInput,
   playlistEndTimeInput,
-  playlistSaveBtn,
-  playlistSaveCortinasInput,
-  playlistImportBtn,
-  playlistTransferResult,
   stopFadeInput,
   cortinaFadeInput,
   playlistSequenceInput,
@@ -546,7 +447,7 @@ const {
   trackEditorResetBtn,
   trackEditorPathHint,
   trackEditorCompressedPathHint,
-} = queryRendererElements();
+} = rendererElements;
 
 let allowAppClose = false;
 let releaseUpdatePromptShown = false;
@@ -786,7 +687,6 @@ const applySearchUiState = (state: "idle" | "loading", token?: number, count?: n
 applySearchUiState("idle", 0, 0);
 let clipboardTracks: TrackRow[] = [];
 let playlistItems: (PlaylistItem | null)[] = [null];
-let playlistSaveSnapshot = "";
 let playlistTargetIndex: number | null = null;
 let playlistTargetTandaId: string | null = null;
 let playlistTrackTargetIndex: number | null = null;
@@ -811,7 +711,6 @@ let cortinaOverrideTrack: TrackRow | null = null;
 const cortinaOverrideByIndex = new Map<number, TrackRow[]>();
 let cortinaActivePosition = 0;
 let cortinaSetsLoaded = false;
-type CortinaDisplayPhase = "none" | "about" | "playing" | "after";
 let cortinaDisplayPhase: CortinaDisplayPhase = "none";
 let isMarkedLastFinalCortinaActive = false;
 let isPerformanceStopFinalCortinaActive = false;
@@ -919,20 +818,6 @@ const CLIPBOARD_COLLECTIONS_KEY = "tanda-clipboard-collections";
 const CLIPBOARD_ACTIVE_KEY = "tanda-clipboard-active";
 const CLIPBOARD_INCLUDE_KEY = "tanda-clipboard-include";
 const CLIPBOARD_NEW_LIMIT_KEY = "tanda-clipboard-new-limit";
-const CLIPBOARD_NEW_ID = "new";
-const CLIPBOARD_TOP_ID = "top";
-const CLIPBOARD_LEAST_ID = "least";
-const CLIPBOARD_AVAILABLE_ID = "available";
-const CLIPBOARD_UNSTYLED_ID = "unstyled";
-const CLIPBOARD_STYLE_REVIEW_ID = "style-review";
-const READ_ONLY_CLIPBOARD_COLLECTION_IDS = [
-  CLIPBOARD_NEW_ID,
-  CLIPBOARD_TOP_ID,
-  CLIPBOARD_LEAST_ID,
-  CLIPBOARD_AVAILABLE_ID,
-  CLIPBOARD_UNSTYLED_ID,
-  CLIPBOARD_STYLE_REVIEW_ID,
-] as const;
 const DEFAULT_NEW_LIMIT = 100;
 const SMART_COLLECTION_LIMIT = 100;
 const PLAY_COUNTS_KEY = "tanda-play-counts";
@@ -1044,24 +929,6 @@ const patchSearchState = (patch: Partial<SearchState<TrackRow>>) => {
   syncRendererUiLocals();
 };
 
-type OutputChannel = "main" | "headphone";
-
-type PlaybackState = {
-  active?: HTMLAudioElement;
-  compressedActive?: HTMLAudioElement;
-  currentTrackId?: string;
-  track?: TrackRow;
-  appliedGainDb?: number | null;
-  isCortinaPlayback?: boolean;
-  usingCompressedSource?: boolean;
-  activeSourcePath?: string;
-  originalSourcePath?: string;
-  compressedSourcePath?: string;
-  wetCompensationGain?: number;
-  wetCompensationReferenceRatio?: number;
-  compressionTailAutoResetApplied?: boolean;
-};
-
 const playback: Record<OutputChannel, PlaybackState> = {
   main: {},
   headphone: {},
@@ -1106,27 +973,6 @@ const updateTrackEditorPresentation = () => {
   if (trackEditorCloseBtn) {
     trackEditorCloseBtn.hidden = false;
   }
-};
-
-type PlaylistPlaybackStatus = "idle" | "playing" | "paused";
-
-type PlaylistResumeState = {
-  itemIndex: number;
-  trackIndex: number;
-  trackId: string;
-  resumeTime: number;
-};
-
-type PlaylistPlaybackState = {
-  status: PlaylistPlaybackStatus;
-  runId: number;
-  currentIndex: number;
-  currentTrackIndex: number;
-  activeTandaId: string | null;
-  activeTrackId: string | null;
-  playedThroughIndex: number;
-  resume: PlaylistResumeState | null;
-  liveBaseStartMs: number | null;
 };
 
 const playlistPlayback: PlaylistPlaybackState = {
@@ -1223,21 +1069,6 @@ const gainForTrack = (gainDb: number | null | undefined) => {
   return gainDbToLinear(gainDb, 4);
 };
 const DSP_MAX_WET_MIX = 1;
-type AudioDynamicsConfig = {
-  enabled: boolean;
-  mode: "upward" | "track-leveler";
-  depth: number;
-  liftThresholdDb: number;
-  maxLiftDb: number;
-  ratio: number;
-  attackMs: number;
-  releaseMs: number;
-  gateThresholdDb: number;
-  limiterCeilingDb: number;
-  limiterReleaseMs: number;
-  rampMs: number;
-};
-
 const audioSampleBuffer = new Float32Array(2048);
 let mainWetMixCurrent = 0;
 let mainWetMixTarget = 0;
@@ -1870,178 +1701,33 @@ const getTrackCount = (tanda: TandaDraft) =>
 const getTrimPaddingSeconds = () =>
   parseSettingNumber(TRIM_PADDING_KEY, 0, 0, 5);
 
-const getAdjustedTrimValues = (track: TrackRow | null) => {
-  const paddingMs = getTrimPaddingSeconds() * 1000;
-  const startOffsetMs = Math.max(
-    0,
-    (track?.start_offset_ms ?? 0) - paddingMs,
-  );
-  const endTrimMs = Math.max(0, (track?.end_trim_ms ?? 0) - paddingMs);
-  return { startOffsetMs, endTrimMs };
-};
-
-const getEffectiveTrackDurationMs = (track: TrackRow | null) => {
-  if (!track) {
-    return 0;
-  }
-  const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
-  return computeCortinaDurationMs(track.duration_ms, startOffsetMs, endTrimMs, null);
-};
-
-const getScheduledTrackSequenceDurationMs = (durations: number[]) =>
-  (computeTrackStartOffsetsMs(durations, getGapBetweenTracks() * 1000)[durations.length - 1] ?? 0) +
-  (durations[durations.length - 1] ?? 0);
-
-const getTandaDurationMs = (tanda: TandaDraft) => {
-  const tracks = tanda.trackSlots.map((trackId) =>
-    trackId ? trackCache.get(trackId) ?? null : null,
-  );
-  const durationMs = getScheduledTrackSequenceDurationMs(
-    tracks.filter(Boolean).map(getEffectiveTrackDurationMs),
-  );
-  if (durationMs > 0) {
-    return durationMs;
-  }
-  const fallback =
-    typeof tanda.totalDurationMs === "number" && Number.isFinite(tanda.totalDurationMs)
-      ? Math.max(0, tanda.totalDurationMs)
-      : 0;
-  return fallback;
-};
-
-const buildPlaylistTimeline = () => {
-  const configuredCortinaMs = getCortinaDuration() * 1000 || 20_000;
-  const estimateCortinas = (index: number, playFinalToEnd = false) => {
-    if (!hasCortinasAt(index)) return [];
-    const tracks = getCortinaRowTracks(index);
-    if (!tracks.length) return [configuredCortinaMs];
-    return tracks.map((track, position) => {
-      const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
-      const cutoff = playFinalToEnd && position === tracks.length - 1
-        ? null
-        : configuredCortinaMs;
-      return track.duration_ms > 0
-        ? computeCortinaDurationMs(track.duration_ms, startOffsetMs, endTrimMs, cutoff)
-        : configuredCortinaMs;
-    });
-  };
-  const entries: (TimelineEntry & { lastTrackDurationMs: number; cortinaDurationsMs: number[] })[] = [];
-  playlistItems.forEach((item, index) => {
-    const tracks = resolvePlaylistTracks(item);
-    if (tracks.length === 0) return;
-    const trackDurationsMs = tracks.map((track) => getEffectiveTrackDurationMs(track));
-    entries.push({
-      index,
-      durationMs: getScheduledTrackSequenceDurationMs(trackDurationsMs),
-      trackDurationsMs,
-      lastTrackDurationMs: trackDurationsMs[trackDurationsMs.length - 1] ?? 0,
-      cortinaDurationsMs: estimateCortinas(index),
-    });
-  });
-  const timing = buildPlaylistTiming(entries, {
-    gapBetweenTracksMs: getGapBetweenTracks() * 1000,
-    gapBeforeTandaMs: getGapBeforeTanda() * 1000,
-    gapBeforeCortinaMs: getGapBeforeCortina() * 1000,
-    closingIndex: playlistItems.length,
-    closingDurationsMs: estimateCortinas(playlistItems.length, true),
-    leadingCortinaDurationsMs: estimateCortinas(0),
-  });
-  const indexToOffset = new Map<number, number>();
-  timing.offsets.forEach((offset, idx) => {
-    indexToOffset.set(entries[idx].index, offset);
-  });
-  return { entries, ...timing, indexToOffset };
-};
-
-const computeLiveBaseStartMs = (
-  timeline: ReturnType<typeof buildPlaylistTimeline>,
-  resumeState: PlaylistResumeState | null,
-) => {
-  if (appMode !== "live" || playlistPlayback.status !== "playing") {
-    return null;
-  }
-  if (timeline.entries.length === 0) {
-    return null;
-  }
-  let elapsedMs = 0;
-  if (resumeState) {
-    const entryIndex = timeline.entries.findIndex(
-      (entry) => entry.index === resumeState.itemIndex,
-    );
-    const entry = entryIndex >= 0 ? timeline.entries[entryIndex] : null;
-    const offsetMs =
-      entryIndex >= 0 ? timeline.offsets[entryIndex] ?? 0 : 0;
-    if (entry) {
-      const track = resolvePlaylistTracks(playlistItems[resumeState.itemIndex] ?? null)[resumeState.trackIndex] ?? null;
-      elapsedMs = computeElapsedMsForEntry({
-        offsetMs,
-        trackDurationsMs: entry.trackDurationsMs,
-        trackIndex: resumeState.trackIndex,
-        gapBetweenTracksMs: getGapBetweenTracks() * 1000,
-        progressMs: (resumeState.resumeTime ?? 0) * 1000 - getAdjustedTrimValues(track).startOffsetMs,
-      });
-    }
-  }
-  return Date.now() - elapsedMs;
-};
-
-const getLiveBaseStartMs = (
-  timeline: ReturnType<typeof buildPlaylistTimeline>,
-) => {
-  if (appMode !== "live" || playlistPlayback.status !== "playing") {
-    return null;
-  }
-  const elapsedMs = getLiveElapsedMs(timeline);
-  if (elapsedMs !== null) {
-    const recalibrated = Date.now() - elapsedMs;
-    playlistPlayback.liveBaseStartMs = recalibrated;
-    return recalibrated;
-  }
-  if (playlistPlayback.liveBaseStartMs) {
-    return playlistPlayback.liveBaseStartMs;
-  }
-  return null;
-};
-
-const getLiveElapsedMs = (timeline: ReturnType<typeof buildPlaylistTimeline>) => {
-  const { active, track } = playback.main;
-  if (!active || !track || active.paused || active.ended) return null;
-  const progressMs = Math.max(0, active.currentTime * 1000 - getAdjustedTrimValues(track).startOffsetMs);
-  if (cortinaPlaying && cortinaActiveIndex !== null) {
-    const offset = timeline.cortinaOffsets.get(cortinaActiveIndex)?.[cortinaActivePosition];
-    return playback.main.isCortinaPlayback && offset !== undefined &&
-      getCortinaRowTracks(cortinaActiveIndex)[cortinaActivePosition]?.id === track.id
-      ? offset + progressMs
-      : null;
-  }
-  if (playback.main.isCortinaPlayback || track.id !== playlistPlayback.activeTrackId) return null;
-  const entry = timeline.entries.find(({ index }) => index === playlistPlayback.currentIndex);
-  if (!entry) return null;
-  return computeElapsedMsForEntry({
-    offsetMs: timeline.indexToOffset.get(entry.index) ?? 0,
-    trackDurationsMs: entry.trackDurationsMs,
-    trackIndex: playlistPlayback.currentTrackIndex,
-    gapBetweenTracksMs: getGapBetweenTracks() * 1000,
-    progressMs,
-  });
-};
-
-const getPlaylistScheduledTimes = (timeline: ReturnType<typeof buildPlaylistTimeline>) => {
-  const baseStartMs = getLiveBaseStartMs(timeline);
-  const startMinutes = getPlaylistStartTimeMinutes();
-  const nowMs = Date.now();
-  const toMinutes = (offsetMs: number) => {
-    if (baseStartMs === null) return startMinutes + Math.ceil(offsetMs / 60000);
-    const eventMs = baseStartMs + offsetMs;
-    return getMinutesOfDayFromMs(eventMs + (eventMs > nowMs ? 59_999 : 0));
-  };
-  return {
-    startTimes: new Map([...timeline.indexToOffset].map(([index, offset]) => [index, toMinutes(offset)])),
-    cortinaStartTimes: new Map([...timeline.cortinaOffsets].map(([index, offsets]) => [
-      index, offsets.map(toMinutes),
-    ])),
-  };
-};
+const {
+  getAdjustedTrimValues,
+  getEffectiveTrackDurationMs,
+  getPlaylistScheduledTimes,
+  buildPlaylistTimeline,
+  getTandaDurationMs,
+  computeLiveBaseStartMs,
+  getLiveBaseStartMs,
+} = createPlaylistTimelineController({
+  get getTrimPaddingSeconds() { return getTrimPaddingSeconds; },
+  get getGapBetweenTracks() { return getGapBetweenTracks; },
+  get trackCache() { return trackCache; },
+  get getCortinaDuration() { return getCortinaDuration; },
+  get hasCortinasAt() { return hasCortinasAt; },
+  get getCortinaRowTracks() { return getCortinaRowTracks; },
+  get playlistItems() { return playlistItems; },
+  get resolvePlaylistTracks() { return resolvePlaylistTracks; },
+  get getGapBeforeTanda() { return getGapBeforeTanda; },
+  get getGapBeforeCortina() { return getGapBeforeCortina; },
+  get appMode() { return appMode; },
+  get playlistPlayback() { return playlistPlayback; },
+  get playback() { return playback; },
+  get cortinaPlaying() { return cortinaPlaying; },
+  get cortinaActiveIndex() { return cortinaActiveIndex; },
+  get cortinaActivePosition() { return cortinaActivePosition; },
+  get getPlaylistStartTimeMinutes() { return getPlaylistStartTimeMinutes; },
+});
 
 const validateTandaForSlot = (tanda: TandaDraft, slotIndex: number) => {
   const sequence = getPlaylistSequence();
@@ -2524,213 +2210,55 @@ const getLastTandaCountdownLabel = () => {
   });
 };
 
-const updateExternalDisplay = () => {
-  if (!window.tanda?.updateDisplay) {
-    return;
-  }
-  const setE2eDisplaySnapshot = (payload: DisplayUpdatePayload) => {
-    (
-      window as Window & {
-        __e2eDisplaySnapshot?: DisplayUpdatePayload;
-      }
-    ).__e2eDisplaySnapshot = payload;
-  };
-  const nextStyle = getNextTandaStyle();
-  const nextArtist = getNextTandaArtistSummary();
-  const isMarkedLast = isCurrentTandaMarkedLast();
-  const showFinalCortinaMessage = isFinalCortinaForMarkedLast(isMarkedLast, nextStyle);
-  const suppressPerformanceStopText = shouldSuppressPerformanceStopDisplayText();
-  const cortinaHeadline = isPerformanceStopFinalCortinaActive ||
-    (holdPerformanceStopDisplayBlankWhenIdle && isCurrentTandaMarkedPerformanceStop())
-    ? t("displaySpecialPerformance")
-    : showFinalCortinaMessage
-      ? t("displayNoMoreTandas")
-      : isCurrentTandaFinalLastCountdown() && !isMarkedLastFinalCortinaActive
-        ? t("displayLastTanda")
-        : t("cortinaRowLabel");
-  const cortinaSubline = showFinalCortinaMessage || suppressPerformanceStopText
-    ? ""
-    : nextStyle
-      ? t("displayNowTanda", { style: nextStyle, artist: nextArtist })
-      : "";
-  const active = resolveDisplayBoardPlayingState();
-  const showCortinaDisplay = cortinaDisplayPhase !== "none" ||
-    (!active && holdCortinaDisplayWhenIdle &&
-      (showFinalCortinaMessage || holdPerformanceStopDisplayBlankWhenIdle));
-  if (!active && !showCortinaDisplay) {
-    const payload: DisplayUpdatePayload = {
-      title: "",
-      artist: "",
-      singer: "",
-      progressText: "",
-      nextTandaHintText: "",
-      nextTandaText: "",
-      backgroundIntervalSec: getDisplayBackgroundIntervalSec(),
-      useBackgroundImages: getDisplayUseBackgroundImages(),
-      imageDimOpacity: getDisplayImageDimOpacity(),
-      fontScale: getDisplayFontScale(),
-      cortinaFontScale: getDisplayCortinaFontScale(),
-      edgePaddingVmin: getDisplayEdgePaddingVmin(),
-      autoFitText: getDisplayAutoFitText(),
-      mode: "normal",
-    };
-    setE2eDisplaySnapshot(payload);
-    const signature = JSON.stringify(payload);
-    if (signature === lastDisplayPayloadSignature) {
-      return;
-    }
-    lastDisplayPayloadSignature = signature;
-    displayLagScheduler.schedule(payload);
-    return;
-  }
-  if (showCortinaDisplay) {
-    holdCortinaDisplayWhenIdle = true;
-    const payload: DisplayUpdatePayload = {
-      title: cortinaHeadline,
-      artist: cortinaSubline,
-      singer: "",
-      progressText: "",
-      nextTandaHintText: "",
-      nextTandaText: "",
-      backgroundIntervalSec: getDisplayBackgroundIntervalSec(),
-      useBackgroundImages: getDisplayUseBackgroundImages(),
-      imageDimOpacity: getDisplayImageDimOpacity(),
-      fontScale: getDisplayFontScale(),
-      cortinaFontScale: getDisplayCortinaFontScale(),
-      edgePaddingVmin: getDisplayEdgePaddingVmin(),
-      autoFitText: getDisplayAutoFitText(),
-      mode: "cortina",
-    };
-    setE2eDisplaySnapshot(payload);
-    const signature = JSON.stringify(payload);
-    if (signature === lastDisplayPayloadSignature) {
-      return;
-    }
-    lastDisplayPayloadSignature = signature;
-    displayLagScheduler.schedule(payload);
-    return;
-  }
-  const track = active?.state.track ?? null;
-  if (!track) {
-    return;
-  }
-  holdCortinaDisplayWhenIdle = false;
-  const title = track?.title?.trim() || t("nowPlayingUnknown");
-  const artist = getDisplayTrackArtist(track);
-  const singer = getDisplayTrackSinger(track);
-  const payload: DisplayUpdatePayload = {
-    title,
-    artist,
-    singer,
-    progressText: getCurrentProgressText(),
-    nextTandaHintText: getLastTandaCountdownLabel(),
-    nextTandaText: getNextTandaLabel(),
-    backgroundIntervalSec: getDisplayBackgroundIntervalSec(),
-    useBackgroundImages: getDisplayUseBackgroundImages(),
-    imageDimOpacity: getDisplayImageDimOpacity(),
-    fontScale: getDisplayFontScale(),
-    cortinaFontScale: getDisplayCortinaFontScale(),
-    edgePaddingVmin: getDisplayEdgePaddingVmin(),
-    autoFitText: getDisplayAutoFitText(),
-    mode: "normal",
-  };
-  setE2eDisplaySnapshot(payload);
-  const signature = JSON.stringify(payload);
-  if (signature === lastDisplayPayloadSignature) {
-    return;
-  }
-  lastDisplayPayloadSignature = signature;
-  displayLagScheduler.schedule(payload);
-};
-
-const updateNowPlayingDisplay = () => {
-  bpmController?.permissionChanged();
-  if (!nowPlayingTrack || !nowPlayingTime || !nowPlayingSource) {
-    return;
-  }
-  const active = resolveNowPlayingState();
-  if (!active) {
-    nowPlayingTrack.textContent = t("nowPlayingIdle");
-    nowPlayingSource.textContent = t("nowPlayingMain");
-    nowPlayingTime.textContent = t("nowPlayingTime", {
-      current: formatTime(0),
-      duration: formatTime(0),
-    });
-    void updateWaveformSource(null);
-    waveformWidgets.forEach((widget) => {
-      if (widget.progress) {
-        widget.progress.style.width = "0%";
-      }
-      if (widget.playhead) {
-        widget.playhead.style.left = "0%";
-      }
-    });
-    updatePlayingIndicators();
-    updateHeadphoneButtonIndicators();
-    updatePlaylistControls();
-    renderNowPlayingDynamicsControl();
-    updateExternalDisplay();
-    return;
-  }
-
-  const { channel, state } = active;
-  const track = state.track;
-  const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track ?? null);
-  const baseDurationMs = track?.duration_ms ?? 0;
-  const audioDurationSeconds = Number.isFinite(state.active?.duration ?? NaN)
-    ? state.active?.duration ?? 0
-    : 0;
-  const baseDurationSeconds = resolveBaseDurationSeconds({
-    audioDurationSeconds,
-    baseDurationMs,
-  });
-  const effectiveDurationSeconds = resolveEffectiveDurationSeconds({
-    baseDurationSeconds,
-    startOffsetMs,
-    endTrimMs,
-  });
-  const cortinaDisplayDurationSeconds = resolveDisplayDurationSeconds({
-    effectiveDurationSeconds,
-    cortinaPlaying,
-    cortinaAllowFull,
-    hasTrack: Boolean(track),
-    channel,
-    cortinaDurationSeconds: getCortinaDuration(),
-  });
-  const clampedCurrent = resolveClampedCurrentSeconds({
-    currentTimeSeconds: state.active?.currentTime ?? 0,
-    startOffsetMs,
-    displayDurationSeconds: cortinaDisplayDurationSeconds,
-  });
-
-  nowPlayingTrack.textContent = resolveNowPlayingTrackLabel(track);
-  nowPlayingSource.textContent =
-    channel === "headphone"
-      ? t("nowPlayingHeadphone")
-      : t("nowPlayingMain");
-  nowPlayingTime.textContent = t("nowPlayingTime", {
-    current: formatTime(clampedCurrent),
-    duration: formatTime(cortinaDisplayDurationSeconds),
-  });
-  const progress = resolveProgressRatio({
-    currentTimeSeconds: Math.max(0, state.active?.currentTime ?? 0),
-    durationSeconds: baseDurationSeconds,
-  });
-  waveformWidgets.forEach((widget) => {
-    if (widget.progress) {
-      widget.progress.style.width = `${Math.min(100, Math.max(0, progress * 100))}%`;
-    }
-    if (widget.playhead) {
-      widget.playhead.style.left = `${Math.min(100, Math.max(0, progress * 100))}%`;
-    }
-  });
-  void updateWaveformSource(track?.id ?? null);
-  updatePlayingIndicators();
-  updateHeadphoneButtonIndicators();
-  updatePlaylistControls();
-  renderNowPlayingDynamicsControl();
-  updateExternalDisplay();
-};
+const { updateNowPlayingDisplay, updateExternalDisplay } = createNowPlayingDisplayController({
+  get getNextTandaStyle() { return getNextTandaStyle; },
+  get getNextTandaArtistSummary() { return getNextTandaArtistSummary; },
+  get isCurrentTandaMarkedLast() { return isCurrentTandaMarkedLast; },
+  get isFinalCortinaForMarkedLast() { return isFinalCortinaForMarkedLast; },
+  get shouldSuppressPerformanceStopDisplayText() { return shouldSuppressPerformanceStopDisplayText; },
+  get isPerformanceStopFinalCortinaActive() { return isPerformanceStopFinalCortinaActive; },
+  get holdPerformanceStopDisplayBlankWhenIdle() { return holdPerformanceStopDisplayBlankWhenIdle; },
+  get isCurrentTandaMarkedPerformanceStop() { return isCurrentTandaMarkedPerformanceStop; },
+  get t() { return t; },
+  get isCurrentTandaFinalLastCountdown() { return isCurrentTandaFinalLastCountdown; },
+  get isMarkedLastFinalCortinaActive() { return isMarkedLastFinalCortinaActive; },
+  get resolveDisplayBoardPlayingState() { return resolveDisplayBoardPlayingState; },
+  get cortinaDisplayPhase() { return cortinaDisplayPhase; },
+  get holdCortinaDisplayWhenIdle() { return holdCortinaDisplayWhenIdle; },
+  set holdCortinaDisplayWhenIdle(value) { holdCortinaDisplayWhenIdle = value; },
+  get getDisplayBackgroundIntervalSec() { return getDisplayBackgroundIntervalSec; },
+  get getDisplayUseBackgroundImages() { return getDisplayUseBackgroundImages; },
+  get getDisplayImageDimOpacity() { return getDisplayImageDimOpacity; },
+  get getDisplayFontScale() { return getDisplayFontScale; },
+  get getDisplayCortinaFontScale() { return getDisplayCortinaFontScale; },
+  get getDisplayEdgePaddingVmin() { return getDisplayEdgePaddingVmin; },
+  get getDisplayAutoFitText() { return getDisplayAutoFitText; },
+  get lastDisplayPayloadSignature() { return lastDisplayPayloadSignature; },
+  set lastDisplayPayloadSignature(value) { lastDisplayPayloadSignature = value; },
+  get displayLagScheduler() { return displayLagScheduler; },
+  get getDisplayTrackArtist() { return getDisplayTrackArtist; },
+  get getDisplayTrackSinger() { return getDisplayTrackSinger; },
+  get getCurrentProgressText() { return getCurrentProgressText; },
+  get getLastTandaCountdownLabel() { return getLastTandaCountdownLabel; },
+  get getNextTandaLabel() { return getNextTandaLabel; },
+  get bpmController() { return bpmController; },
+  get nowPlayingTrack() { return nowPlayingTrack; },
+  get nowPlayingTime() { return nowPlayingTime; },
+  get nowPlayingSource() { return nowPlayingSource; },
+  get resolveNowPlayingState() { return resolveNowPlayingState; },
+  get formatTime() { return formatTime; },
+  get updateWaveformSource() { return updateWaveformSource; },
+  get waveformWidgets() { return waveformWidgets; },
+  get updatePlayingIndicators() { return updatePlayingIndicators; },
+  get updateHeadphoneButtonIndicators() { return updateHeadphoneButtonIndicators; },
+  get updatePlaylistControls() { return updatePlaylistControls; },
+  get renderNowPlayingDynamicsControl() { return renderNowPlayingDynamicsControl; },
+  get getAdjustedTrimValues() { return getAdjustedTrimValues; },
+  get cortinaPlaying() { return cortinaPlaying; },
+  get cortinaAllowFull() { return cortinaAllowFull; },
+  get getCortinaDuration() { return getCortinaDuration; },
+  get resolveNowPlayingTrackLabel() { return resolveNowPlayingTrackLabel; },
+});
 
 const seekToWaveformPosition = (
   event: MouseEvent,
@@ -2770,370 +2298,68 @@ const seekToWaveformPosition = (
   updateNowPlayingDisplay();
 };
 
-const handleTandaAction = async (event: Event) => {
-  const target = event.target as HTMLElement;
-  const button = target.closest<HTMLButtonElement>("button[data-action]");
-  if (!button) {
-    return;
-  }
-  const action = button.dataset.action;
-  const tandaId =
-    button.dataset.tandaId ??
-    target.closest<HTMLElement>(".tanda-card")?.dataset.tandaId ??
-    target.closest<HTMLElement>(".tanda-track-row")?.dataset.tandaId;
-  if (!action || !tandaId) {
-    return;
-  }
-  if (action === "tanda-track-menu") {
-    const row = button.closest<HTMLElement>(".tanda-track-row");
-    if (!row) return;
-    const wasOpen = row.classList.contains("track-menu-open");
-    closeDetailMenus();
-    row.classList.toggle("track-menu-open", !wasOpen);
-    return;
-  }
-  const resolved = resolveTandaDraft(tandaId);
-  if (!resolved) {
-    return;
-  }
-  ensureTandaDraft(resolved);
-  const tanda = resolved;
-  const liveEdit = liveTandaEdit?.original.id === tandaId ? liveTandaEdit : null;
-  const rejectsLiveEdit = () => {
-    if (!liveEdit) return false;
-    const edited = tanda.trackSlots.filter(Boolean);
-    const original = liveEdit.original.trackSlots.filter(Boolean);
-    if (!original.slice(0, liveEdit.startedThrough + 1).some((id, i) => edited[i] !== id)) {
-      return false;
-    }
-    void showConfirmModal(t("liveTandaEditTooLate"));
-    return true;
-  };
-  const commitsEdit = action === "tanda-save" || action === "tanda-done";
-  if (liveEdit && action === "tanda-delete") return;
-  if (commitsEdit && rejectsLiveEdit()) return;
-  if (isTandaLocked(tandaId) && !(liveEdit && commitsEdit)) {
-    setStatus(t("statusTandaLocked"));
-    return;
-  }
-  const tandaTrackRow = button.closest<HTMLElement>(".tanda-track-row");
-  const tandaSlotIndex = tandaTrackRow?.dataset.slotIndex
-    ? Number.parseInt(tandaTrackRow.dataset.slotIndex, 10)
-    : -1;
-  if (
-    tandaEditorHostTab === "playlist-tab" &&
-    playlistOpenTandaIndex !== null &&
-    tandaSlotIndex >= 0 &&
-    isPlaylistTandaSlotLocked(playlistOpenTandaIndex, tandaSlotIndex)
-  ) {
-    setStatus(t("statusPlaylistLocked"));
-    return;
-  }
-  if (action === "tanda-fill-playlist") {
-    await fillPlaylistTanda(tanda);
-    return;
-  }
-  if (action === "tanda-edit") {
-    setActiveTanda(tanda.id);
-    activateRightTab("tanda-designer-tab");
-    renderTandaDesigner();
-    return;
-  }
-  if (action === "tanda-edit-track") {
-    const trackId = target
-      .closest<HTMLElement>(".tanda-track-row")
-      ?.dataset.trackId;
-    if (trackId) {
-      openTrackEditor(trackId);
-    }
-    return;
-  }
-  if (action === "tanda-search-track" || action === "tanda-find-track-tandas") {
-    const trackId = target
-      .closest<HTMLElement>(".tanda-track-row")
-      ?.dataset.trackId;
-    const track = trackId ? trackCache.get(trackId) : null;
-    if (track) {
-      if (action === "tanda-search-track") {
-        runSearchForTrack(track);
-      } else {
-        await runFindTandasForTrack(track);
-      }
-    }
-    closeDetailMenus();
-    return;
-  }
-  if (action === "tanda-add-slot") {
-    tanda.trackSlots.push(null);
-    renderTandaDesigner();
-    return;
-  }
-  if (action === "tanda-save") {
-    if (!window.tanda) {
-      return;
-    }
-    const minSize = getDefaultTandaSize();
-    const cleanedSlots = tanda.trackSlots.filter(
-      (trackId) => trackId !== null,
-    );
-    if (cleanedSlots.length < minSize) {
-      const confirmed = await showConfirmModal(
-        t("confirmTandaTooSmall", {
-          count: cleanedSlots.length,
-          min: minSize,
-        }),
-      );
-      if (!confirmed) {
-        return;
-      }
-    }
-    const totalDurationMs = cleanedSlots.reduce((sum, trackId) => {
-      if (!trackId) {
-        return sum;
-      }
-      return sum + getEffectiveTrackDurationMs(trackCache.get(trackId) ?? null);
-    }, 0);
-    const instrumental = deriveInstrumental(
-      cleanedSlots.map((trackId) =>
-        trackId ? trackCache.get(trackId) ?? null : null,
-      ),
-    );
-    const hostedPlaylistItem = playlistOpenTandaIndex !== null
-      ? playlistItems[playlistOpenTandaIndex]
-      : null;
-    const isHostedPlaylistDraft =
-      tandaEditorHostTab === "playlist-tab" &&
-      hostedPlaylistItem?.kind === "tanda" &&
-      hostedPlaylistItem.tandaId === tanda.id;
-    const wasPlaylistVariant =
-      tanda.playlistUnsaved === true &&
-      (tanda.origin === "playlist" || isHostedPlaylistDraft);
-    const existingId = wasPlaylistVariant ? tanda.masterTandaId ?? tanda.id : tanda.id;
-    const [persistedMaster] = await window.tanda.getTandasByIds([existingId]);
-    let savedId = existingId;
-    if (persistedMaster && !tandaContentsMatch({ ...tanda, trackSlots: cleanedSlots }, {
-      name: persistedMaster.name,
-      styles: persistedMaster.styles,
-      rating: persistedMaster.rating,
-      trackSlots: persistedMaster.track_slots,
-    })) {
-      const choice = await showTandaSaveChoiceModal();
-      if (!choice) return;
-      if (choice === "new") savedId = crypto.randomUUID();
-    }
-    if ((liveEdit && liveTandaEdit !== liveEdit) || rejectsLiveEdit()) return;
-    const saved = await window.tanda.saveTanda({
-      id: savedId,
-      name: tanda.name,
-      styles: tanda.styles,
-      rating: tanda.rating,
-      instrumental,
-      total_duration_ms: totalDurationMs,
-      track_slots: cleanedSlots,
-    });
-    if (liveTandaEdit === liveEdit) liveTandaEdit = null;
-    invalidateTrackTandaUsage();
-    upsertTandaCache(saved);
-    if (wasPlaylistVariant) {
-      playlistItems = playlistItems.map((item) =>
-        item?.kind === "tanda" && item.tandaId === tanda.id
-          ? { ...item, tandaId: saved.id }
-          : item,
-      );
-      if (isHostedPlaylistDraft && playlistOpenTandaIndex !== null) {
-        const current = playlistItems[playlistOpenTandaIndex];
-        if (current?.kind === "tanda") {
-          playlistItems[playlistOpenTandaIndex] = {
-            ...current,
-            tandaId: saved.id,
-          };
-        }
-      }
-      if (tanda.id !== saved.id) {
-        tandaCache.delete(tanda.id);
-      }
-    }
-    tandaDrafts = tandaDrafts.filter((item) => item.id !== tanda.id);
-    const fresh = createEmptyTanda();
-    tandaDrafts = [fresh, ...tandaDrafts];
-    selectedTandaId = fresh.id;
-    setStatus(t("statusTandaSaved"));
-    renderTandaDesigner();
-    renderPlaylist();
-    await refreshNewCollectionTracks();
-    await renderClipboard();
-    await refreshSearch();
-    return;
-  }
-  if (action === "tanda-done") {
-    if (liveTandaEdit === liveEdit) liveTandaEdit = null;
-    finalizeTandaDraft(tanda, tandaEditorReturnTab);
-    tandaEditorReturnTab = null;
-    if (tandaEditorHostTab === "playlist-tab") {
-      clearPlaylistOpenTanda();
-      renderPlaylist();
-      renderTandaDesigner();
-    }
-    return;
-  }
-  if (action === "tanda-delete") {
-    const wasPlaylistHosted = tandaEditorHostTab === "playlist-tab";
-    const savedTandaId = getSavedTandaId(tanda, persistedTandaIds);
-    if (wasPlaylistHosted) {
-      const choice = await showPlaylistTandaDeleteModal(savedTandaId !== null);
-      if (!choice) return;
-      if (choice === "remove") {
-        const openIndex = playlistOpenTandaIndex;
-        if (openIndex !== null && playlistItems[openIndex]?.kind === "tanda") {
-          playlistItems[openIndex] = null;
-          normalizePlaylist();
-          clearPlaylistTarget();
-        }
-        if (tanda.playlistUnsaved) {
-          tandaCache.delete(tanda.id);
-          tandaDrafts = tandaDrafts.filter((item) => item.id !== tanda.id);
-        }
-        clearPlaylistOpenTanda();
-        activateRightTab("playlist-tab");
-        setStatus(t("statusTandaRemovedFromPlaylist"));
-        renderTandaDesigner();
-        renderPlaylist();
-        return;
-      }
-    } else {
-      const confirmed = await showConfirmModal(t("confirmDeleteTanda"));
-      if (!confirmed) return;
-    }
-    const databaseTandaId = savedTandaId ?? tandaId;
-    if (window.tanda && savedTandaId) {
-      await window.tanda.deleteTanda(databaseTandaId);
-      invalidateTrackTandaUsage();
-    }
-    const removedFromPlaylist = playlistItems.reduce((count, item, index) => {
-      if (item?.kind !== "tanda") {
-        return count;
-      }
-      if (!belongsToSavedTanda(resolveTandaDraft(item.tandaId), item.tandaId, databaseTandaId)) {
-        return count;
-      }
-      playlistItems[index] = null;
-      return count + 1;
-    }, 0);
-    if (removedFromPlaylist > 0) {
-      normalizePlaylist();
-      clearPlaylistTarget();
-      if (playlistOpenTandaIndex !== null) {
-        const openItem = playlistItems[playlistOpenTandaIndex];
-        if (!openItem || openItem.kind !== "tanda" || openItem.tandaId === tandaId) {
-          clearPlaylistOpenTanda();
-        }
-      }
-    }
-    clipboardCollections.forEach((collection) => {
-      collection.tandaIds = collection.tandaIds.filter((id) => id !== databaseTandaId);
-    });
-    if (selectedClipboardTandaId === databaseTandaId) {
-      selectedClipboardTandaId = null;
-    }
-    saveClipboardCollections();
-    tandaCache.delete(databaseTandaId);
-    tandaCache.delete(tandaId);
-    persistedTandaIds.delete(databaseTandaId);
-    persistedTandaIds.delete(tandaId);
-    tandaDrafts = tandaDrafts.filter((item) =>
-      item.id !== tandaId && item.id !== databaseTandaId && item.masterTandaId !== databaseTandaId
-    );
-    if (selectedTandaId === tandaId || selectedTandaId === databaseTandaId) {
-      selectedTandaId = tandaDrafts[0]?.id ?? null;
-    }
-    setStatus(t("statusTandaDeleted"));
-    if (wasPlaylistHosted) {
-      clearPlaylistOpenTanda();
-      activateRightTab("playlist-tab");
-    }
-    renderTandaDesigner();
-    renderPlaylist();
-    renderClipboardCollections();
-    renderClipboard();
-    await refreshNewCollectionTracks();
-    await refreshSearch();
-    return;
-  }
-  if (action === "tanda-clip") {
-    ensureTandaDraft(tanda);
-    addTandaToClipboard(tanda.id);
-    setStatus(t("statusTandaSentToClipboard"));
-    return;
-  }
-  if (action === "tanda-playlist") {
-    const playlistCopy = cloneTandaWithNewId(tanda, "playlist");
-    playlistCopy.masterTandaId =
-      tanda.masterTandaId ?? (tandaCache.has(tanda.id) ? tanda.id : null);
-    playlistCopy.playlistUnsaved = true;
-    ensureTandaDraft(playlistCopy, "playlist");
-    addTandaToPlaylist(playlistCopy.id, playlistCopy);
-    return;
-  }
-  const slotIndexRaw = target.closest<HTMLElement>(".tanda-track-row")
-    ?.dataset.slotIndex;
-  const slotIndex = slotIndexRaw ? Number.parseInt(slotIndexRaw, 10) : -1;
-  if (slotIndex < 0) {
-    return;
-  }
-  if (action === "tanda-up" && slotIndex > 0) {
-    [tanda.trackSlots[slotIndex - 1], tanda.trackSlots[slotIndex]] = [
-      tanda.trackSlots[slotIndex],
-      tanda.trackSlots[slotIndex - 1],
-    ];
-    renderTandaDesigner();
-    return;
-  }
-  if (action === "tanda-down" && slotIndex < tanda.trackSlots.length - 1) {
-    [tanda.trackSlots[slotIndex + 1], tanda.trackSlots[slotIndex]] = [
-      tanda.trackSlots[slotIndex],
-      tanda.trackSlots[slotIndex + 1],
-    ];
-    renderTandaDesigner();
-    return;
-  }
-  if (action === "tanda-remove" || action === "tanda-discard-track") {
-    const trackId = tanda.trackSlots[slotIndex];
-    if (trackId && action === "tanda-remove") {
-      const track = trackCache.get(trackId);
-      if (track) {
-        addTrackToClipboard(track);
-      }
-    }
-    tanda.trackSlots[slotIndex] = null;
-    if (trackId && tanda.manualTrackIds?.includes(trackId)) {
-      tanda.manualTrackIds = tanda.manualTrackIds.filter((id) => id !== trackId);
-      tanda.triedGeneratedCombinations = [];
-    }
-    if (trackId && tanda.generatedTrackIds?.includes(trackId)) {
-      tanda.generatedTrackIds = tanda.generatedTrackIds.filter((id) => id !== trackId);
-    }
-    const tracks = tanda.trackSlots.map((id) =>
-      id ? trackCache.get(id) ?? null : null,
-    );
-    const derivedStyles = collectStylesFromTracks(tracks, availableStyles);
-    const normalizedExisting = tanda.styles
-      .map((style) => normalizeStyleName(style))
-      .map((normalized) =>
-        availableStyles.find(
-          (style) => normalizeStyleName(style) === normalized,
-        ),
-      )
-      .filter(Boolean) as string[];
-    tanda.styles = Array.from(new Set([...normalizedExisting, ...derivedStyles]));
-    if (selectedTandaId === tanda.id) {
-      selectedStyles = toBaseStyleFilters(tanda.styles);
-      loadStyles();
-      updateSearchTabVisibility();
-      refreshSearch();
-    }
-    renderTandaDesigner();
-  }
-};
+const { handleTandaAction } = createTandaEditActions({
+  get closeDetailMenus() { return closeDetailMenus; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get ensureTandaDraft() { return ensureTandaDraft; },
+  get liveTandaEdit() { return liveTandaEdit; },
+  set liveTandaEdit(value) { liveTandaEdit = value; },
+  get showConfirmModal() { return showConfirmModal; },
+  get t() { return t; },
+  get isTandaLocked() { return isTandaLocked; },
+  get setStatus() { return setStatus; },
+  get tandaEditorHostTab() { return tandaEditorHostTab; },
+  get playlistOpenTandaIndex() { return playlistOpenTandaIndex; },
+  get isPlaylistTandaSlotLocked() { return isPlaylistTandaSlotLocked; },
+  get fillPlaylistTanda() { return fillPlaylistTanda; },
+  get setActiveTanda() { return setActiveTanda; },
+  get activateRightTab() { return activateRightTab; },
+  get renderTandaDesigner() { return renderTandaDesigner; },
+  get openTrackEditor() { return openTrackEditor; },
+  get trackCache() { return trackCache; },
+  get runSearchForTrack() { return runSearchForTrack; },
+  get runFindTandasForTrack() { return runFindTandasForTrack; },
+  get getDefaultTandaSize() { return getDefaultTandaSize; },
+  get getEffectiveTrackDurationMs() { return getEffectiveTrackDurationMs; },
+  get playlistItems() { return playlistItems; },
+  set playlistItems(value) { playlistItems = value; },
+  get showTandaSaveChoiceModal() { return showTandaSaveChoiceModal; },
+  get invalidateTrackTandaUsage() { return invalidateTrackTandaUsage; },
+  get upsertTandaCache() { return upsertTandaCache; },
+  get tandaCache() { return tandaCache; },
+  get tandaDrafts() { return tandaDrafts; },
+  set tandaDrafts(value) { tandaDrafts = value; },
+  get createEmptyTanda() { return createEmptyTanda; },
+  get selectedTandaId() { return selectedTandaId; },
+  set selectedTandaId(value) { selectedTandaId = value; },
+  get renderPlaylist() { return renderPlaylist; },
+  get refreshNewCollectionTracks() { return refreshNewCollectionTracks; },
+  get renderClipboard() { return renderClipboard; },
+  get refreshSearch() { return refreshSearch; },
+  get finalizeTandaDraft() { return finalizeTandaDraft; },
+  get tandaEditorReturnTab() { return tandaEditorReturnTab; },
+  set tandaEditorReturnTab(value) { tandaEditorReturnTab = value; },
+  get clearPlaylistOpenTanda() { return clearPlaylistOpenTanda; },
+  get persistedTandaIds() { return persistedTandaIds; },
+  get showPlaylistTandaDeleteModal() { return showPlaylistTandaDeleteModal; },
+  get normalizePlaylist() { return normalizePlaylist; },
+  get clearPlaylistTarget() { return clearPlaylistTarget; },
+  get clipboardCollections() { return clipboardCollections; },
+  get selectedClipboardTandaId() { return selectedClipboardTandaId; },
+  set selectedClipboardTandaId(value) { selectedClipboardTandaId = value; },
+  get saveClipboardCollections() { return saveClipboardCollections; },
+  get renderClipboardCollections() { return renderClipboardCollections; },
+  get addTandaToClipboard() { return addTandaToClipboard; },
+  get cloneTandaWithNewId() { return cloneTandaWithNewId; },
+  get addTandaToPlaylist() { return addTandaToPlaylist; },
+  get addTrackToClipboard() { return addTrackToClipboard; },
+  get availableStyles() { return availableStyles; },
+  get selectedStyles() { return selectedStyles; },
+  set selectedStyles(value) { selectedStyles = value; },
+  get toBaseStyleFilters() { return toBaseStyleFilters; },
+  get loadStyles() { return loadStyles; },
+  get updateSearchTabVisibility() { return updateSearchTabVisibility; },
+});
 
 const loadTandaDrafts = async () => {
   const playlistDrafts = tandaDrafts.filter((item) => item.origin === "playlist");
@@ -3217,435 +2443,40 @@ const fadeBetween = (
   });
 };
 
-type OutputRoutingResult = {
-  requestedDeviceId: string | null;
-  appliedDeviceId: string | null;
-  method: "default" | "setSinkId" | "selectAudioOutput" | "unsupported" | "failed";
-  error: string | null;
-  attemptedDeviceIds: string[];
-};
-
-const applyOutputDevice = async (
-  element: HTMLAudioElement,
-  deviceId: string | null,
-): Promise<OutputRoutingResult> => {
-  if (!deviceId) {
-    return {
-      requestedDeviceId: null,
-      appliedDeviceId: null,
-      method: "default",
-      error: null,
-      attemptedDeviceIds: [],
-    };
-  }
-  const setSink = element.setSinkId as
-    | ((sinkId: string) => Promise<void>)
-    | undefined;
-  if (!setSink) {
-    const message = "setSinkId unsupported";
-    setStatus(t("outputSelectionFailedDetail", { message }));
-    return {
-      requestedDeviceId: deviceId,
-      appliedDeviceId: null,
-      method: "unsupported",
-      error: message,
-      attemptedDeviceIds: [deviceId],
-    };
-  }
-  try {
-    const candidateIds = Array.from(
-      new Set([
-        deviceId,
-        ...(audioOutputRouteCandidates.get(deviceId) ?? []),
-      ]),
-    );
-    const attemptedDeviceIds: string[] = [];
-    const orderedCandidates = Array.from(new Set(candidateIds));
-    const wait = (ms: number) =>
-      new Promise<void>((resolve) => {
-        window.setTimeout(() => resolve(), ms);
-      });
-    let lastSetSinkMessage: string | null = null;
-    for (const candidateId of orderedCandidates) {
-      attemptedDeviceIds.push(candidateId);
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        try {
-          await setSink.call(element, candidateId);
-          return {
-            requestedDeviceId: deviceId,
-            appliedDeviceId: candidateId,
-            method: "setSinkId",
-            error: null,
-            attemptedDeviceIds,
-          };
-        } catch (error) {
-          lastSetSinkMessage =
-            error instanceof Error ? error.message : String(error);
-          if (attempt < 2) {
-            await wait(120);
-          }
-        }
-      }
-    }
-    const setSinkMessage = lastSetSinkMessage ?? "setSinkId failed";
-    setStatus(t("outputSelectionFailedDetail", { message: setSinkMessage }));
-    return {
-      requestedDeviceId: deviceId,
-      appliedDeviceId: null,
-      method: "failed",
-      error: setSinkMessage,
-      attemptedDeviceIds,
-    };
-  } catch {
-    return {
-      requestedDeviceId: deviceId,
-      appliedDeviceId: null,
-      method: "failed",
-      error: "setSinkId failed",
-      attemptedDeviceIds: [deviceId],
-    };
-  }
-};
-
-const resolveOutputDeviceIdForChannel = (
-  channel: OutputChannel,
-): string | null => {
-  const selectedId =
-    channel === "main"
-      ? mainOutputSelect?.value ?? null
-      : headphoneOutputSelect?.value ?? null;
-  const rawId =
-    channel === "main"
-      ? localStorage.getItem("tanda-main-output")
-      : localStorage.getItem("tanda-headphone-output");
-  const rawLabel =
-    channel === "main"
-      ? localStorage.getItem("tanda-main-output-label")
-      : localStorage.getItem("tanda-headphone-output-label");
-  const rawGroup =
-    channel === "main"
-      ? localStorage.getItem("tanda-main-output-group")
-      : localStorage.getItem("tanda-headphone-output-group");
-  const resolved = resolveRequestedOutputDeviceId(audioOutputs, {
-    selectedId,
-    storedId: rawId,
-    storedLabel: rawLabel,
-    storedGroup: rawGroup,
-  });
-  if (resolved) {
-    persistOutputDeviceSelection(channel, resolved);
-  }
-  return resolved;
-};
-
-const getOutputChannelLabel = (channel: OutputChannel) =>
-  channel === "headphone" ? t("nowPlayingHeadphone") : t("nowPlayingMain");
-
-let calibrationAudio: HTMLAudioElement | null = null;
-let calibrationAudioUrl: string | null = null;
-const calibrationFlashTimers = new Set<number>();
-
-const clearCalibrationFlashTimers = () => {
-  calibrationFlashTimers.forEach((timer) => window.clearTimeout(timer));
-  calibrationFlashTimers.clear();
-  displayLagFlash?.classList.remove("active");
-};
-
-const pulseAvLagCalibration = () => {
-  if (!calibrationAudio || !displayLagFlash) {
-    return;
-  }
-  calibrationAudio.currentTime = 0;
-  void calibrationAudio.play().catch(() => {
-    if (displayLagStatus) {
-      displayLagStatus.textContent = t("displayAvLagPlaybackError");
-    }
-  });
-  const flashTimer = window.setTimeout(() => {
-    calibrationFlashTimers.delete(flashTimer);
-    displayLagFlash.classList.add("active");
-    const offTimer = window.setTimeout(() => {
-      calibrationFlashTimers.delete(offTimer);
-      displayLagFlash.classList.remove("active");
-    }, 140);
-    calibrationFlashTimers.add(offTimer);
-  }, getDisplayLagSeconds() * 1000);
-  calibrationFlashTimers.add(flashTimer);
-};
-
-const avLagCalibrationLoop = createCalibrationPulseLoop(pulseAvLagCalibration);
-
-const setAvLagCalibrationRunningUi = (running: boolean) => {
-  if (displayLagToggle) {
-    displayLagToggle.textContent = t(running ? "displayAvLagStop" : "displayAvLagStart");
-    displayLagToggle.dataset.running = running ? "true" : "false";
-  }
-  if (displayLagStatus) {
-    displayLagStatus.textContent = t(running ? "displayAvLagRunning" : "displayAvLagStopped");
-  }
-};
-
-const stopAvLagCalibration = () => {
-  avLagCalibrationLoop.stop();
-  calibrationAudio?.pause();
-  clearCalibrationFlashTimers();
-  setAvLagCalibrationRunningUi(false);
-};
-
-const closeAvLagCalibration = () => {
-  stopAvLagCalibration();
-  displayLagModal?.classList.remove("open");
-  displayLagModal?.setAttribute("aria-hidden", "true");
-};
-
-const openAvLagCalibration = () => {
-  const value = getDisplayLagSeconds().toFixed(3);
-  if (displayLagModalInput) {
-    displayLagModalInput.value = value;
-  }
-  if (displayLagModalValue) {
-    displayLagModalValue.value = value;
-    displayLagModalValue.textContent = value;
-  }
-  setAvLagCalibrationRunningUi(false);
-  displayLagModal?.classList.add("open");
-  displayLagModal?.setAttribute("aria-hidden", "false");
-};
-
-const startAvLagCalibration = async () => {
-  if (!calibrationAudio) {
-    calibrationAudioUrl = URL.createObjectURL(createCalibrationClickWav());
-    calibrationAudio = new Audio(calibrationAudioUrl);
-    calibrationAudio.preload = "auto";
-    calibrationAudio.load();
-  }
-  const requestedOutputDeviceId = resolveOutputDeviceIdForChannel("main");
-  const routing = await applyOutputDevice(calibrationAudio, requestedOutputDeviceId);
-  if (routing.method === "failed" || routing.method === "unsupported") {
-    if (displayLagStatus) {
-      displayLagStatus.textContent = t("displayAvLagRoutingError");
-    }
-    return;
-  }
-  if (calibrationAudio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-    await new Promise<void>((resolve, reject) => {
-      let timeout = 0;
-      const ready = () => {
-        cleanup();
-        resolve();
-      };
-      const failed = () => {
-        cleanup();
-        reject(new Error("Calibration audio failed to load"));
-      };
-      const cleanup = () => {
-        window.clearTimeout(timeout);
-        calibrationAudio?.removeEventListener("loadeddata", ready);
-        calibrationAudio?.removeEventListener("error", failed);
-      };
-      calibrationAudio?.addEventListener("loadeddata", ready, { once: true });
-      calibrationAudio?.addEventListener("error", failed, { once: true });
-      timeout = window.setTimeout(failed, 2000);
-    }).catch(() => undefined);
-  }
-  if (calibrationAudio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-    if (displayLagStatus) {
-      displayLagStatus.textContent = t("displayAvLagPlaybackError");
-    }
-    return;
-  }
-  avLagCalibrationLoop.start();
-  setAvLagCalibrationRunningUi(true);
-};
-
-const getOutputDeviceLabel = (deviceId: string | null) => {
-  if (!deviceId || deviceId === DEFAULT_OUTPUT_ID) {
-    return t("outputDefault");
-  }
-  return (
-    audioOutputs.find((output) => output.deviceId === deviceId)?.label ??
-    deviceId
-  );
-};
-
-const getOutputDeviceById = (deviceId: string | null) => {
-  if (!deviceId || deviceId === DEFAULT_OUTPUT_ID) {
-    return null;
-  }
-  return audioOutputs.find((output) => output.deviceId === deviceId) ?? null;
-};
-
-const getOutputChannelStorageSnapshot = (channel: OutputChannel) => ({
-  selectedOutputDeviceId:
-    channel === "main"
-      ? mainOutputSelect?.value ?? null
-      : headphoneOutputSelect?.value ?? null,
-  storedOutputDeviceId:
-    channel === "main"
-      ? localStorage.getItem("tanda-main-output")
-      : localStorage.getItem("tanda-headphone-output"),
-  storedOutputDeviceLabel:
-    channel === "main"
-      ? localStorage.getItem("tanda-main-output-label")
-      : localStorage.getItem("tanda-headphone-output-label"),
-  storedOutputDeviceGroup:
-    channel === "main"
-      ? localStorage.getItem("tanda-main-output-group")
-      : localStorage.getItem("tanda-headphone-output-group"),
+const {
+  logPlaybackDiagnostic,
+  applyOutputDevice,
+  resolveOutputDeviceIdForChannel,
+  notifyLighting,
+  notifyLightingPlayback,
+  buildOutputDiagnostics,
+  formatOutputRoutingFailure,
+  persistOutputDeviceSelection,
+  closeAvLagCalibration,
+  clearCalibrationFlashTimers,
+  verifyOutputSelection,
+  openAvLagCalibration,
+  avLagCalibrationLoop,
+  stopAvLagCalibration,
+  startAvLagCalibration,
+} = createAudioOutputRouting({
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get audioOutputRouteCandidates() { return audioOutputRouteCandidates; },
+  get mainOutputSelect() { return mainOutputSelect; },
+  get headphoneOutputSelect() { return headphoneOutputSelect; },
+  get audioOutputs() { return audioOutputs; },
+  get displayLagFlash() { return displayLagFlash; },
+  get displayLagStatus() { return displayLagStatus; },
+  get getDisplayLagSeconds() { return getDisplayLagSeconds; },
+  get displayLagToggle() { return displayLagToggle; },
+  get displayLagModal() { return displayLagModal; },
+  get displayLagModalInput() { return displayLagModalInput; },
+  get displayLagModalValue() { return displayLagModalValue; },
+  get DEFAULT_OUTPUT_ID() { return DEFAULT_OUTPUT_ID; },
+  get diagnosticsPlaybackLogResult() { return diagnosticsPlaybackLogResult; },
+  get renderPlaybackDiagnosticsLog() { return renderPlaybackDiagnosticsLog; },
 });
-
-const buildOutputDiagnostics = (
-  channel: OutputChannel,
-  requestedDeviceId: string | null,
-  appliedDeviceId: string | null,
-) => {
-  const snapshot = getOutputChannelStorageSnapshot(channel);
-  const selectedDevice = getOutputDeviceById(snapshot.selectedOutputDeviceId);
-  const requestedDevice = getOutputDeviceById(requestedDeviceId);
-  const appliedDevice = getOutputDeviceById(appliedDeviceId);
-  return {
-    selectedOutputDeviceId: snapshot.selectedOutputDeviceId,
-    selectedOutputDeviceLabel:
-      snapshot.selectedOutputDeviceId === DEFAULT_OUTPUT_ID
-        ? t("outputDefault")
-        : selectedDevice?.label ?? null,
-    selectedOutputDeviceGroup: selectedDevice?.groupId ?? null,
-    storedOutputDeviceId: snapshot.storedOutputDeviceId,
-    storedOutputDeviceLabel: snapshot.storedOutputDeviceLabel,
-    storedOutputDeviceGroup: snapshot.storedOutputDeviceGroup,
-    requestedOutputDeviceId: requestedDeviceId,
-    requestedOutputDeviceLabel:
-      requestedDeviceId === DEFAULT_OUTPUT_ID
-        ? t("outputDefault")
-        : requestedDevice?.label ?? null,
-    requestedOutputDeviceGroup: requestedDevice?.groupId ?? null,
-    appliedOutputDeviceId: appliedDeviceId,
-    appliedOutputDeviceLabel:
-      appliedDeviceId === DEFAULT_OUTPUT_ID
-        ? t("outputDefault")
-        : appliedDevice?.label ?? null,
-    appliedOutputDeviceGroup: appliedDevice?.groupId ?? null,
-    availableOutputDevices: audioOutputs.map((device) => ({
-      deviceId: device.deviceId,
-      label: device.label,
-      groupId: device.groupId,
-    })),
-  };
-};
-
-const logPlaybackDiagnostic = (
-  payload: Parameters<
-    NonNullable<typeof window.tanda>["logPlaybackDiagnostic"]
-  >[0],
-) => {
-  const pending = window.tanda?.logPlaybackDiagnostic?.(payload);
-  if (!pending) {
-    return;
-  }
-  void pending.finally(() => {
-    if (!diagnosticsPlaybackLogResult) {
-      return;
-    }
-    void renderPlaybackDiagnosticsLog();
-  });
-};
-
-const formatOutputRoutingFailure = (
-  channel: OutputChannel,
-  requestedDeviceId: string | null,
-  error: string | null,
-) =>
-  t("outputRoutingFailedDetail", {
-    channel: getOutputChannelLabel(channel),
-    device: getOutputDeviceLabel(requestedDeviceId),
-    message:
-      error ??
-      (channel === "headphone"
-        ? "headphone routing unavailable"
-        : "main output routing unavailable"),
-  });
-
-const persistOutputDeviceSelection = (
-  channel: "main" | "headphone",
-  deviceId: string | null,
-) => {
-  const keyPrefix = `tanda-${channel}-output`;
-  if (!deviceId || deviceId === DEFAULT_OUTPUT_ID) {
-    if (channel === "main") {
-      localStorage.setItem(keyPrefix, DEFAULT_OUTPUT_ID);
-      localStorage.setItem(`${keyPrefix}-label`, t("outputDefault"));
-      localStorage.removeItem(`${keyPrefix}-group`);
-      return;
-    }
-    localStorage.removeItem(keyPrefix);
-    localStorage.removeItem(`${keyPrefix}-label`);
-    localStorage.removeItem(`${keyPrefix}-group`);
-    return;
-  }
-  const device = audioOutputs.find((output) => output.deviceId === deviceId);
-  localStorage.setItem(keyPrefix, deviceId);
-  if (device?.label) {
-    localStorage.setItem(`${keyPrefix}-label`, device.label);
-  }
-  if (device?.groupId) {
-    localStorage.setItem(`${keyPrefix}-group`, device.groupId);
-  }
-};
-
-const verifyOutputSelection = async (
-  channel: "main" | "headphone",
-  deviceId: string | null,
-) => {
-  if (!deviceId || deviceId === DEFAULT_OUTPUT_ID) {
-    persistOutputDeviceSelection(channel, deviceId);
-    return true;
-  }
-  let verifiedDeviceId = deviceId;
-  const selectAudioOutput = (
-    navigator.mediaDevices as MediaDevices & {
-      selectAudioOutput?: (options?: { deviceId?: string }) => Promise<{
-        deviceId: string;
-      }>;
-    }
-  ).selectAudioOutput;
-  if (typeof selectAudioOutput === "function") {
-    try {
-      const granted = await selectAudioOutput({ deviceId });
-      if (granted?.deviceId) {
-        verifiedDeviceId = granted.deviceId;
-      }
-    } catch (error) {
-      setStatus(
-        t("outputSelectionFailedDetail", {
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
-      return false;
-    }
-  }
-  const probe = new Audio();
-  const routing = await applyOutputDevice(probe, verifiedDeviceId);
-  probe.pause();
-  probe.src = "";
-  if (!routing.appliedDeviceId) {
-    return false;
-  }
-  persistOutputDeviceSelection(channel, routing.appliedDeviceId);
-  return true;
-};
-
-type PlayOptions = {
-  allowToggle?: boolean;
-  startAtSeconds?: number;
-  maxDurationSeconds?: number;
-  isCortinaPlayback?: boolean;
-  autoStopFadeMs?: number;
-  fromPlaylist?: boolean;
-  transitionFadeMs?: number;
-};
-
-const notifyLighting = createLightingNotifier((input, init) => fetch(input, init));
-const notifyLightingPlayback = createLightingPlaybackNotifier((input, init) => fetch(input, init));
 
 const resolveNextLiveTrackForCompression = () => {
   if (playlistPlayback.status !== "playing") {
@@ -3803,903 +2634,85 @@ const playbackCompressionController = createPlaybackCompressionController({
     ),
 });
 
-const resolvePlaybackSource = async (
-  channel: OutputChannel,
-  track: TrackRow | null,
-  originalPath: string,
-  options?: PlayOptions,
-) =>
-  playbackCompressionController.resolvePlaybackSource(
-    channel,
-    track,
-    originalPath,
-    options,
-  );
+const {
+  ensureMainCompressedCompanion,
+  fadeOutAudio,
+  playTrackForMode,
+  playOnChannel,
+  stopChannelPlayback,
+  hasMainPlaybackRequest,
+} = createChannelPlaybackController({
+  get playbackCompressionController() { return playbackCompressionController; },
+  get blockPlaybackForLibraryMaintenance() { return blockPlaybackForLibraryMaintenance; },
+  get playRequestVersion() { return playRequestVersion; },
+  get playback() { return playback; },
+  get setMainCompressionDepthPercent() { return setMainCompressionDepthPercent; },
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get notifyLighting() { return notifyLighting; },
+  get notifyLightingPlayback() { return notifyLightingPlayback; },
+  get updateNowPlayingDisplay() { return updateNowPlayingDisplay; },
+  get stopCompressedCompanion() { return stopCompressedCompanion; },
+  get lastAppliedGainDbByChannel() { return lastAppliedGainDbByChannel; },
+  get isCompressionRequestedForChannel() { return isCompressionRequestedForChannel; },
+  get requestCompressedSource() { return requestCompressedSource; },
+  get getAudioDynamicsConfig() { return getAudioDynamicsConfig; },
+  get resolveOutputDeviceIdForChannel() { return resolveOutputDeviceIdForChannel; },
+  get shouldUseAudioDspForOutput() { return shouldUseAudioDspForOutput; },
+  get appMode() { return appMode; },
+  get MAX_GAIN_ONLY_STEP_DB() { return MAX_GAIN_ONLY_STEP_DB; },
+  get MAX_GAIN_ONLY_STEP_DB_NON_LIVE() { return MAX_GAIN_ONLY_STEP_DB_NON_LIVE; },
+  get gainForTrack() { return gainForTrack; },
+  get applyAudioDynamicsToGain() { return applyAudioDynamicsToGain; },
+  get getCortinaLevelPercent() { return getCortinaLevelPercent; },
+  get applyOutputDevice() { return applyOutputDevice; },
+  get logPlaybackDiagnostic() { return logPlaybackDiagnostic; },
+  get playlistPlayback() { return playlistPlayback; },
+  get buildOutputDiagnostics() { return buildOutputDiagnostics; },
+  get formatOutputRoutingFailure() { return formatOutputRoutingFailure; },
+  get updateWaveformSource() { return updateWaveformSource; },
+  get getAdjustedTrimValues() { return getAdjustedTrimValues; },
+  get syncCompressedCompanion() { return syncCompressedCompanion; },
+  get cortinaAllowFull() { return cortinaAllowFull; },
+  get activeAudioFades() { return activeAudioFades; },
+  get cortinaAutoStopRevision() { return cortinaAutoStopRevision; },
+  get cortinaStopRequested() { return cortinaStopRequested; },
+  get applyDynamicLevelToChannel() { return applyDynamicLevelToChannel; },
+  get AUDIO_DYNAMICS_ENABLED_KEY() { return AUDIO_DYNAMICS_ENABLED_KEY; },
+  get getAudioDynamicsDepthPercent() { return getAudioDynamicsDepthPercent; },
+  get fadeBetween() { return fadeBetween; },
+  get prefetchNextPlaylistCompression() { return prefetchNextPlaylistCompression; },
+  get isMainPlaybackActive() { return isMainPlaybackActive; },
+  get showConfirmModal() { return showConfirmModal; },
+  get cortinaDisplayPhase() { return cortinaDisplayPhase; },
+  set cortinaDisplayPhase(value) { cortinaDisplayPhase = value; },
+  get holdCortinaDisplayWhenIdle() { return holdCortinaDisplayWhenIdle; },
+  set holdCortinaDisplayWhenIdle(value) { holdCortinaDisplayWhenIdle = value; },
+  get isPerformanceStopFinalCortinaActive() { return isPerformanceStopFinalCortinaActive; },
+  set isPerformanceStopFinalCortinaActive(value) { isPerformanceStopFinalCortinaActive = value; },
+  get holdPerformanceStopDisplayBlankWhenIdle() { return holdPerformanceStopDisplayBlankWhenIdle; },
+  set holdPerformanceStopDisplayBlankWhenIdle(value) { holdPerformanceStopDisplayBlankWhenIdle = value; },
+  get isTrackEditorOpen() { return isTrackEditorOpen; },
+  get openTrackEditor() { return openTrackEditor; },
+  get getStopFadeSeconds() { return getStopFadeSeconds; },
+  get renderPlaylist() { return renderPlaylist; },
+  get performanceMarkerIndex() { return performanceMarkerIndex; },
+  set performanceMarkerIndex(value) { performanceMarkerIndex = value; },
+});
 
-const ensureMainCompressedCompanion = async (
-  state: PlaybackState,
-  track: TrackRow | null,
-) => playbackCompressionController.ensureMainCompressedCompanion(state, track);
-
-let mainPlaybackRequestsInFlight = 0;
-const playOnChannel = async (...args: Parameters<typeof playOnChannelImpl>): Promise<boolean> => {
-  const isMain = args[0] === "main";
-  if (isMain && blockPlaybackForLibraryMaintenance()) return false;
-  if (isMain) mainPlaybackRequestsInFlight++;
-  try { return await playOnChannelImpl(...args); }
-  finally { if (isMain) mainPlaybackRequestsInFlight--; }
-};
-
-const playOnChannelImpl = async (
-  channel: OutputChannel,
-  filePath: string,
-  trackId: string,
-  track: TrackRow | null,
-  gainDb: number | null | undefined,
-  options?: PlayOptions,
-): Promise<boolean> => {
-  const requestVersion = ++playRequestVersion[channel];
-  const isStaleRequest = () => playRequestVersion[channel] !== requestVersion;
-  const discardAudio = async (audio: HTMLAudioElement | undefined) => {
-    if (!audio) {
-      return;
-    }
-    try {
-      audio.pause();
-      audio.currentTime = 0;
-    } catch {
-      // Ignore cleanup errors for stale requests.
-    }
-    await releaseAudioDspRuntime(audio);
-  };
-  const state = playback[channel];
-  if (
-    shouldResetCompressionMixForNewTrack({
-      channel,
-      previousTrackId: state.currentTrackId,
-      nextTrackId: trackId,
-    })
-  ) {
-    setMainCompressionDepthPercent(0);
-  }
-  if (isStaleRequest()) {
-    return false;
-  }
-  const allowToggle = options?.allowToggle !== false;
-  if (state.currentTrackId === trackId && state.active) {
-    if (!allowToggle) {
-      if (Number.isFinite(options?.startAtSeconds)) {
-        state.active.currentTime = Math.max(0, options?.startAtSeconds ?? 0);
-        if (state.compressedActive) {
-          state.compressedActive.currentTime = state.active.currentTime;
-        }
-      }
-      if (state.active.paused) {
-        try {
-          await state.active.play();
-          if (state.compressedActive) {
-            await state.compressedActive.play().catch(() => undefined);
-          }
-        } catch (error) {
-          setStatus(
-            error instanceof Error
-              ? t("playbackFailedDetail", { message: error.message })
-              : t("playbackFailed"),
-          );
-          return false;
-        }
-      }
-      if (channel === "main") notifyLighting(Boolean(options?.isCortinaPlayback));
-      if (channel === "main") notifyLightingPlayback.start(
-        state.active,
-        state.originalSourcePath ?? filePath,
-        options?.isCortinaPlayback ? "cortina" : "tango",
-      );
-      updateNowPlayingDisplay();
-      return true;
-    }
-    state.active.pause();
-    state.active.currentTime = 0;
-    await releaseAudioDspRuntime(state.active);
-    await stopCompressedCompanion(state);
-    state.currentTrackId = undefined;
-    state.active = undefined;
-    state.track = undefined;
-    state.appliedGainDb = null;
-    state.isCortinaPlayback = false;
-    state.usingCompressedSource = false;
-    state.activeSourcePath = undefined;
-    state.originalSourcePath = undefined;
-    state.compressedSourcePath = undefined;
-    state.compressionTailAutoResetApplied = undefined;
-    if (channel === "main") notifyLightingPlayback.stop();
-    lastAppliedGainDbByChannel[channel] = null;
-    updateNowPlayingDisplay();
-    return false;
-  }
-
-  if (
-    track &&
-    shouldWarmCompressionInBackground({
-      channel,
-      fromPlaylist: options?.fromPlaylist === true,
-      compressionRequested: isCompressionRequestedForChannel(channel, options),
-    })
-  ) {
-    void requestCompressedSource(track, getAudioDynamicsConfig());
-  }
-  const source = await resolvePlaybackSource(channel, track, filePath, options);
-  if (isStaleRequest()) {
-    return false;
-  }
-  const requestedOutputDeviceId = resolveOutputDeviceIdForChannel(channel);
-  const next = new Audio();
-  next.loop = false;
-  if (shouldUseAudioDspForOutput(channel, requestedOutputDeviceId)) {
-    ensureAudioDspRuntime(next);
-  }
-  const normalization = resolvePlaybackNormalization(gainDb, track?.loudness_db);
-  let appliedGainDb = normalization.gainDb;
-  let stepCorrectionDb = 0;
-  if (normalization.source === "gain" && normalization.loudnessDb === null) {
-    const maxStepDb =
-      appMode === "live" ? MAX_GAIN_ONLY_STEP_DB : MAX_GAIN_ONLY_STEP_DB_NON_LIVE;
-    const stepGuard = applyGainStepGuard(
-      normalization.gainDb,
-      lastAppliedGainDbByChannel[channel],
-      maxStepDb,
-    );
-    appliedGainDb = stepGuard.gainDb;
-    stepCorrectionDb = stepGuard.correctionDb;
-  }
-  let targetVolume = gainForTrack(appliedGainDb);
-  const gainSource =
-    normalization.source === "gain"
-      ? "gain_db"
-      : normalization.source === "loudness"
-        ? "loudness_db"
-        : "none";
-  setAudioLevel(next, targetVolume);
-  targetVolume = applyAudioDynamicsToGain(targetVolume);
-  if (options?.isCortinaPlayback && channel === "main") {
-    targetVolume *= getCortinaLevelPercent() / 100;
-  }
-  const preAttachRouting = await applyOutputDevice(next, requestedOutputDeviceId);
-  if (isStaleRequest()) {
-    await discardAudio(next);
-    return false;
-  }
-  next.src = source.filePath;
-  const postAttachRouting = await applyOutputDevice(next, requestedOutputDeviceId);
-  if (isStaleRequest()) {
-    await discardAudio(next);
-    return false;
-  }
-  const outputRouting =
-    postAttachRouting.appliedDeviceId || !preAttachRouting.appliedDeviceId
-      ? postAttachRouting
-      : preAttachRouting;
-  if (requestedOutputDeviceId && !outputRouting.appliedDeviceId) {
-    await discardAudio(next);
-    await stopCompressedCompanion(state);
-    logPlaybackDiagnostic({
-      channel,
-      mode: appMode,
-      trackId,
-      title: track?.title ?? "",
-      artist: track?.artist ?? "",
-      playlistStatus: playlistPlayback.status,
-      playlistIndex: playlistPlayback.currentIndex,
-      trackIndex: playlistPlayback.currentTrackIndex,
-      gainSource,
-      gainDb: appliedGainDb,
-      loudnessDb: normalization.loudnessDb,
-      linearGain: targetVolume,
-      correctionDb: normalization.correctionDb + stepCorrectionDb,
-      driftDb: normalization.driftDb,
-      targetLoudnessDb: normalization.targetLoudnessDb,
-      expectedOutputLoudnessDb:
-        normalization.loudnessDb !== null && appliedGainDb !== null
-          ? normalization.loudnessDb + appliedGainDb
-          : null,
-        ...buildOutputDiagnostics(
-          channel,
-          requestedOutputDeviceId,
-          outputRouting.appliedDeviceId,
-        ),
-      outputRouteMethod: outputRouting.method,
-      outputRouteError: outputRouting.error,
-      attemptedOutputDeviceIds: [
-        ...preAttachRouting.attemptedDeviceIds,
-        ...postAttachRouting.attemptedDeviceIds,
-      ],
-    });
-    setStatus(
-      formatOutputRoutingFailure(
-        channel,
-        requestedOutputDeviceId,
-        outputRouting.error,
-      ),
-    );
-    return false;
-  }
-  logPlaybackDiagnostic({
-    channel,
-    mode: appMode,
-    trackId,
-    title: track?.title ?? "",
-    artist: track?.artist ?? "",
-    playlistStatus: playlistPlayback.status,
-    playlistIndex: playlistPlayback.currentIndex,
-    trackIndex: playlistPlayback.currentTrackIndex,
-    gainSource,
-    gainDb: appliedGainDb,
-    loudnessDb: normalization.loudnessDb,
-    linearGain: targetVolume,
-    correctionDb: normalization.correctionDb + stepCorrectionDb,
-    driftDb: normalization.driftDb,
-    targetLoudnessDb: normalization.targetLoudnessDb,
-    expectedOutputLoudnessDb:
-      normalization.loudnessDb !== null && appliedGainDb !== null
-        ? normalization.loudnessDb + appliedGainDb
-        : null,
-    ...buildOutputDiagnostics(
-      channel,
-      requestedOutputDeviceId,
-      outputRouting.appliedDeviceId,
-    ),
-    outputRouteMethod: outputRouting.method,
-    outputRouteError: outputRouting.error,
-    attemptedOutputDeviceIds: [
-      ...preAttachRouting.attemptedDeviceIds,
-      ...postAttachRouting.attemptedDeviceIds,
-    ],
-  });
-
-  const previous = state.active;
-  const previousCompressed = state.compressedActive;
-  const previousStateSnapshot = {
-    active: state.active,
-    compressedActive: state.compressedActive,
-    currentTrackId: state.currentTrackId,
-    track: state.track,
-    appliedGainDb: state.appliedGainDb,
-    isCortinaPlayback: state.isCortinaPlayback,
-    usingCompressedSource: state.usingCompressedSource,
-    activeSourcePath: state.activeSourcePath,
-    originalSourcePath: state.originalSourcePath,
-    compressedSourcePath: state.compressedSourcePath,
-    wetCompensationGain: state.wetCompensationGain,
-    wetCompensationReferenceRatio: state.wetCompensationReferenceRatio,
-    compressionTailAutoResetApplied: state.compressionTailAutoResetApplied,
-  };
-  state.active = next;
-  state.compressedActive = undefined;
-  state.currentTrackId = trackId;
-  state.track = track ?? undefined;
-  state.appliedGainDb = appliedGainDb;
-  state.isCortinaPlayback = options?.isCortinaPlayback ?? false;
-  state.usingCompressedSource = source.compressed;
-  state.activeSourcePath = source.filePath;
-  state.originalSourcePath = track?.full_path ?? filePath;
-  state.compressedSourcePath = source.compressed ? source.filePath : undefined;
-  state.compressionTailAutoResetApplied = false;
-  void updateWaveformSource(trackId);
-  if (isStaleRequest()) {
-    await discardAudio(next);
-    if (state.active === next) {
-      state.active = previousStateSnapshot.active;
-      state.compressedActive = previousStateSnapshot.compressedActive;
-      state.currentTrackId = previousStateSnapshot.currentTrackId;
-      state.track = previousStateSnapshot.track;
-      state.appliedGainDb = previousStateSnapshot.appliedGainDb;
-      state.isCortinaPlayback = previousStateSnapshot.isCortinaPlayback;
-      state.usingCompressedSource = previousStateSnapshot.usingCompressedSource;
-      state.activeSourcePath = previousStateSnapshot.activeSourcePath;
-      state.originalSourcePath = previousStateSnapshot.originalSourcePath;
-      state.compressedSourcePath = previousStateSnapshot.compressedSourcePath;
-      state.wetCompensationGain = previousStateSnapshot.wetCompensationGain;
-      state.wetCompensationReferenceRatio =
-        previousStateSnapshot.wetCompensationReferenceRatio;
-      state.compressionTailAutoResetApplied =
-        previousStateSnapshot.compressionTailAutoResetApplied;
-      updateNowPlayingDisplay();
-    }
-    return false;
-  }
-  const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
-  const startOffsetSeconds = startOffsetMs > 0 ? startOffsetMs / 1000 : 0;
-  const endTrimSeconds = endTrimMs > 0 ? endTrimMs / 1000 : 0;
-  const startAt =
-    Number.isFinite(options?.startAtSeconds) && (options?.startAtSeconds ?? 0) > 0
-      ? options?.startAtSeconds ?? 0
-      : startOffsetSeconds;
-  let maxDurationSeconds =
-    Number.isFinite(options?.maxDurationSeconds) &&
-    (options?.maxDurationSeconds ?? 0) > 0
-      ? options?.maxDurationSeconds ?? 0
-      : null;
-  const autoStopFadeMs =
-    Number.isFinite(options?.autoStopFadeMs) && (options?.autoStopFadeMs ?? 0) > 0
-      ? options?.autoStopFadeMs ?? 0
-      : 0;
-  let trimmedEndSeconds: number | null = null;
-  let trimHandled = false;
-  let trackDurationSeconds = 0;
-  if (Number.isFinite(startAt) && (startAt ?? 0) > 0) {
-    next.addEventListener(
-      "loadedmetadata",
-      () => {
-        const duration = Number.isFinite(next.duration) ? next.duration : startAt;
-        next.currentTime = Math.min(startAt ?? 0, duration ?? 0);
-      },
-      { once: true },
-    );
-  }
-
-  next.addEventListener("ended", () => {
-    if (channel === "main" && options?.isCortinaPlayback && state.active === next) {
-      notifyLighting(false);
-    }
-    if (state.active === next) {
-      void releaseAudioDspRuntime(next);
-      void stopCompressedCompanion(state);
-      state.active = undefined;
-      state.currentTrackId = undefined;
-      state.track = undefined;
-      state.appliedGainDb = null;
-      state.isCortinaPlayback = false;
-      state.usingCompressedSource = false;
-      state.activeSourcePath = undefined;
-      state.originalSourcePath = undefined;
-      state.compressedSourcePath = undefined;
-      state.compressionTailAutoResetApplied = undefined;
-      updateNowPlayingDisplay();
-    }
-  });
-  next.addEventListener("loadedmetadata", () => {
-    trackDurationSeconds = Number.isFinite(next.duration) ? next.duration : 0;
-    trimmedEndSeconds = computeTrimmedEnd(
-      trackDurationSeconds,
-      startAt,
-      endTrimSeconds,
-    );
-    if (maxDurationSeconds !== null) {
-      if (trackDurationSeconds > 0) {
-        maxDurationSeconds = Math.min(maxDurationSeconds, trackDurationSeconds);
-      }
-      if (maxDurationSeconds <= startAt) {
-        maxDurationSeconds = null;
-      }
-    }
-    updateNowPlayingDisplay();
-  });
-  next.addEventListener("pause", () => {
-    if (channel === "main" && options?.isCortinaPlayback && state.active === next) {
-      notifyLighting(false);
-    }
-    if (state.active === next && state.compressedActive && !state.compressedActive.paused) {
-      state.compressedActive.pause();
-    }
-    updateNowPlayingDisplay();
-  });
-  next.addEventListener("timeupdate", () => {
-    if (state.active !== next) return;
-    syncCompressedCompanion(state);
-    const durationCutoffSeconds =
-      options?.isCortinaPlayback && cortinaAllowFull
-        ? null
-        : maxDurationSeconds;
-    const effectiveEndSeconds =
-      trimmedEndSeconds !== null && durationCutoffSeconds !== null
-        ? Math.min(trimmedEndSeconds, durationCutoffSeconds)
-        : trimmedEndSeconds ?? durationCutoffSeconds;
-    const autoStopCanBeCancelled =
-      Boolean(options?.isCortinaPlayback) &&
-      durationCutoffSeconds !== null &&
-      (trimmedEndSeconds === null || durationCutoffSeconds <= trimmedEndSeconds + 0.001);
-    const fadeLeadSeconds =
-      autoStopFadeMs > 0 ? Math.max(0, autoStopFadeMs / 1000) : 0.14;
-    const fadeStartSeconds =
-      effectiveEndSeconds !== null
-        ? Math.max(0, effectiveEndSeconds - fadeLeadSeconds)
-        : null;
-    if (
-      !trimHandled &&
-      !activeAudioFades.has(next) &&
-      effectiveEndSeconds !== null &&
-      fadeStartSeconds !== null &&
-      next.currentTime >= fadeStartSeconds
-    ) {
-      trimHandled = true;
-      const isTrimmedEarly =
-        trackDurationSeconds > 0 &&
-        effectiveEndSeconds < Math.max(0, trackDurationSeconds - 0.05);
-      const finalize = async () => {
-        const autoStopRevision = cortinaAutoStopRevision;
-        const remainingMs = Math.max(
-          0,
-          (effectiveEndSeconds - next.currentTime) * 1000,
-        );
-        const shouldCancelAutoStop = () =>
-          (autoStopCanBeCancelled && cortinaAllowFull) ||
-          (options?.isCortinaPlayback === true && (cortinaStopRequested ||
-            autoStopRevision !== cortinaAutoStopRevision));
-        const restoreAfterOverride = () => {
-          trimHandled = false;
-          if (state.active === next && autoStopCanBeCancelled && cortinaAllowFull &&
-            !cortinaStopRequested && !activeAudioFades.has(next)) {
-            applyDynamicLevelToChannel(channel);
-            updateNowPlayingDisplay();
-          }
-        };
-        if (autoStopFadeMs > 0 || isTrimmedEarly) {
-          const preferredFadeMs = autoStopFadeMs > 0 ? autoStopFadeMs : 140;
-          const fadeMs = computeFadeDurationMs(preferredFadeMs, remainingMs);
-          if (fadeMs > 0) {
-            const completed = await fadeOutAudio(next, fadeMs, shouldCancelAutoStop);
-            if (!completed) {
-              restoreAfterOverride();
-              return;
-            }
-          }
-        }
-        if (shouldCancelAutoStop()) {
-          restoreAfterOverride();
-          return;
-        }
-        setAudioLevel(next, 0);
-        next.currentTime = effectiveEndSeconds ?? next.currentTime;
-        next.pause();
-        next.dispatchEvent(new Event("ended"));
-      };
-      void finalize();
-      return;
-    }
-    if (
-      channel === "main" &&
-      !activeAudioFades.has(next) &&
-      !state.compressionTailAutoResetApplied &&
-      shouldAutoResetCompressionMixNearEnd({
-        enabled: localStorage.getItem(AUDIO_DYNAMICS_ENABLED_KEY) === "1",
-        depthPercent: getAudioDynamicsDepthPercent(),
-        currentTimeSeconds: next.currentTime ?? 0,
-        startAtSeconds: startAt,
-        effectiveEndSeconds,
-        leadSeconds: COMPRESSION_TAIL_RESET_LEAD_SECONDS,
-      })
-    ) {
-      state.compressionTailAutoResetApplied = true;
-      setMainCompressionDepthPercent(0);
-    }
-    updateNowPlayingDisplay();
-  });
-
-  try {
-    await next.play();
-    if (isStaleRequest()) {
-      await discardAudio(next);
-      if (state.active === next) {
-        state.active = previousStateSnapshot.active;
-        state.compressedActive = previousStateSnapshot.compressedActive;
-        state.currentTrackId = previousStateSnapshot.currentTrackId;
-        state.track = previousStateSnapshot.track;
-        state.appliedGainDb = previousStateSnapshot.appliedGainDb;
-        state.isCortinaPlayback = previousStateSnapshot.isCortinaPlayback;
-        state.usingCompressedSource = previousStateSnapshot.usingCompressedSource;
-        state.activeSourcePath = previousStateSnapshot.activeSourcePath;
-        state.originalSourcePath = previousStateSnapshot.originalSourcePath;
-        state.compressedSourcePath = previousStateSnapshot.compressedSourcePath;
-        state.wetCompensationGain = previousStateSnapshot.wetCompensationGain;
-        state.wetCompensationReferenceRatio =
-          previousStateSnapshot.wetCompensationReferenceRatio;
-        state.compressionTailAutoResetApplied =
-          previousStateSnapshot.compressionTailAutoResetApplied;
-        updateNowPlayingDisplay();
-      }
-      return false;
-    }
-    if (channel === "main") notifyLighting(Boolean(options?.isCortinaPlayback));
-    if (channel === "main") notifyLightingPlayback.start(
-      next,
-      state.originalSourcePath ?? filePath,
-      options?.isCortinaPlayback ? "cortina" : "tango",
-    );
-    const transitionFadeMs =
-      Number.isFinite(options?.transitionFadeMs) && (options?.transitionFadeMs ?? 0) > 0
-        ? options?.transitionFadeMs ?? 0
-        : 600;
-    const outgoingIsCortina = previousStateSnapshot.isCortinaPlayback;
-    fadeBetween(previous, next, targetVolume, transitionFadeMs, outgoingIsCortina);
-    if (previousCompressed) {
-      if (transitionFadeMs <= 0) {
-        previousCompressed.pause();
-        previousCompressed.currentTime = 0;
-        void releaseAudioDspRuntime(previousCompressed);
-      } else {
-        void fadeOutAudio(previousCompressed, transitionFadeMs, undefined, outgoingIsCortina).then((completed) => {
-          if (!completed) return;
-          previousCompressed.pause();
-          previousCompressed.currentTime = 0;
-          void releaseAudioDspRuntime(previousCompressed);
-        });
-      }
-    }
-    lastAppliedGainDbByChannel[channel] = appliedGainDb;
-    if (channel === "main") {
-      if (options?.fromPlaylist) {
-        void prefetchNextPlaylistCompression();
-      }
-      void ensureMainCompressedCompanion(state, track);
-    }
-    updateNowPlayingDisplay();
-    return true;
-  } catch (error) {
-    // If new playback cannot start, restore prior channel state so we do not
-    // orphan already-playing audio and lose control of stop/pause operations.
-    await releaseAudioDspRuntime(next);
-    if (state.active === next) {
-      state.active = previousStateSnapshot.active;
-      state.compressedActive = previousStateSnapshot.compressedActive;
-      state.currentTrackId = previousStateSnapshot.currentTrackId;
-      state.track = previousStateSnapshot.track;
-      state.appliedGainDb = previousStateSnapshot.appliedGainDb;
-      state.isCortinaPlayback = previousStateSnapshot.isCortinaPlayback;
-      state.usingCompressedSource = previousStateSnapshot.usingCompressedSource;
-      state.activeSourcePath = previousStateSnapshot.activeSourcePath;
-      state.originalSourcePath = previousStateSnapshot.originalSourcePath;
-      state.compressedSourcePath = previousStateSnapshot.compressedSourcePath;
-      state.wetCompensationGain = previousStateSnapshot.wetCompensationGain;
-      state.wetCompensationReferenceRatio =
-        previousStateSnapshot.wetCompensationReferenceRatio;
-      state.compressionTailAutoResetApplied =
-        previousStateSnapshot.compressionTailAutoResetApplied;
-      updateNowPlayingDisplay();
-    }
-    setStatus(
-      error instanceof Error
-        ? t("playbackFailedDetail", { message: error.message })
-        : t("playbackFailed"),
-    );
-    return false;
-  }
-};
-
-const playTrackForMode = async (
-  track: TrackRow,
-  data: { filePath: string; trackId: string; gainDb: number | null },
-  options?: PlayOptions,
-) => {
-  if (appMode === "live") {
-    if (!shouldPlayStandaloneTrackFromClick(appMode, isMainPlaybackActive())) {
-      return false;
-    }
-    const confirmed = await showConfirmModal(
-      t("confirmLivePerformanceTrackPlay", { title: track.title }),
-      t("confirmOk"),
-    );
-    if (!confirmed) {
-      return false;
-    }
-    return showPerformanceCue(track.title, () => {
-      cortinaDisplayPhase = "none";
-      holdCortinaDisplayWhenIdle = false;
-      isPerformanceStopFinalCortinaActive = false;
-      holdPerformanceStopDisplayBlankWhenIdle = false;
-      return playOnChannel("main", data.filePath, data.trackId, track, data.gainDb, {
-        ...options,
-        allowToggle: false,
-      });
-    });
-  }
-  const started = await playOnChannel(
-    "main",
-    data.filePath,
-    data.trackId,
-    track,
-    data.gainDb,
-    {
-      transitionFadeMs: options?.fromPlaylist ? options.transitionFadeMs : 0,
-      ...options,
-    },
-  );
-  if (started && (appMode === "edit" || isTrackEditorOpen())) {
-    openTrackEditor(track.id);
-  }
-  return started;
-};
-
-const showPerformanceCue = (title: string, start: () => Promise<boolean>) =>
-  new Promise<boolean>((resolve) => {
-    const dialog = document.createElement("dialog");
-    dialog.className = "confirm-dialog performance-cue-dialog";
-    dialog.setAttribute("aria-label", title);
-    const heading = document.createElement("div");
-    heading.className = "confirm-title";
-    heading.textContent = title;
-    const instructions = document.createElement("div");
-    instructions.textContent = t("performanceCueKeys");
-    const actions = document.createElement("div");
-    actions.className = "confirm-actions";
-    const makeButton = (label: string) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      actions.append(button);
-      return button;
-    };
-    const close = makeButton(t("close"));
-    const stop = makeButton(t("playlistStop"));
-    const play = makeButton(t("playNow"));
-    play.className = "confirm-ok";
-    stop.disabled = true;
-    let busy = false;
-    let started = false;
-    let audio: HTMLAudioElement | undefined;
-    const finish = () => {
-      audio?.removeEventListener("ended", finish);
-      dialog.close();
-      dialog.remove();
-      resolve(started);
-    };
-    const stopCue = async () => {
-      if (busy || !audio) return;
-      busy = true;
-      audio.removeEventListener("ended", finish);
-      if (playback.main.active === audio) {
-        await stopChannelPlayback("main", getStopFadeSeconds() * 1000);
-      }
-      audio = undefined;
-      busy = false;
-      play.disabled = false;
-      stop.disabled = true;
-      close.disabled = false;
-      play.focus();
-      renderPlaylist();
-    };
-    play.onclick = async () => {
-      if (busy || audio || appMode !== "live" || isMainPlaybackActive()) return;
-      busy = true;
-      close.disabled = play.disabled = true;
-      try {
-        if (!(await start())) return;
-        started = true;
-        performanceMarkerIndex = playlistPlayback.resume?.itemIndex ??
-          (playlistPlayback.status === "idle" ? 0 : playlistPlayback.currentIndex);
-        renderPlaylist();
-        audio = playback.main.active;
-        if (!audio || audio.ended || audio.paused) {
-          finish();
-          return;
-        }
-        audio.addEventListener("ended", finish, { once: true });
-        stop.disabled = false;
-        close.disabled = false;
-        stop.focus();
-      } finally {
-        busy = false;
-        if (!audio) close.disabled = play.disabled = false;
-      }
-    };
-    stop.onclick = () => void stopCue();
-    close.onclick = finish;
-    dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
-      if (!busy) finish();
-    });
-    dialog.addEventListener("keydown", (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const button = event.key === " " || event.key === "Enter" ? play
-        : event.key.toLowerCase() === "s" ? stop : null;
-      if (!button) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) button.click();
-    });
-    dialog.append(heading, instructions, actions);
-    document.body.append(dialog);
-    dialog.showModal();
-    play.focus();
-  });
-
-const fadeOutAudio = async (
-  audio: HTMLAudioElement,
-  durationMs: number,
-  shouldCancel?: () => boolean,
-  isCortina = Object.values(playback).some((state) =>
-    state.isCortinaPlayback && (state.active === audio || state.compressedActive === audio),
-  ),
-) => {
-  const startVolume = getAudioLevel(audio);
-  const fade = Symbol();
-  activeAudioFades.set(audio, fade);
-  const start = performance.now();
-  return new Promise<boolean>((resolve) => {
-    const step = () => {
-      if (activeAudioFades.get(audio) !== fade) {
-        resolve(false);
-        return;
-      }
-      if (shouldCancel?.()) {
-        activeAudioFades.delete(audio);
-        resolve(false);
-        return;
-      }
-      const elapsed = performance.now() - start;
-      const t = Math.min(1, durationMs > 0 ? elapsed / durationMs : 1);
-      setAudioLevel(audio, isCortina
-        ? computeCortinaFadeLevel(startVolume, t)
-        : Math.max(0, startVolume * (1 - t)));
-      if (t >= 1) {
-        activeAudioFades.delete(audio);
-        resolve(true);
-        return;
-      }
-      window.requestAnimationFrame(step);
-    };
-    window.requestAnimationFrame(step);
-  });
-};
-
-const stopChannelPlayback = async (channel: OutputChannel, fadeMs: number) => {
-  const state = playback[channel];
-  const active = state.active;
-  if (!active) {
-    await stopCompressedCompanion(state);
-    return;
-  }
-  if (fadeMs > 0) {
-    await fadeOutAudio(active, fadeMs);
-    if (state.compressedActive) {
-      await fadeOutAudio(state.compressedActive, fadeMs);
-    }
-  } else {
-    activeAudioFades.delete(active);
-  }
-  active.pause();
-  if (channel === "main") notifyLightingPlayback.stop();
-  active.currentTime = 0;
-  await releaseAudioDspRuntime(active);
-  await stopCompressedCompanion(state);
-  state.active = undefined;
-  state.currentTrackId = undefined;
-  state.track = undefined;
-  state.appliedGainDb = null;
-  state.isCortinaPlayback = false;
-  state.usingCompressedSource = false;
-  state.activeSourcePath = undefined;
-  state.originalSourcePath = undefined;
-  state.compressedSourcePath = undefined;
-  state.compressionTailAutoResetApplied = undefined;
-  lastAppliedGainDbByChannel[channel] = null;
-  updateNowPlayingDisplay();
-};
-
-const ensureAudioOutputs = async () => {
-  try {
-    let devices = await navigator.mediaDevices.enumerateDevices();
-    if (devices.every((device) => device.kind !== "audiooutput" || !device.label)) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((track) => track.stop());
-        devices = await navigator.mediaDevices.enumerateDevices();
-      } catch {}
-    }
-    const outputs = devices
-      .filter((device) => device.kind === "audiooutput")
-      .map(
-        (device) =>
-          ({
-            deviceId: device.deviceId,
-            groupId: device.groupId,
-            label: device.label,
-          }) satisfies AudioOutputDevice,
-      );
-    audioOutputs = dedupeAudioOutputs(outputs);
-    audioOutputRouteCandidates = new Map(
-      audioOutputs.map((device) => [
-        device.deviceId,
-        getOutputCandidateIds(outputs, device),
-      ]),
-    );
-  } catch {
-    audioOutputs = [];
-    audioOutputRouteCandidates = new Map();
-  }
-  const hasSecondaryOutput = audioOutputs.length > 1;
-  headphoneAvailable = hasSecondaryOutput;
-  document.body.classList.toggle("no-headphones", !headphoneAvailable);
-
-  if (!headphoneAvailable) {
-    localStorage.removeItem("tanda-headphone-output");
-    localStorage.removeItem("tanda-headphone-output-label");
-    localStorage.removeItem("tanda-headphone-output-group");
-  }
-
-  const storedMain = localStorage.getItem("tanda-main-output");
-  const storedMainLabel = localStorage.getItem("tanda-main-output-label");
-  const storedMainGroup = localStorage.getItem("tanda-main-output-group");
-  const storedHeadphone = localStorage.getItem("tanda-headphone-output");
-  const storedHeadphoneLabel = localStorage.getItem("tanda-headphone-output-label");
-  const storedHeadphoneGroup = localStorage.getItem("tanda-headphone-output-group");
-
-  const preferredMain = resolveStoredOutputDevice(
-    storedMain,
-    storedMainLabel,
-    storedMainGroup,
-    audioOutputs,
-  );
-  const preferredHeadphone = resolveStoredOutputDevice(
-    storedHeadphone,
-    storedHeadphoneLabel,
-    storedHeadphoneGroup,
-    audioOutputs,
-  );
-  const hasStoredMain = Boolean(storedMain || storedMainLabel || storedMainGroup);
-  const hasStoredHeadphone = Boolean(
-    storedHeadphone || storedHeadphoneLabel || storedHeadphoneGroup,
-  );
-  const mainId =
-    preferredMain ??
-    (storedMain === DEFAULT_OUTPUT_ID || !hasStoredMain ? DEFAULT_OUTPUT_ID : null);
-  let headphoneId =
-    preferredHeadphone ??
-    (!hasStoredHeadphone && hasSecondaryOutput
-      ? audioOutputs[1]?.deviceId ?? null
-      : hasSecondaryOutput
-        ? audioOutputs[1]?.deviceId ?? null
-        : null);
-
-  if (headphoneId && mainId && headphoneId === mainId) {
-    headphoneId = null;
-  }
-
-  if (mainId !== null) {
-    if (mainId !== storedMain || !hasStoredMain) {
-      persistOutputDeviceSelection("main", mainId);
-    }
-  }
-  if (headphoneId) {
-    if (headphoneId !== storedHeadphone || !hasStoredHeadphone) {
-      persistOutputDeviceSelection("headphone", headphoneId);
-    }
-  } else {
-    persistOutputDeviceSelection("headphone", null);
-  }
-
-  if (mainOutputSelect) {
-    mainOutputSelect.innerHTML = "";
-    const defaultOption = document.createElement("option");
-    defaultOption.value = DEFAULT_OUTPUT_ID;
-    defaultOption.textContent = t("outputDefault");
-    mainOutputSelect.appendChild(defaultOption);
-    audioOutputs.forEach((device) => {
-      const option = document.createElement("option");
-      option.value = device.deviceId;
-      option.textContent = device.label || t("outputDefault");
-      mainOutputSelect.appendChild(option);
-    });
-    mainOutputSelect.value = mainId ?? DEFAULT_OUTPUT_ID;
-  }
-
-  if (headphoneOutputSelect) {
-    headphoneOutputSelect.innerHTML = "";
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = hasSecondaryOutput
-      ? t("outputSelectHeadphones")
-      : t("outputNoSecondary");
-    headphoneOutputSelect.appendChild(placeholder);
-    audioOutputs.forEach((device) => {
-      const option = document.createElement("option");
-      option.value = device.deviceId;
-      option.textContent = device.label || t("outputDefault");
-      headphoneOutputSelect.appendChild(option);
-    });
-    headphoneOutputSelect.value = headphoneId ?? "";
-    headphoneOutputSelect.disabled = !hasSecondaryOutput;
-  }
-};
+const { ensureAudioOutputs } = createAudioDeviceSettings({
+  get audioOutputs() { return audioOutputs; },
+  set audioOutputs(value) { audioOutputs = value; },
+  get audioOutputRouteCandidates() { return audioOutputRouteCandidates; },
+  set audioOutputRouteCandidates(value) { audioOutputRouteCandidates = value; },
+  get headphoneAvailable() { return headphoneAvailable; },
+  set headphoneAvailable(value) { headphoneAvailable = value; },
+  get DEFAULT_OUTPUT_ID() { return DEFAULT_OUTPUT_ID; },
+  get persistOutputDeviceSelection() { return persistOutputDeviceSelection; },
+  get mainOutputSelect() { return mainOutputSelect; },
+  get t() { return t; },
+  get headphoneOutputSelect() { return headphoneOutputSelect; },
+});
 
 const setStatus = (message: string) => {
   if (statusEl) {
@@ -4918,761 +2931,90 @@ const handleTandaDetailTrackClick = async (
   });
 };
 
-const findPlaylistDuplicateLocationForTrack = (trackId: string) => {
-  const wanted = audioSimilarityController.similarityEquivalentTrackIds.get(trackId) ?? new Set([trackId]);
-  for (let index = 0; index < playlistItems.length; index += 1) {
-    const item = playlistItems[index];
-    if (!item) {
-      continue;
-    }
-    if (item.kind === "track" && wanted.has(item.track.id)) {
-      return { index, trackId: item.track.id };
-    }
-    if (item.kind === "tanda") {
-      const tanda = resolveTandaDraft(item.tandaId);
-      const matchedTrackId = tanda?.trackSlots.find((candidate) => Boolean(candidate && wanted.has(candidate)));
-      if (matchedTrackId) {
-        return { index, trackId: matchedTrackId };
-      }
-    }
-  }
-  return null;
-};
+const duplicateNavigation = createPlaylistDuplicateNavigation({
+  get audioSimilarityController() { return audioSimilarityController; },
+  get playlistItems() { return playlistItems; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get canonicalDuplicateTrackId() { return canonicalDuplicateTrackId; },
+  get buildCanonicalTandaKey() { return buildCanonicalTandaKey; },
+  get playlistListEl() { return playlistListEl; },
+  get activateRightTab() { return activateRightTab; },
+  get toggleTandaRow() { return toggleTandaRow; },
+  get closeDetailMenus() { return closeDetailMenus; },
+  get closeRowMenus() { return closeRowMenus; },
+  get openRowMenuId() { return openRowMenuId; },
+  set openRowMenuId(value) { openRowMenuId = value; },
+  get playlistDuplicateFocusStatus() { return playlistDuplicateFocusStatus; },
+  get renderPlaylist() { return renderPlaylist; },
+  get t() { return t; },
+  get resolveNowPlayingTrackLabel() { return resolveNowPlayingTrackLabel; },
+  get trackCache() { return trackCache; },
+  get lastUserInteractionAt() { return lastUserInteractionAt; },
+  set lastUserInteractionAt(value) { lastUserInteractionAt = value; },
+  get PLAYLIST_AUTO_CENTER_IDLE_MS() { return PLAYLIST_AUTO_CENTER_IDLE_MS; },
+  get playlistPlayback() { return playlistPlayback; },
+  get activeRightTab() { return activeRightTab; },
+});
+const {
+  getDuplicateReasonForTrack,
+  buildPlaylistDuplicateIndexFromState,
+  getDuplicateReasonForTanda,
+  buildTandaDuplicateKey,
+  buildPlaylistDuplicateCountsFromState,
+  scrollPlaylistToIndex,
+  startPlaylistDuplicateFocus,
+  cancelPlaylistDuplicateFocusTimer,
+  clearPlaylistDuplicateFocus,
+  handleDuplicateJump,
+  markUserInteraction,
+  maybeAutoCenterPlaylist,
+  focusPlaylistIndex,
+} = duplicateNavigation;
 
-const findPlaylistDuplicateLocationForTandaTracks = (
-  trackIds: string[],
-  status?: "partial" | "full" | null,
-) => {
-  const wanted = new Set(trackIds.filter(Boolean));
-  if (wanted.size === 0) {
-    return null;
-  }
-  const wantedCanonicalIds = new Set(Array.from(wanted, canonicalDuplicateTrackId));
-  const wantedKey = buildCanonicalTandaKey(Array.from(wanted));
-  for (let index = 0; index < playlistItems.length; index += 1) {
-    const item = playlistItems[index];
-    if (!item) {
-      continue;
-    }
-    if (item.kind === "track") {
-      if (status !== "full"
-        && wantedCanonicalIds.has(canonicalDuplicateTrackId(item.track.id))) {
-        return { index, trackIds: [item.track.id] };
-      }
-      continue;
-    }
-    const tanda = resolveTandaDraft(item.tandaId);
-    if (!tanda) {
-      continue;
-    }
-    const tandaTrackIds = (tanda.trackSlots.filter(Boolean) as string[]);
-    const matchingTrackIds = tandaTrackIds.filter((trackId) =>
-      wantedCanonicalIds.has(canonicalDuplicateTrackId(trackId)));
-    if (status === "full") {
-      if (buildCanonicalTandaKey(tandaTrackIds) === wantedKey) {
-        return { index, trackIds: matchingTrackIds };
-      }
-      continue;
-    }
-    if (matchingTrackIds.length > 0) {
-      return { index, trackIds: matchingTrackIds };
-    }
-  }
-  return null;
-};
-
-const DUPLICATE_JUMP_HIGHLIGHT_DELAY_MS = 650;
-const DUPLICATE_JUMP_HIGHLIGHT_DURATION_MS = 2800;
-
-const focusPlaylistIndex = (
-  index: number,
-  trackIds?: string | string[],
-  highlightTanda = false,
-) => {
-  if (!playlistListEl || index < 0 || index >= playlistItems.length) {
-    return;
-  }
-  activateRightTab("playlist-tab");
-  window.requestAnimationFrame(() => {
-    const row = playlistListEl.querySelector<HTMLElement>(
-      `.list-row[data-index="${index}"]`,
-    );
-    if (!row) {
-      return;
-    }
-    const matchedTrackIds = typeof trackIds === "string" ? [trackIds] : trackIds ?? [];
-    if (matchedTrackIds.length > 0 && !row.classList.contains("expanded")) {
-      toggleTandaRow(row);
-    }
-    row.scrollIntoView({ block: "center", behavior: "smooth" });
-    window.setTimeout(() => {
-      const matchedTracks = matchedTrackIds
-        .map((trackId) => row.querySelector<HTMLElement>(
-          `.tanda-detail-line[data-track-id="${CSS.escape(trackId)}"]`,
-        ))
-        .filter((track): track is HTMLElement => Boolean(track));
-      const target = matchedTracks[0] ?? row;
-      if (!target) return;
-      row.classList.remove("jump-highlight");
-      matchedTracks.forEach((track) => track.classList.remove("track-jump-highlight"));
-      // Restart animation after scroll settles so feedback is visible on arrival.
-      void target.offsetWidth;
-      if (highlightTanda || matchedTracks.length === 0) row.classList.add("jump-highlight");
-      matchedTracks.forEach((track) => track.classList.add("track-jump-highlight"));
-    }, DUPLICATE_JUMP_HIGHLIGHT_DELAY_MS);
-    window.setTimeout(() => {
-      row.classList.remove("jump-highlight");
-      row.querySelectorAll(".track-jump-highlight").forEach((element) =>
-        element.classList.remove("track-jump-highlight"));
-    }, DUPLICATE_JUMP_HIGHLIGHT_DELAY_MS + DUPLICATE_JUMP_HIGHLIGHT_DURATION_MS);
-  });
-};
-
-const handleDuplicateJump = (target: HTMLElement) => {
-  const jumpTrigger = target.closest<HTMLElement>(".duplicate-jump");
-  if (!jumpTrigger) {
-    return false;
-  }
-  if (suppressDuplicateJumpClick) {
-    suppressDuplicateJumpClick = false;
-    return true;
-  }
-  const sourceRow = jumpTrigger.closest<HTMLElement>(".list-row");
-  const openSourceRowMenu = () => {
-    if (!sourceRow) {
-      return;
-    }
-    const menuId = sourceRow.dataset.menuId;
-    if (!menuId) {
-      return;
-    }
-    closeDetailMenus();
-    closeRowMenus();
-    sourceRow.classList.add("menu-open");
-    openRowMenuId = menuId;
-  };
-  const trackId = jumpTrigger.dataset.duplicateTrackId ?? "";
-  if (trackId) {
-    const location = findPlaylistDuplicateLocationForTrack(trackId);
-    if (location) {
-      focusPlaylistIndex(location.index, location.trackId);
-    }
-    openSourceRowMenu();
-    return true;
-  }
-  const tandaTrackIdsRaw = jumpTrigger.dataset.duplicateTandaTrackIds ?? "";
-  const tandaTrackIds = tandaTrackIdsRaw
-    .split(",")
-    .map((value) => value.trim())
-    .filter((value) => value.length > 0);
-  if (tandaTrackIds.length === 0) {
-    return false;
-  }
-  const status = (jumpTrigger.dataset.duplicateStatus ?? "") as
-    | "partial"
-    | "full"
-    | "";
-  const location = findPlaylistDuplicateLocationForTandaTracks(
-    tandaTrackIds,
-    status || null,
-  );
-  if (location) {
-    focusPlaylistIndex(location.index, location.trackIds, true);
-  }
-  openSourceRowMenu();
-  return true;
-};
-
-let duplicateFocusTimer: number | null = null;
-let suppressDuplicateJumpClick = false;
-let playlistDuplicateFocusTrackIds: Set<string> | null = null;
-const cancelPlaylistDuplicateFocusTimer = () => {
-  if (duplicateFocusTimer !== null) window.clearTimeout(duplicateFocusTimer);
-  duplicateFocusTimer = null;
-};
-const clearPlaylistDuplicateFocus = () => {
-  const wasFocused = playlistDuplicateFocusTrackIds !== null;
-  cancelPlaylistDuplicateFocusTimer();
-  suppressDuplicateJumpClick = false;
-  playlistDuplicateFocusTrackIds = null;
-  playlistDuplicateFocusStatus?.classList.add("hidden");
-  if (wasFocused) renderPlaylist();
-};
-
-const startPlaylistDuplicateFocus = (trigger: HTMLElement, immediate = false) => {
-  clearPlaylistDuplicateFocus();
-  const rawIds = trigger.dataset.duplicateTrackId
-    ? [trigger.dataset.duplicateTrackId]
-    : (trigger.dataset.duplicateTandaTrackIds ?? "").split(",").filter(Boolean);
-  const targetIds = new Set<string>();
-  rawIds.forEach((trackId) =>
-    (audioSimilarityController.similarityEquivalentTrackIds.get(trackId) ?? new Set([trackId]))
-      .forEach((equivalent) => targetIds.add(equivalent)));
-  if (targetIds.size === 0) return;
-  const apply = () => {
-    playlistDuplicateFocusTrackIds = targetIds;
-    renderPlaylist();
-    const firstMatch = playlistListEl?.querySelector<HTMLElement>(".list-row[data-index]");
-    if (firstMatch) {
-      playlistDuplicateFocusStatus?.classList.remove("hidden");
-      suppressDuplicateJumpClick = true;
-      window.requestAnimationFrame(() => {
-        firstMatch.scrollIntoView({ block: "center", behavior: "smooth" });
-      });
-    }
-    duplicateFocusTimer = null;
-  };
-  duplicateFocusTimer = immediate ? window.setTimeout(apply, 0) : window.setTimeout(apply, 450);
-};
-
-const buildPlaylistDuplicateIndexFromState = (): PlaylistDuplicateIndex => {
-  const sources: PlaylistDuplicateSource[] = [];
-  playlistItems.forEach((item) => {
-    if (!item) {
-      return;
-    }
-    if (item.kind === "track") {
-      sources.push({ kind: "track", trackId: item.track.id });
-      return;
-    }
-    const tanda = resolveTandaDraft(item.tandaId);
-    if (!tanda) {
-      return;
-    }
-    const trackIds = tanda.trackSlots.filter(Boolean) as string[];
-    if (trackIds.length === 0) {
-      return;
-    }
-    sources.push({ kind: "tanda", trackIds });
-  });
-  return buildPlaylistDuplicateIndex(sources, audioSimilarityController.similarityEquivalentTrackIds);
-};
-
-type PlaylistDuplicateCounts = {
-  trackCounts: Map<string, number>;
-  tandaCounts: Map<string, number>;
-};
-
-const buildTandaDuplicateKey = (trackIds: string[]) =>
-  Array.from(new Set(trackIds.filter(Boolean).map((trackId) =>
-    [...(audioSimilarityController.similarityEquivalentTrackIds.get(trackId) ?? new Set([trackId]))].sort()[0],
-  ))).sort().join("|");
-
-const buildPlaylistDuplicateCountsFromState = (): PlaylistDuplicateCounts => {
-  const trackCounts = new Map<string, number>();
-  const tandaCounts = new Map<string, number>();
-  playlistItems.forEach((item) => {
-    if (!item) {
-      return;
-    }
-    if (item.kind === "track") {
-      const equivalents = audioSimilarityController.similarityEquivalentTrackIds.get(item.track.id) ?? new Set([item.track.id]);
-      equivalents.forEach((trackId) =>
-        trackCounts.set(trackId, (trackCounts.get(trackId) ?? 0) + 1));
-      return;
-    }
-    const tanda = resolveTandaDraft(item.tandaId);
-    if (!tanda) {
-      return;
-    }
-    const trackIds = tanda.trackSlots.filter(Boolean) as string[];
-    trackIds.forEach((trackId) => {
-      const equivalents = audioSimilarityController.similarityEquivalentTrackIds.get(trackId) ?? new Set([trackId]);
-      equivalents.forEach((equivalent) =>
-        trackCounts.set(equivalent, (trackCounts.get(equivalent) ?? 0) + 1));
-    });
-    const key = buildTandaDuplicateKey(trackIds);
-    if (!key) {
-      return;
-    }
-    tandaCounts.set(key, (tandaCounts.get(key) ?? 0) + 1);
-  });
-  return { trackCounts, tandaCounts };
-};
-
-const getDuplicateReasonForTrack = (
-  track: TrackRow,
-  duplicateStatus?: "partial" | "full",
-) => {
-  if (!duplicateStatus) {
-    return "";
-  }
-  return t("duplicateReasonTrack", { track: resolveNowPlayingTrackLabel(track) });
-};
-
-const getDuplicateReasonForTanda = (
-  tanda: TandaDraft,
-  duplicateStatus?: "partial" | "full",
-  duplicateIndex?: PlaylistDuplicateIndex,
-) => {
-  if (!duplicateStatus) {
-    return "";
-  }
-  if (duplicateStatus === "full") {
-    return t("duplicateReasonWholeTanda");
-  }
-  if (!duplicateIndex) {
-    return "";
-  }
-  const duplicateTracks = (tanda.trackSlots.filter(Boolean) as string[])
-    .filter((trackId) => duplicateIndex.trackIds.has(trackId))
-    .map((trackId) => trackCache.get(trackId))
-    .filter(Boolean) as TrackRow[];
-  if (duplicateTracks.length === 0) {
-    return "";
-  }
-  const labels = Array.from(
-    new Set(duplicateTracks.map((track) => resolveNowPlayingTrackLabel(track))),
-  ).slice(0, 4);
-  const hasMore = duplicateTracks.length > labels.length;
-  const list = hasMore ? `${labels.join("; ")}; ...` : labels.join("; ");
-  return t("duplicateReasonTracks", { tracks: list });
-};
-
-const markUserInteraction = () => {
-  lastUserInteractionAt = Date.now();
-  void ensureSharedAudioContextRunning();
-};
-
-const scrollPlaylistToIndex = (index: number) => {
-  if (!playlistListEl) {
-    return;
-  }
-  const target = playlistListEl.querySelector<HTMLElement>(
-    `[data-index="${index}"]`,
-  );
-  if (!target) {
-    return;
-  }
-  target.scrollIntoView({ block: "center", behavior: "smooth" });
-};
-
-const maybeAutoCenterPlaylist = () => {
-  if (
-    !shouldAutoCenterPlaylist({
-      lastInteractionAt: lastUserInteractionAt,
-      now: Date.now(),
-      idleMs: PLAYLIST_AUTO_CENTER_IDLE_MS,
-      playbackStatus: playlistPlayback.status,
-      activeTab: activeRightTab,
-    })
-  ) {
-    return;
-  }
-  if (playlistPlayback.currentIndex < 0) {
-    return;
-  }
-  scrollPlaylistToIndex(playlistPlayback.currentIndex);
-};
-
-const closeRowMenus = () => {
-  if (openRowMenuId) {
-    const row = document.querySelector<HTMLElement>(
-      `.list-row[data-menu-id="${openRowMenuId}"]`,
-    );
-    if (row) {
-      row.classList.remove("menu-open");
-      row.dataset.menuOpen = "0";
-      openRowMenuId = null;
-      return;
-    }
-  }
-  const openRow = document.querySelector<HTMLElement>(".list-row.menu-open");
-  if (openRow) {
-    openRow.classList.remove("menu-open");
-    openRow.dataset.menuOpen = "0";
-  }
-  openRowMenuId = null;
-};
-
-const closeDetailMenus = () => {
-  const line = document.querySelector<HTMLElement>(
-    ".tanda-detail-line.detail-menu-open",
-  );
-  if (line) {
-    line.classList.remove("detail-menu-open");
-  }
-  document
-    .querySelector<HTMLElement>(".tanda-track-row.track-menu-open")
-    ?.classList.remove("track-menu-open");
-};
-
-const closeStyleVariantMenu = () => {
-  if (!styleVariantMenuEl) {
-    return;
-  }
-  styleVariantMenuEl.remove();
-  styleVariantMenuEl = null;
-};
-
-const closeCollectionTargetMenu = () => {
-  if (!collectionTargetMenuEl) {
-    return;
-  }
-  collectionTargetMenuEl.remove();
-  collectionTargetMenuEl = null;
-};
-
-const openStyleVariantMenu = (
-  x: number,
-  y: number,
-  baseStyle: string,
-  family: StyleFamily,
-) => {
-  closeStyleVariantMenu();
-  const applyVariantSelection = (variant: string) => {
-    const styleValue = composeStyleLabel(baseStyle, variant);
-    if (!styleValue) {
-      return;
-    }
-    selectedStyles = [
-      ...selectedStyles.filter((value) => {
-        const parts = splitStyleLabel(value);
-        return parts.base !== baseStyle && value !== baseStyle;
-      }),
-      styleValue,
-    ];
-    closeStyleVariantMenu();
-    void loadStyles().then(() => {
-      void refreshSearch();
-      renderClipboard();
-    });
-  };
-  const menu = document.createElement("div");
-  menu.className = "style-variant-menu";
-  menu.setAttribute("role", "menu");
-  family.variants.forEach((variant) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "style-variant-menu-item";
-    item.setAttribute("role", "menuitem");
-    item.textContent = variant;
-    let applied = false;
-    const applyOnce = () => {
-      if (applied) {
-        return;
-      }
-      applied = true;
-      applyVariantSelection(variant);
-    };
-    item.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      applyOnce();
-    });
-    item.addEventListener("pointerup", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      applyOnce();
-    });
-    item.addEventListener("mouseup", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      applyOnce();
-    });
-    item.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      applyOnce();
-    });
-    menu.appendChild(item);
-  });
-  document.body.appendChild(menu);
-  const { innerWidth, innerHeight } = window;
-  const rect = menu.getBoundingClientRect();
-  const left = Math.min(x, Math.max(8, innerWidth - rect.width - 8));
-  const top = Math.min(y, Math.max(8, innerHeight - rect.height - 8));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-  styleVariantMenuEl = menu;
-};
-
-const openTandaStyleVariantMenu = (
-  x: number,
-  y: number,
-  baseStyle: string,
-  family: StyleFamily,
-  onSelectVariant: (styleValue: string) => void,
-) => {
-  closeStyleVariantMenu();
-  const menu = document.createElement("div");
-  menu.className = "style-variant-menu";
-  menu.setAttribute("role", "menu");
-  family.variants.forEach((variant) => {
-    const styleValue = composeStyleLabel(baseStyle, variant);
-    if (!styleValue) {
-      return;
-    }
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "style-variant-menu-item";
-    item.setAttribute("role", "menuitem");
-    item.textContent = variant;
-    item.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      closeStyleVariantMenu();
-      // Keep the menu mounted through pointerup/click. Removing it during
-      // pointerdown can retarget the rest of the gesture to the playlist below,
-      // closing a playlist-hosted tanda editor.
-      window.setTimeout(() => onSelectVariant(styleValue), 0);
-    });
-    menu.appendChild(item);
-  });
-  if (menu.childElementCount === 0) {
-    return;
-  }
-  document.body.appendChild(menu);
-  const { innerWidth, innerHeight } = window;
-  const rect = menu.getBoundingClientRect();
-  const left = Math.min(x, Math.max(8, innerWidth - rect.width - 8));
-  const top = Math.min(y, Math.max(8, innerHeight - rect.height - 8));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-  styleVariantMenuEl = menu;
-};
-
-const getClipboardMoveTargets = (excludeCollectionId: string | null = null) => {
-  const general = clipboardCollections.find((collection) => collection.id === "general");
-  const custom = clipboardCollections.filter(
-    (collection) => !isPinnedCollectionId(collection.id),
-  );
-  return [general, ...custom].filter((collection) =>
-    Boolean(collection && collection.id !== excludeCollectionId),
-  ) as ClipboardCollection[];
-};
-
-const moveTrackBetweenClipboardCollections = (
-  trackId: string,
-  targetCollectionId: string,
-) => {
-  const activeCollection = getActiveCollection();
-  if (activeCollection && isReadOnlyCollectionId(activeCollection.id)) {
-    const track = resolveTrackById(trackId);
-    if (!track) {
-      return;
-    }
-    addTrackToCollection(targetCollectionId, track);
-    activeClipboardCollectionId = targetCollectionId;
-    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-      (id) => id !== targetCollectionId,
-    );
-    selectedClipboardTrackId = trackId;
-    selectedClipboardTandaId = null;
-    saveClipboardCollections();
-    renderClipboardCollections();
-    renderClipboard();
-    return;
-  }
-  clipboardCollections = moveTrackToCollection(
-    clipboardCollections,
-    trackId,
-    targetCollectionId,
-    [...READ_ONLY_CLIPBOARD_COLLECTION_IDS],
-  );
-  activeClipboardCollectionId = targetCollectionId;
-  includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-    (id) => id !== targetCollectionId,
-  );
-  selectedClipboardTrackId = trackId;
-  selectedClipboardTandaId = null;
-  saveClipboardCollections();
-  renderClipboardCollections();
-  renderClipboard();
-};
-
-const moveTandaBetweenClipboardCollections = (
-  tandaId: string,
-  targetCollectionId: string,
-) => {
-  const activeCollection = getActiveCollection();
-  if (activeCollection && isReadOnlyCollectionId(activeCollection.id)) {
-    addTandaToCollection(targetCollectionId, tandaId);
-    activeClipboardCollectionId = targetCollectionId;
-    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-      (id) => id !== targetCollectionId,
-    );
-    selectedClipboardTandaId = tandaId;
-    selectedClipboardTrackId = null;
-    saveClipboardCollections();
-    renderClipboardCollections();
-    renderClipboard();
-    return;
-  }
-  clipboardCollections = moveTandaToCollection(
-    clipboardCollections,
-    tandaId,
-    targetCollectionId,
-    [...READ_ONLY_CLIPBOARD_COLLECTION_IDS],
-  );
-  activeClipboardCollectionId = targetCollectionId;
-  includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-    (id) => id !== targetCollectionId,
-  );
-  selectedClipboardTandaId = tandaId;
-  selectedClipboardTrackId = null;
-  saveClipboardCollections();
-  renderClipboardCollections();
-  renderClipboard();
-};
-
-const openTrackMoveTargetMenu = (
-  x: number,
-  y: number,
-  trackId: string,
-  targets: ClipboardCollection[],
-) => {
-  closeCollectionTargetMenu();
-  const menu = document.createElement("div");
-  menu.className = "style-variant-menu";
-  menu.setAttribute("role", "menu");
-  targets.forEach((collection) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "style-variant-menu-item";
-    item.setAttribute("role", "menuitem");
-    item.textContent = collection.name;
-    item.addEventListener("click", () => {
-      moveTrackBetweenClipboardCollections(trackId, collection.id);
-      closeCollectionTargetMenu();
-    });
-    menu.appendChild(item);
-  });
-  document.body.appendChild(menu);
-  const { innerWidth, innerHeight } = window;
-  const rect = menu.getBoundingClientRect();
-  const left = Math.min(x, Math.max(8, innerWidth - rect.width - 8));
-  const top = Math.min(y, Math.max(8, innerHeight - rect.height - 8));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-  collectionTargetMenuEl = menu;
-};
-
-const openTandaMoveTargetMenu = (
-  x: number,
-  y: number,
-  tandaId: string,
-  targets: ClipboardCollection[],
-) => {
-  closeCollectionTargetMenu();
-  const menu = document.createElement("div");
-  menu.className = "style-variant-menu";
-  menu.setAttribute("role", "menu");
-  targets.forEach((collection) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "style-variant-menu-item";
-    item.setAttribute("role", "menuitem");
-    item.textContent = collection.name;
-    item.addEventListener("click", () => {
-      moveTandaBetweenClipboardCollections(tandaId, collection.id);
-      closeCollectionTargetMenu();
-    });
-    menu.appendChild(item);
-  });
-  document.body.appendChild(menu);
-  const { innerWidth, innerHeight } = window;
-  const rect = menu.getBoundingClientRect();
-  const left = Math.min(x, Math.max(8, innerWidth - rect.width - 8));
-  const top = Math.min(y, Math.max(8, innerHeight - rect.height - 8));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-  collectionTargetMenuEl = menu;
-};
-
-const resetModalCardPosition = (modal: HTMLElement) => {
-  const card = modal.querySelector<HTMLElement>(".modal-card");
-  if (!card) {
-    return;
-  }
-  card.style.removeProperty("position");
-  card.style.removeProperty("left");
-  card.style.removeProperty("top");
-  card.style.removeProperty("transform");
-  card.style.removeProperty("margin");
-  card.style.removeProperty("width");
-  card.style.removeProperty("max-width");
-};
-
-const attachModalDrag = (modal: HTMLElement | null) => {
-  if (!modal) {
-    return;
-  }
-  const card = modal.querySelector<HTMLElement>(".modal-card");
-  const header = modal.querySelector<HTMLElement>(".modal-header");
-  if (!card || !header) {
-    return;
-  }
-  let isDragging = false;
-  let offsetX = 0;
-  let offsetY = 0;
-  const onMouseMove = (event: MouseEvent) => {
-    if (!isDragging) {
-      return;
-    }
-    const maxLeft = window.innerWidth - card.offsetWidth - 8;
-    const maxTop = window.innerHeight - card.offsetHeight - 8;
-    const nextLeft = Math.min(Math.max(event.clientX - offsetX, 8), maxLeft);
-    const nextTop = Math.min(Math.max(event.clientY - offsetY, 8), maxTop);
-    card.style.left = `${nextLeft}px`;
-    card.style.top = `${nextTop}px`;
-  };
-  const onMouseUp = () => {
-    if (!isDragging) {
-      return;
-    }
-    isDragging = false;
-    document.body.style.userSelect = "";
-    window.removeEventListener("mousemove", onMouseMove);
-    window.removeEventListener("mouseup", onMouseUp);
-  };
-  header.addEventListener("mousedown", (event) => {
-    if (event.button !== 0 || (modal !== trackEditor && appMode !== "edit")) {
-      return;
-    }
-    const target = event.target as HTMLElement;
-    if (
-      target.closest("button") ||
-      target.closest("input") ||
-      target.closest("select") ||
-      target.closest(".waveform")
-    ) {
-      return;
-    }
-    const rect = card.getBoundingClientRect();
-    isDragging = true;
-    offsetX = event.clientX - rect.left;
-    offsetY = event.clientY - rect.top;
-    card.style.position = "fixed";
-    card.style.left = `${rect.left}px`;
-    card.style.top = `${rect.top}px`;
-    card.style.width = `${rect.width}px`;
-    card.style.maxWidth = "none";
-    card.style.transform = "none";
-    card.style.margin = "0";
-    document.body.style.userSelect = "none";
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-  });
-};
-
-const toggleRowMenu = (row: HTMLElement) => {
-  const menuId = row.dataset.menuId;
-  if (!menuId) {
-    return;
-  }
-  if (openRowMenuId === menuId && row.classList.contains("menu-open")) {
-    row.classList.remove("menu-open");
-    row.dataset.menuOpen = "0";
-    openRowMenuId = null;
-    return;
-  }
-  closeDetailMenus();
-  closeRowMenus();
-  row.classList.add("menu-open");
-  row.dataset.menuOpen = "1";
-  openRowMenuId = menuId;
-};
+const {
+  closeDetailMenus,
+  closeRowMenus,
+  openTandaStyleVariantMenu,
+  closeStyleVariantMenu,
+  openStyleVariantMenu,
+  getClipboardMoveTargets,
+  toggleRowMenu,
+  moveTrackBetweenClipboardCollections,
+  moveTandaBetweenClipboardCollections,
+  openTrackMoveTargetMenu,
+  openTandaMoveTargetMenu,
+  closeCollectionTargetMenu,
+} = createRendererRowMenus({
+  get openRowMenuId() { return openRowMenuId; },
+  set openRowMenuId(value) { openRowMenuId = value; },
+  get styleVariantMenuEl() { return styleVariantMenuEl; },
+  set styleVariantMenuEl(value) { styleVariantMenuEl = value; },
+  get collectionTargetMenuEl() { return collectionTargetMenuEl; },
+  set collectionTargetMenuEl(value) { collectionTargetMenuEl = value; },
+  get selectedStyles() { return selectedStyles; },
+  set selectedStyles(value) { selectedStyles = value; },
+  get loadStyles() { return loadStyles; },
+  get refreshSearch() { return refreshSearch; },
+  get renderClipboard() { return renderClipboard; },
+  get clipboardCollections() { return clipboardCollections; },
+  set clipboardCollections(value) { clipboardCollections = value; },
+  get isPinnedCollectionId() { return isPinnedCollectionId; },
+  get getActiveCollection() { return getActiveCollection; },
+  get isReadOnlyCollectionId() { return isReadOnlyCollectionId; },
+  get resolveTrackById() { return resolveTrackById; },
+  get addTrackToCollection() { return addTrackToCollection; },
+  get activeClipboardCollectionId() { return activeClipboardCollectionId; },
+  set activeClipboardCollectionId(value) { activeClipboardCollectionId = value; },
+  get includedClipboardCollectionIds() { return includedClipboardCollectionIds; },
+  set includedClipboardCollectionIds(value) { includedClipboardCollectionIds = value; },
+  get selectedClipboardTrackId() { return selectedClipboardTrackId; },
+  set selectedClipboardTrackId(value) { selectedClipboardTrackId = value; },
+  get selectedClipboardTandaId() { return selectedClipboardTandaId; },
+  set selectedClipboardTandaId(value) { selectedClipboardTandaId = value; },
+  get saveClipboardCollections() { return saveClipboardCollections; },
+  get renderClipboardCollections() { return renderClipboardCollections; },
+  get addTandaToCollection() { return addTandaToCollection; },
+});
 
 const openTandaInDesigner = (
   tandaId: string,
@@ -5899,229 +3241,23 @@ const buildHeadphoneButton = (trackId?: string | null) => {
   return button;
 };
 
-const attachRowDrag = (row: HTMLElement, track: TrackRow, context: string) => {
-  row.draggable = true;
-  row.addEventListener("dragstart", (event) => {
-    if (!event.dataTransfer) {
-      return;
-    }
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData(
-      "application/x-tanda-track",
-      JSON.stringify({ trackId: track.id, context, index: row.dataset.index }),
-    );
-    event.dataTransfer.setData("text/plain", track.title);
-  });
-};
-
-const renderTrackRow = (
-  track: TrackRow,
-  context: "search" | "clipboard" | "playlist",
-  isSelected = false,
-  duplicateIndex?: PlaylistDuplicateIndex,
-  duplicateCounts?: PlaylistDuplicateCounts,
-) => {
-  const activeCollection = context === "clipboard" ? getActiveCollection() : null;
-  const canRemoveFromClipboard =
-    context === "clipboard" &&
-    Boolean(activeCollection && !isReadOnlyCollectionId(activeCollection.id));
-  const canMoveAcrossCollections = context === "clipboard" && Boolean(activeCollection);
-  const row = document.createElement("div");
-  const active = resolveNowPlayingState();
-  const isPlaying = active?.state.currentTrackId === track.id;
-  const playingClass = isPlaying ? "playing" : "";
-  const headphoneClass =
-    isPlaying && active?.channel === "headphone" ? "playing-headphone" : "";
-  row.className = (
-    `list-row track-row ${isSelected ? "selected" : ""} ${playingClass} ${headphoneClass}`
-  ).trim();
-  row.dataset.trackId = track.id;
-  row.dataset.filePath = track.full_path;
-  row.dataset.menuId = `${context}-track-${track.id}`;
-  row.dataset.menuOpen = "0";
-  row.dataset.gainDb =
-    track.gain_db !== null && track.gain_db !== undefined
-      ? track.gain_db.toString()
-      : "";
-  row.dataset.context = context;
-  queueTrackTandaUsage(track.id);
-  const actions = document.createElement("div");
-  actions.className = "row-actions";
-  const tandaCount = trackTandaUsageCache.get(track.id)?.tandaIds.length ?? 0;
-  if (headphoneAvailable) {
-    actions.appendChild(buildHeadphoneButton(track.id));
-  }
-  const menu = document.createElement("div");
-  menu.className = "row-menu";
-  menu.appendChild(
-    buildActionButton(
-      "actionEditTrack",
-      "actionEditTrackShort",
-      "edit-track",
-    ),
-  );
-  menu.appendChild(
-    buildActionButton(
-      "actionSearch",
-      "actionSearchShort",
-      "search-track",
-    ),
-  );
-  if (tandaCount > 0) {
-    menu.appendChild(
-      buildActionButton(
-        "actionFindTandas",
-        "actionFindTandasShort",
-        "find-track-tandas",
-      ),
-    );
-  }
-  if (context === "search") {
-    menu.appendChild(
-      buildActionButton(
-        "actionAddClipboard",
-        "actionAddClipboardShort",
-        "add-clip",
-      ),
-    );
-    menu.appendChild(
-      buildActionButton(
-        "actionAddPlaylist",
-        "actionAddPlaylistShort",
-        "add-playlist-track",
-      ),
-    );
-    menu.appendChild(
-      buildActionButton(
-        "actionAddTanda",
-        "actionAddTandaShort",
-        "add-tanda",
-      ),
-    );
-  }
-  if (context === "clipboard") {
-    menu.appendChild(
-      buildActionButton(
-        "actionAddPlaylist",
-        "actionAddPlaylistShort",
-        "add-playlist-track",
-      ),
-    );
-    menu.appendChild(
-      buildActionButton(
-        "actionAddTanda",
-        "actionAddTandaShort",
-        "add-tanda",
-      ),
-    );
-    if (canMoveAcrossCollections) {
-      menu.appendChild(
-        buildActionButton(
-          "actionMoveCollection",
-          "actionMoveCollectionShort",
-          "move-clip-track-collection",
-        ),
-      );
-    }
-    if (canRemoveFromClipboard) {
-      menu.appendChild(
-        buildActionButton(
-          "actionRemoveClipboard",
-          "actionRemoveClipboardShort",
-          "remove-clip",
-        ),
-      );
-    }
-  }
-  if (context === "playlist") {
-    menu.appendChild(
-      buildActionButton(
-        "actionSendClipboard",
-        "actionSendClipboardShort",
-        "send-playlist-track",
-      ),
-    );
-  }
-  const trackTargetButton =
-    context === "playlist"
-      ? buildActionButton(
-          "actionMarkPlaylistTrack",
-          "actionMarkPlaylistTrackShort",
-          "mark-playlist-track-target",
-        )
-      : null;
-  let duplicateStatus: "partial" | "full" | undefined;
-  let duplicateReason = "";
-  if (context !== "playlist" && duplicateIndex) {
-    duplicateStatus = getDuplicateStatusForTrack(track.id, duplicateIndex) ?? undefined;
-    duplicateReason = getDuplicateReasonForTrack(track, duplicateStatus);
-  } else if (context === "playlist" && duplicateCounts) {
-    duplicateStatus = (duplicateCounts.trackCounts.get(track.id) ?? 0) > 1 ? "full" : undefined;
-    duplicateReason = getDuplicateReasonForTrack(track, duplicateStatus);
-  }
-  if (trackTargetButton) {
-    actions.appendChild(trackTargetButton);
-  }
-  actions.append(
-    menu,
-    buildMoreButton(duplicateStatus, duplicateReason, {
-      duplicateTrackId: duplicateStatus ? track.id : undefined,
-      allowDuplicateJump: context !== "playlist",
-    }),
-  );
-  const details = document.createElement("div");
-  details.className = "track-details";
-  const primary = document.createElement("div");
-  primary.className = "track-primary";
-  const primaryLabel = document.createElement("span");
-  primaryLabel.className = "track-primary-label";
-  primaryLabel.textContent = buildTrackPrimaryLabel(track);
-  primary.title = primaryLabel.textContent;
-  primary.appendChild(primaryLabel);
-  if (tandaCount > 0) {
-    const tandaCountBadge = document.createElement("span");
-    tandaCountBadge.className = "track-tanda-count";
-    tandaCountBadge.textContent = `${tandaCount}`;
-    tandaCountBadge.title = t("trackTandaCount", { count: tandaCount });
-    tandaCountBadge.setAttribute("aria-label", tandaCountBadge.title);
-    primary.appendChild(tandaCountBadge);
-  }
-  const secondary = document.createElement("div");
-  secondary.className = "track-secondary";
-  const bpmLabel =
-    track.bpm !== null && track.bpm !== undefined && track.bpm > 0
-      ? `${Math.round(track.bpm)} bpm`
-      : "";
-  secondary.textContent = buildTrackSecondaryLabel([
-    track.year,
-    track.album,
-    track.genre,
-    bpmLabel,
-    track.notes,
-  ]);
-  secondary.title = secondary.textContent;
-  details.appendChild(primary);
-  if (secondary.textContent) details.appendChild(secondary);
-  row.append(details, actions);
-  attachRowDrag(row, track, context);
-  return row;
-};
-
-const renderSearchResults = () => {
-  if (!searchTracksEl) {
-    return;
-  }
-  const duplicateIndex = buildPlaylistDuplicateIndexFromState();
-  searchTracksEl.innerHTML = "";
-  searchState.items.forEach((track) => {
-    searchTracksEl.appendChild(renderTrackRow(track, "search", false, duplicateIndex));
-  });
-  searchTracksEl.dataset.renderedRows = `${searchState.items.length}`;
-  if (searchState.isLoading) {
-    searchTracksEl.dataset.state = "loading";
-  }
-  updateTabCount(searchTracksEl.closest(".panel"), "search-tracks", searchState.total);
-};
+const { renderSearchResults, renderTrackRow } = createTrackResultsView({
+  get getActiveCollection() { return getActiveCollection; },
+  get isReadOnlyCollectionId() { return isReadOnlyCollectionId; },
+  get resolveNowPlayingState() { return resolveNowPlayingState; },
+  get queueTrackTandaUsage() { return queueTrackTandaUsage; },
+  get trackTandaUsageCache() { return trackTandaUsageCache; },
+  get headphoneAvailable() { return headphoneAvailable; },
+  get buildHeadphoneButton() { return buildHeadphoneButton; },
+  get buildActionButton() { return buildActionButton; },
+  get getDuplicateReasonForTrack() { return getDuplicateReasonForTrack; },
+  get buildMoreButton() { return buildMoreButton; },
+  get t() { return t; },
+  get searchTracksEl() { return searchTracksEl; },
+  get buildPlaylistDuplicateIndexFromState() { return buildPlaylistDuplicateIndexFromState; },
+  get searchState() { return searchState; },
+  get updateTabCount() { return updateTabCount; },
+});
 
 const updateTabCount = (
   panel: Element | null,
@@ -6534,453 +3670,49 @@ const resolveTandaForSearch = (tandaId: string) =>
     draft: tandaDrafts.find((item) => item.id === tandaId) ?? null,
   });
 
-const renderTandaRow = (
-  tanda: TandaDraft,
-  context: "search" | "clipboard" | "playlist",
-  nameOverride?: string,
-  options?: {
-    expanded?: boolean;
-    activeTrackId?: string | null;
-    played?: boolean;
-    locked?: boolean;
-    allowSendToClipboard?: boolean;
-    playlistStartTime?: string | null;
-    playlistDuration?: string | null;
-    duplicateIndex?: PlaylistDuplicateIndex;
-    duplicateCounts?: PlaylistDuplicateCounts;
-    playlistIndex?: number;
-  },
-) => {
-  const activeCollection = context === "clipboard" ? getActiveCollection() : null;
-  const canRemoveFromClipboard =
-    context === "clipboard" &&
-    Boolean(activeCollection && !isReadOnlyCollectionId(activeCollection.id));
-  const canMoveAcrossCollections = context === "clipboard" && Boolean(activeCollection);
-  const row = document.createElement("div");
-  row.className = "list-row tanda-row";
-  row.dataset.tandaId = tanda.id;
-  row.dataset.menuId = `${context}-tanda-${tanda.id}`;
-  row.dataset.menuOpen = "0";
-  row.dataset.context = context;
-  const expanded = options?.expanded ?? false;
-  row.classList.toggle("expanded", expanded);
-  row.classList.toggle("played", options?.played ?? false);
-  row.classList.toggle("locked", options?.locked ?? false);
-  row.setAttribute("aria-expanded", expanded ? "true" : "false");
-  const actions = document.createElement("div");
-  actions.className = "row-actions";
-  const menu = document.createElement("div");
-  menu.className = "row-menu";
-  if (context !== "playlist") {
-    menu.appendChild(
-      buildActionButton(
-        "actionSearch",
-        "actionSearchShort",
-        "search-tanda",
-      ),
-    );
-  }
-  if (context === "search") {
-    menu.appendChild(
-      buildActionButton(
-        "actionEditTanda",
-        "actionEditTandaShort",
-        "tanda-edit",
-      ),
-    );
-    menu.appendChild(
-      buildActionButton(
-        "actionAddPlaylist",
-        "actionAddPlaylistShort",
-        "add-playlist-tanda",
-      ),
-    );
-    menu.appendChild(
-      buildActionButton(
-        "actionAddClipboard",
-        "actionAddClipboardShort",
-        "add-clip-tanda",
-      ),
-    );
-  }
-  if (context === "clipboard") {
-    menu.appendChild(
-      buildActionButton(
-        "actionEditTanda",
-        "actionEditTandaShort",
-        "tanda-edit",
-      ),
-    );
-    menu.appendChild(
-      buildActionButton(
-        "actionAddPlaylist",
-        "actionAddPlaylistShort",
-        "add-playlist-tanda",
-      ),
-    );
-    if (canMoveAcrossCollections) {
-      menu.appendChild(
-        buildActionButton(
-          "actionMoveCollection",
-          "actionMoveCollectionShort",
-          "move-clip-tanda-collection",
-        ),
-      );
-    }
-    if (canRemoveFromClipboard) {
-      menu.appendChild(
-        buildActionButton(
-          "actionRemoveClipboard",
-          "actionRemoveClipboardShort",
-          "remove-clip-tanda",
-        ),
-      );
-    }
-  }
-  if (context === "playlist") {
-    menu.appendChild(
-      buildActionButton(
-        "actionEditTanda",
-        "actionEditTandaShort",
-        "tanda-edit",
-      ),
-    );
-    const markButton = buildActionButton(
-      "actionMarkPlaylist",
-      "actionMarkPlaylistShort",
-      "mark-playlist-target",
-    );
-    if (options?.locked) {
-      markButton.disabled = true;
-    }
-    menu.appendChild(markButton);
-    if (
-      typeof options?.playlistIndex === "number" &&
-      playlistTargetIndex !== null &&
-      playlistTargetIndex !== options.playlistIndex
-    ) {
-      const swapButton = buildActionButton(
-        "actionSwapPlaylist",
-        "actionSwapPlaylistShort",
-        "swap-playlist-target",
-      );
-      if (options?.locked) {
-        swapButton.disabled = true;
-      }
-      menu.appendChild(swapButton);
-    }
-    if (options?.allowSendToClipboard && !options?.locked) {
-      menu.appendChild(
-        buildActionButton(
-          "actionSendClipboard",
-          "actionSendClipboardShort",
-          "send-playlist-tanda",
-        ),
-      );
-    }
-    if (!options?.locked) {
-      menu.appendChild(
-        buildActionButton(
-          "actionRemovePlaylist",
-          "actionRemovePlaylistShort",
-          "remove-playlist-tanda",
-        ),
-      );
-    }
-  }
-  const badge = document.createElement("div");
-  badge.className = "tanda-style-badge";
-  badge.textContent = getTandaStyleBadge(tanda);
-  const summary = document.createElement("div");
-  summary.className = "tanda-summary";
-  if (context === "playlist" && !expanded) {
-    const titleLine = document.createElement("div");
-    titleLine.className = "tanda-title-line";
-    const startText = isCortinaEnabled() ? "" : options?.playlistStartTime ?? "";
-    const summaryText = buildTandaSummaryText(tanda, nameOverride);
-    titleLine.textContent = `${startText ? `${startText} ` : ""}${summaryText}`;
-    summary.append(titleLine);
-  } else {
-    summary.textContent = expanded
-      ? buildTandaExpandedSummaryText(tanda, nameOverride)
-      : buildTandaSummaryText(tanda, nameOverride);
-  }
-  summary.title = summary.textContent ?? "";
-  const details = document.createElement("div");
-  details.className = "tanda-details";
-  buildTandaDetailLines(tanda).forEach((line) => {
-    const lineEl = document.createElement("div");
-    lineEl.className = "tanda-detail-line";
-    if (line.trackId) {
-      lineEl.dataset.trackId = line.trackId;
-      queueTrackTandaUsage(line.trackId);
-    }
-    if (line.slotIndex !== undefined) {
-      lineEl.dataset.slotIndex = line.slotIndex.toString();
-    }
-    if (line.trackId && line.trackId === options?.activeTrackId) {
-      lineEl.classList.add("active");
-    }
-    if (line.trackId) {
-      lineEl.addEventListener("click", (event) => {
-        const target = event.target as HTMLElement | null;
-        if (target?.closest("button")) {
-          return;
-        }
-        event.stopPropagation();
-        void handleTandaDetailTrackClick(
-          context,
-          line.trackId!,
-          options?.playlistIndex,
-        );
-      });
-    }
-    lineEl.textContent = line.text;
-    if (line.trackId) {
-      const actionWrap = document.createElement("div");
-      actionWrap.className = "tanda-detail-actions-right";
-      const menuButton = buildDetailMenuButton();
-      menuButton.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (lineEl.classList.contains("detail-menu-open")) {
-          lineEl.classList.remove("detail-menu-open");
-        } else {
-          closeDetailMenus();
-          lineEl.classList.add("detail-menu-open");
-        }
-      });
-      const menuWrap = document.createElement("div");
-      menuWrap.className = "tanda-detail-menu";
-    if (headphoneAvailable) {
-      const headphoneButton = buildHeadphoneButton(line.trackId);
-      headphoneButton.classList.add("detail-headphone");
-      actionWrap.appendChild(headphoneButton);
-    }
-      const editButton = buildActionButton(
-        "actionEditTrack",
-        "actionEditTrackShort",
-        "edit-track",
-      );
-      editButton.classList.add("detail-edit");
-      menuWrap.appendChild(editButton);
-      const searchButton = buildActionButton(
-        "actionSearch",
-        "actionSearchShort",
-        "search-track",
-      );
-      searchButton.classList.add("detail-search");
-      menuWrap.appendChild(searchButton);
-      if ((trackTandaUsageCache.get(line.trackId)?.tandaIds.length ?? 0) > 0) {
-        const findTandasButton = buildActionButton(
-          "actionFindTandas",
-          "actionFindTandasShort",
-          "find-track-tandas",
-        );
-        findTandasButton.classList.add("detail-search");
-        menuWrap.appendChild(findTandasButton);
-      }
-      if (context === "search") {
-        const clipButton = buildActionButton(
-          "actionAddClipboard",
-          "actionAddClipboardShort",
-          "add-clip-track-from-tanda",
-        );
-        clipButton.classList.add("detail-send");
-        clipButton.addEventListener("click", (event) => {
-          event.stopPropagation();
-          const track = trackCache.get(line.trackId!);
-          if (track) {
-            addTrackToClipboard(track);
-          }
-          closeRowMenus();
-          closeDetailMenus();
-        });
-        menuWrap.appendChild(clipButton);
-      }
-      if (context === "playlist" && options?.allowSendToClipboard) {
-        const sendButton = buildActionButton(
-          "actionSendClipboard",
-          "actionSendClipboardShort",
-          "send-playlist-tanda-track",
-        );
-        const playlistIndex = options?.playlistIndex ?? -1;
-        const slotLocked =
-          line.slotIndex !== undefined && playlistIndex >= 0
-            ? isPlaylistTandaSlotLocked(playlistIndex, line.slotIndex)
-            : options?.locked ?? false;
-        sendButton.disabled = slotLocked;
-        sendButton.classList.add("detail-send");
-        menuWrap.appendChild(sendButton);
-      }
-      actionWrap.append(menuButton, menuWrap);
-      lineEl.appendChild(actionWrap);
-    }
-    details.appendChild(lineEl);
-  });
-  row.dataset.tandaName = nameOverride ?? "";
-  const content = document.createElement("div");
-  content.className = "tanda-content";
-  content.append(summary, details);
-  let duplicateStatus: "partial" | "full" | undefined;
-  let duplicateReason = "";
-  if (context !== "playlist" && options?.duplicateIndex) {
-    const trackIds = tanda.trackSlots.filter(Boolean) as string[];
-    duplicateStatus =
-      getDuplicateStatusForTanda(trackIds, options.duplicateIndex) ?? undefined;
-    duplicateReason = getDuplicateReasonForTanda(
-      tanda,
-      duplicateStatus,
-      options.duplicateIndex,
-    );
-  } else if (context === "playlist" && options?.duplicateCounts) {
-    const trackIds = tanda.trackSlots.filter(Boolean) as string[];
-    const tandaKey = buildTandaDuplicateKey(trackIds);
-    const isWholeDuplicate =
-      tandaKey.length > 0 && (options.duplicateCounts.tandaCounts.get(tandaKey) ?? 0) > 1;
-    if (isWholeDuplicate) {
-      duplicateStatus = "full";
-      duplicateReason = getDuplicateReasonForTanda(tanda, "full");
-    } else {
-      const duplicateTrackIds = trackIds.filter(
-        (trackId) => (options.duplicateCounts!.trackCounts.get(trackId) ?? 0) > 1,
-      );
-      if (duplicateTrackIds.length > 0) {
-        duplicateStatus = "partial";
-        const partialIndex: PlaylistDuplicateIndex = {
-          trackIds: new Set<string>(duplicateTrackIds),
-          tandaKeys: new Set<string>(),
-        };
-        duplicateReason = getDuplicateReasonForTanda(
-          tanda,
-          "partial",
-          partialIndex,
-        );
-      }
-    }
-  }
-  actions.append(
-    menu,
-    buildMoreButton(duplicateStatus, duplicateReason, {
-      duplicateTandaTrackIds: duplicateStatus
-        ? (tanda.trackSlots.filter(Boolean) as string[])
-        : undefined,
-      allowDuplicateJump: context !== "playlist",
-    }),
-  );
-  row.append(badge, content, actions);
-  if (context === "clipboard" && isUnsavedTanda(tanda)) {
-    row.classList.add("clipboard-unsaved");
-    const unsavedIndicator = document.createElement("span");
-    unsavedIndicator.className = "playlist-unsaved-indicator";
-    unsavedIndicator.textContent = "✎";
-    const unsavedLabel = t("clipboardUnsavedTandaTooltip");
-    unsavedIndicator.title = unsavedLabel;
-    unsavedIndicator.setAttribute("aria-label", unsavedLabel);
-    row.appendChild(unsavedIndicator);
-  }
-  return row;
-};
-
-const toggleTandaRow = (row: HTMLElement) => {
-  const expanded = row.classList.toggle("expanded");
-  row.setAttribute("aria-expanded", expanded ? "true" : "false");
-  const tandaId = row.dataset.tandaId;
-  if (!tandaId) {
-    return;
-  }
-  const tanda = resolveTandaDraft(tandaId);
-  if (!tanda) {
-    return;
-  }
-  const summaryEl = row.querySelector<HTMLElement>(".tanda-summary");
-  if (!summaryEl) {
-    return;
-  }
-  const fallbackName = row.dataset.tandaName || undefined;
-  const isPlaylist = row.dataset.context === "playlist";
-  summaryEl.innerHTML = "";
-  if (isPlaylist && !expanded) {
-    const startText = isCortinaEnabled() ? "" : row.dataset.playlistStartTime ?? "";
-    const titleLine = document.createElement("div");
-    titleLine.className = "tanda-title-line";
-    titleLine.textContent = `${startText ? `${startText} ` : ""}${buildTandaSummaryText(
-      tanda,
-      fallbackName,
-    )}`;
-    summaryEl.append(titleLine);
-  } else {
-    summaryEl.textContent = expanded
-      ? buildTandaExpandedSummaryText(tanda, fallbackName)
-      : buildTandaSummaryText(tanda, fallbackName);
-  }
-  summaryEl.title = summaryEl.textContent ?? "";
-};
-
-const renderTandaSearchResults = (updateCount = false) => {
-  if (!searchTandasEl) {
-    return;
-  }
-  const duplicateIndex = buildPlaylistDuplicateIndexFromState();
-  const sizeFilter = getTandaSearchSizeFilter();
-  const filtered = sizeFilter
-    ? tandaSearchResults.filter((row) => row.track_count === sizeFilter)
-    : tandaSearchResults;
-  searchTandasEl.innerHTML = "";
-  if (filtered.length === 0) {
-    searchTandasEl.textContent = t("tandasEmpty");
-    if (updateCount) {
-      updateTabCount(searchTandasEl.closest(".panel"), "search-tandas", 0);
-    }
-    return;
-  }
-  filtered.forEach((tanda) => {
-    const draft =
-      resolveSearchResultTanda({
-        cached: tandaCache.get(tanda.id) ?? null,
-        clipboard: clipboardTandas.find((item) => item.id === tanda.id) ?? null,
-        draft: tandaDrafts.find((item) => item.id === tanda.id) ?? null,
-      }) ??
-      ({
-        id: tanda.id,
-        name: tanda.name,
-        styles: tanda.styles,
-        rating: tanda.rating,
-        trackSlots: Array.from({ length: tanda.track_count }, () => null),
-      } as TandaDraft);
-    searchTandasEl.appendChild(
-      renderTandaRow(draft, "search", tanda.name, { duplicateIndex }),
-    );
-  });
-  if (updateCount) {
-    updateTabCount(
-      searchTandasEl.closest(".panel"),
-      "search-tandas",
-      filtered.length,
-    );
-  }
-};
-
-const loadTandaSearchResults = async () => {
-  if (!window.tanda) {
-    return;
-  }
-  const version = ++tandaSearchVersion;
-  const rows = await window.tanda.searchTandas({
-    rating: { ...ratingFilter },
-    query: searchInput?.value?.trim() ?? "",
-    styles: getExpandedStyleFilter(),
-    size: getTandaSearchSizeFilter(),
-  });
-  if (version !== tandaSearchVersion) return;
-  tandaSearchResults = rows;
-  const ids = rows.map((row) => row.id);
-  if (ids.length > 0 && window.tanda.getTandasByIds) {
-    const details = await window.tanda.getTandasByIds(ids);
-    if (version !== tandaSearchVersion) return;
-    details.forEach(upsertTandaCache);
-  }
-  renderTandaSearchResults(true);
-};
+const { toggleTandaRow, renderTandaSearchResults, loadTandaSearchResults, renderTandaRow } = createTandaResultsView({
+  get getActiveCollection() { return getActiveCollection; },
+  get isReadOnlyCollectionId() { return isReadOnlyCollectionId; },
+  get buildActionButton() { return buildActionButton; },
+  get playlistTargetIndex() { return playlistTargetIndex; },
+  get getTandaStyleBadge() { return getTandaStyleBadge; },
+  get isCortinaEnabled() { return isCortinaEnabled; },
+  get buildTandaSummaryText() { return buildTandaSummaryText; },
+  get buildTandaExpandedSummaryText() { return buildTandaExpandedSummaryText; },
+  get buildTandaDetailLines() { return buildTandaDetailLines; },
+  get queueTrackTandaUsage() { return queueTrackTandaUsage; },
+  get handleTandaDetailTrackClick() { return handleTandaDetailTrackClick; },
+  get buildDetailMenuButton() { return buildDetailMenuButton; },
+  get closeDetailMenus() { return closeDetailMenus; },
+  get headphoneAvailable() { return headphoneAvailable; },
+  get buildHeadphoneButton() { return buildHeadphoneButton; },
+  get trackTandaUsageCache() { return trackTandaUsageCache; },
+  get trackCache() { return trackCache; },
+  get addTrackToClipboard() { return addTrackToClipboard; },
+  get closeRowMenus() { return closeRowMenus; },
+  get isPlaylistTandaSlotLocked() { return isPlaylistTandaSlotLocked; },
+  get getDuplicateReasonForTanda() { return getDuplicateReasonForTanda; },
+  get buildTandaDuplicateKey() { return buildTandaDuplicateKey; },
+  get buildMoreButton() { return buildMoreButton; },
+  get isUnsavedTanda() { return isUnsavedTanda; },
+  get t() { return t; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get searchTandasEl() { return searchTandasEl; },
+  get buildPlaylistDuplicateIndexFromState() { return buildPlaylistDuplicateIndexFromState; },
+  get getTandaSearchSizeFilter() { return getTandaSearchSizeFilter; },
+  get tandaSearchResults() { return tandaSearchResults; },
+  set tandaSearchResults(value) { tandaSearchResults = value; },
+  get updateTabCount() { return updateTabCount; },
+  get tandaCache() { return tandaCache; },
+  get clipboardTandas() { return clipboardTandas; },
+  get tandaDrafts() { return tandaDrafts; },
+  get tandaSearchVersion() { return tandaSearchVersion; },
+  set tandaSearchVersion(value) { tandaSearchVersion = value; },
+  get ratingFilter() { return ratingFilter; },
+  get searchInput() { return searchInput; },
+  get getExpandedStyleFilter() { return getExpandedStyleFilter; },
+  get upsertTandaCache() { return upsertTandaCache; },
+});
 
 const resolveCanonicalArtistName = (rawArtist: string) =>
   resolveOrchestraCanonical({
@@ -6989,1919 +3721,258 @@ const resolveCanonicalArtistName = (rawArtist: string) =>
     aliasIndex: orchestraAliasIndex,
   }) ?? summarizeArtistName(rawArtist) ?? rawArtist;
 
-const collectionArtistGroupKey = (track: TrackRow) =>
-  normalizeArtistGroupKey(
-    resolveCanonicalArtistName(track.artist_summary || track.artist || ""),
-  );
-
-const collectionStyleGroupKey = (style: string | null | undefined) =>
-  normalizeAvailabilityStyleGroup(normalizeStyleName(style ?? ""));
-
-const getPlaylistArtistStyleGroups = () => {
-  const used = new Set<string>();
-  playlistItems.forEach((item) => {
-    if (!item) {
-      return;
-    }
-    const tandaStyleFallback =
-      item.kind === "tanda"
-        ? (() => {
-            const tanda = resolveTandaDraft(item.tandaId);
-            if (!tanda || tanda.styles.length === 0) {
-              return "";
-            }
-            const normalized = tanda.styles
-              .map(collectionStyleGroupKey)
-              .filter(Boolean);
-            return normalized[0] ?? "";
-          })()
-        : "";
-    resolvePlaylistTracks(item).forEach((track) => {
-      const artist = collectionArtistGroupKey(track);
-      const style = collectionStyleGroupKey(track.genre) || tandaStyleFallback;
-      if (artist && style) {
-        used.add(`${artist}|${style}`);
-      }
-    });
-  });
-  return used;
-};
-
-const buildTopOrLeastCollectionIds = async (least: boolean) => {
-  await ensureSmartCollectionCaches();
-  const tracks = allTracksForSmartCollections ?? [];
-  const tandas = allTandasForSmartCollections ?? [];
-  const countForTrack = (id: string) => playCounts.tracks[id] ?? 0;
-  const countForTanda = (id: string) => playCounts.tandas[id] ?? 0;
-  const trackIds = tracks
-    .slice()
-    .sort((left, right) => {
-      const diff = countForTrack(left.id) - countForTrack(right.id);
-      const byCount = least ? diff : -diff;
-      if (byCount !== 0) {
-        return byCount;
-      }
-      return resolveNowPlayingTrackLabel(left).localeCompare(resolveNowPlayingTrackLabel(right));
-    })
-    .slice(0, SMART_COLLECTION_LIMIT)
-    .map((track) => track.id);
-  const tandaIds = tandas
-    .slice()
-    .sort((left, right) => {
-      const diff = countForTanda(left.id) - countForTanda(right.id);
-      const byCount = least ? diff : -diff;
-      if (byCount !== 0) {
-        return byCount;
-      }
-      const ratingDiff = (right.rating ?? 0) - (left.rating ?? 0);
-      if (ratingDiff !== 0) {
-        return ratingDiff;
-      }
-      return getTandaSortKey(left).localeCompare(getTandaSortKey(right));
-    })
-    .slice(0, SMART_COLLECTION_LIMIT)
-    .map((tanda) => tanda.id);
-  return { trackIds, tandaIds };
-};
-
-const buildAvailableCollectionIds = async () => {
-  await ensureSmartCollectionCaches();
-  const tracks = allTracksForSmartCollections ?? [];
-  const tandas = allTandasForSmartCollections ?? [];
-  const requiredCount = Math.max(1, getDefaultTandaSize());
-  const usedGroups = getPlaylistArtistStyleGroups();
-  const eligibleGroups = collectEligibleArtistStyleGroups({
-    items: tracks,
-    usedGroups,
-    requiredCount,
-    getArtistGroupKey: collectionArtistGroupKey,
-    getStyleKey: (track) => collectionStyleGroupKey(track.genre),
-    getTitleKey: normalizeTrackTitleForAutofill,
-  });
-  const trackIds = tracks
-    .filter((track) => {
-      const artist = collectionArtistGroupKey(track);
-      const style = collectionStyleGroupKey(track.genre);
-      const group = artist && style ? `${artist}|${style}` : "";
-      return group.length > 0 && eligibleGroups.has(group);
-    })
-    .slice()
-    .sort((left, right) => {
-      const leftGroup = collectionArtistGroupKey(left);
-      const rightGroup = collectionArtistGroupKey(right);
-      const groupOrder = leftGroup.localeCompare(rightGroup);
-      if (groupOrder !== 0) {
-        return groupOrder;
-      }
-      return resolveNowPlayingTrackLabel(left).localeCompare(resolveNowPlayingTrackLabel(right));
-    })
-    .slice(0, SMART_COLLECTION_LIMIT)
-    .map((track) => track.id);
-  const tandaIds = tandas
-    .filter((tanda) => {
-      const tandaTracks = getTandaTracks(tanda);
-      const artists = Array.from(new Set(tandaTracks.map(collectionArtistGroupKey)));
-      if (artists.length !== 1) {
-        return false;
-      }
-      const styles = Array.from(
-        new Set(
-          tandaTracks
-            .map((track) => collectionStyleGroupKey(track.genre))
-            .filter(Boolean),
-        ),
-      );
-      const styleFromTracks = styles.length === 1 ? styles[0] ?? "" : "";
-      const styleFromTanda = tanda.styles
-        .map(collectionStyleGroupKey)
-        .find(Boolean) ?? "";
-      const style = styleFromTracks || styleFromTanda;
-      return isTandaArtistStyleAvailable({
-        artistGroup: artists[0] ?? "",
-        styleGroup: style,
-        trackCount: tandaTracks.length,
-        requiredCount,
-        usedGroups,
-      });
-    })
-    .slice()
-    .sort((left, right) => getTandaSortKey(left).localeCompare(getTandaSortKey(right)))
-    .slice(0, SMART_COLLECTION_LIMIT)
-    .map((tanda) => tanda.id);
-  return { trackIds, tandaIds };
-};
-
-const getCollectionContentIds = async (collectionId: string) => {
-  if (!collectionIsSmart(collectionId)) {
-    const collection = clipboardCollections.find((item) => item.id === collectionId);
-    return {
-      trackIds: collection?.trackIds ?? [],
-      tandaIds: collection?.tandaIds ?? [],
-    };
-  }
-  if (collectionId === CLIPBOARD_TOP_ID) {
-    return buildTopOrLeastCollectionIds(false);
-  }
-  if (collectionId === CLIPBOARD_LEAST_ID) {
-    return buildTopOrLeastCollectionIds(true);
-  }
-  if (collectionId === CLIPBOARD_UNSTYLED_ID) {
-    return { trackIds: unstyledTrackIds, tandaIds: [] };
-  }
-  if (collectionId === CLIPBOARD_STYLE_REVIEW_ID) {
-    return { trackIds: styleReviewTrackIds, tandaIds: [] };
-  }
-  return buildAvailableCollectionIds();
-};
-
-const renderClipboard = async () => {
-  if (!clipTracksEl) {
-    return;
-  }
-  const version = ++clipboardRenderVersion;
-  const currentRatingFilter = { ...ratingFilter };
-  let ratings: RatingSnapshot = { tracks: [], tandas: [] };
-  if (currentRatingFilter.mode !== "any") {
-    try {
-      if (!window.tanda) throw new Error("Rating API unavailable");
-      ratings = await window.tanda.getRatingSnapshot();
-    } catch {
-      if (version === clipboardRenderVersion) setStatus(t("ratingFilterFailed"));
-      return;
-    }
-  }
-  if (version !== clipboardRenderVersion) return;
-  const trackRatings = new Map(ratings.tracks.map((row) => [row.id, row.rating]));
-  const tandaRatings = new Map(ratings.tandas.map((row) => [row.id, row.rating]));
-  const visibleCollectionIds = getVisibleCollectionIds();
-  const visibleTrackIds: string[] = [];
-  const visibleTandaIds: string[] = [];
-  for (const id of visibleCollectionIds) {
-    const content = await getCollectionContentIds(id);
-    content.trackIds.forEach((trackId) => {
-      if (!visibleTrackIds.includes(trackId)) {
-        visibleTrackIds.push(trackId);
-      }
-    });
-    content.tandaIds.forEach((tandaId) => {
-      if (!visibleTandaIds.includes(tandaId)) {
-        visibleTandaIds.push(tandaId);
-      }
-    });
-  }
-  await ensureClipboardTracksLoaded(visibleTrackIds);
-  await ensureClipboardTandasLoaded(visibleTandaIds);
-  if (version !== clipboardRenderVersion) return;
-  clipboardTracks = visibleTrackIds
-    .map((id) => trackCache.get(id))
-    .filter(Boolean) as TrackRow[];
-  clipboardTandas = visibleTandaIds.map(
-    (id) => resolveTandaDraft(id) ?? createPlaceholderTanda(id),
-  );
-  const emptyTandaIds = clipboardTandas
-    .filter((tanda) => isTandaEmpty(tanda))
-    .map((tanda) => tanda.id);
-  if (emptyTandaIds.length > 0) {
-    clipboardCollections.forEach((collection) => {
-      collection.tandaIds = collection.tandaIds.filter(
-        (id) => !emptyTandaIds.includes(id),
-      );
-    });
-    saveClipboardCollections();
-    clipboardTandas = clipboardTandas.filter(
-      (tanda) => !emptyTandaIds.includes(tanda.id),
-    );
-  }
-  const forcedStyles = getActiveStyleFilter();
-  const filterText = normalizeClipboardFilter(clipboardFilterText);
-  const showDuplicates =
-    !(
-      activeClipboardCollectionId === CLIPBOARD_AVAILABLE_ID &&
-      includedClipboardCollectionIds.length === 0
-    );
-  const duplicateIndex = showDuplicates ? buildPlaylistDuplicateIndexFromState() : undefined;
-  clipTracksEl.innerHTML = "";
-  const selectedId = selectedClipboardTrackId;
-  const filteredTracks =
-    forcedStyles.length > 0
-      ? clipboardTracks.filter((track) =>
-          styleMatchesFilter(track.genre ?? "", forcedStyles),
-        )
-      : clipboardTracks;
-  const ratedTracks = filteredTracks.filter((track) => matchesRating(trackRatings.get(track.id), currentRatingFilter));
-  const matchedTracks = filterText
-    ? ratedTracks.filter((track) =>
-        getClipboardTrackFilterText(track).includes(filterText),
-      )
-    : ratedTracks;
-  matchedTracks.forEach((track, index) => {
-    const row = renderTrackRow(
-      track,
-      "clipboard",
-      selectedId === track.id,
-      duplicateIndex,
-    );
-    applyPulseToRow(row, pulseClipboardTrackIds, track.id);
-    clipTracksEl.appendChild(row);
-  });
-  updateTabCount(
-    clipTracksEl.closest(".panel"),
-    "clip-tracks",
-    matchedTracks.length,
-  );
-  if (clipTandasEl) {
-    clipTandasEl.innerHTML = "";
-    const sizeFilter = getTandaSearchSizeFilter();
-    const styleFilter = getActiveStyleFilter().map((style) => normalizeStyleName(style));
-    const filteredTandas = clipboardTandas.filter((tanda) => {
-      if (!matchesRating(tandaRatings.get(tanda.id) ?? tanda.rating, currentRatingFilter)) return false;
-      if (sizeFilter && tanda.trackSlots.filter(Boolean).length !== sizeFilter) {
-        return false;
-      }
-      if (styleFilter.length === 0) {
-        return true;
-      }
-      return tanda.styles.some((style) => styleMatchesFilter(style, styleFilter));
-    });
-    const matchedTandas = filterText
-      ? filteredTandas.filter((tanda) =>
-          getClipboardTandaFilterText(tanda).includes(filterText),
-        )
-      : filteredTandas;
-    const keepRecentOrder =
-      activeClipboardCollectionId === CLIPBOARD_NEW_ID &&
-      includedClipboardCollectionIds.length === 0;
-    const orderedTandas = keepRecentOrder
-      ? matchedTandas
-      : matchedTandas
-          .slice()
-          .sort((a, b) => getTandaSortKey(a).localeCompare(getTandaSortKey(b)));
-    orderedTandas.forEach((tanda) => {
-      const row = renderTandaRow(tanda, "clipboard", undefined, {
-        duplicateIndex,
-      });
-      if (selectedClipboardTandaId === tanda.id) {
-        row.classList.add("selected");
-      }
-      applyPulseToRow(row, pulseClipboardTandaIds, tanda.id);
-      clipTandasEl.appendChild(row);
-    });
-    updateTabCount(
-      clipTandasEl.closest(".panel"),
-      "clip-tandas",
-      matchedTandas.length,
-    );
-  }
-};
-
-const normalizePlaylist = () => {
-  playlistItems = normalizePlaylistItems(playlistItems);
-};
-
-const countPlaylistSequenceMismatches = (items: (PlaylistItem | null)[]) => {
-  let mismatches = 0;
-  items.forEach((item, index) => {
-    if (!item || item.kind !== "tanda") {
-      return;
-    }
-    const tanda = resolveTandaDraft(item.tandaId);
-    if (!tanda) {
-      return;
-    }
-    const validation = validateTandaForSlot(tanda, index);
-    if (!validation.ok && validation.reason) {
-      mismatches += 1;
-    }
-  });
-  return mismatches;
-};
-
-const maybeRepairLeadingPlaylistSlot = () => {
-  if (playlistItems.length === 0 || playlistItems[0] === null) {
-    return;
-  }
-  if (!playlistItems.some((item) => item?.kind === "tanda")) {
-    return;
-  }
-  const currentMismatchCount = countPlaylistSequenceMismatches(playlistItems);
-  const candidate = normalizePlaylistItems([null, ...playlistItems]);
-  const shiftedMismatchCount = countPlaylistSequenceMismatches(candidate);
-  if (shiftedMismatchCount + 1 < currentMismatchCount) {
-    playlistItems = candidate;
-  }
-};
-
-const recomputePlaylistMismatches = () => {
-  playlistItems = playlistItems.map((item, index) => {
-    if (!item || item.kind !== "tanda") {
-      return item;
-    }
-    const tanda = resolveTandaDraft(item.tandaId);
-    if (!tanda) {
-      return item;
-    }
-    const validation = validateTandaForSlot(tanda, index);
-    const mismatch =
-      validation.ok || !validation.reason ? undefined : validation.reason;
-    if (item.mismatch === mismatch) {
-      return item;
-    }
-    return { ...item, mismatch };
-  });
-};
-
-const serializePlaylistItems = (items: (PlaylistItem | null)[]) => {
-  const serialized: StoredPlaylistItem[] = items.map((item) => {
-    if (!item) {
-      return null;
-    }
-    if (item.kind === "track") {
-      return { kind: "track", id: item.track.id };
-    }
-    const snapshotSource = liveTandaEdit?.original.id === item.tandaId
-      ? liveTandaEdit.original : resolveTandaDraft(item.tandaId);
-    const snapshot: PlaylistTandaSnapshot | undefined = snapshotSource?.playlistUnsaved
-      ? {
-          id: snapshotSource.id,
-          masterTandaId: snapshotSource.masterTandaId ?? null,
-          unsaved: true,
-          autoGenerated: snapshotSource.autoGenerated === true,
-          name: snapshotSource.name,
-          styles: [...snapshotSource.styles],
-          rating: snapshotSource.rating,
-          trackSlots: [...snapshotSource.trackSlots],
-          totalDurationMs: snapshotSource.totalDurationMs,
-        }
-      : undefined;
-    return {
-      kind: "tanda",
-      id: item.tandaId,
-      mismatch: item.mismatch,
-      snapshot,
-    };
-  });
-  return serialized;
-};
-
-const serializePlaylistState = () => {
-  const validCortinaIndices = new Set(getCortinaRowIndices(playlistItems));
-  const cortinaAssignments: StoredCortinaAssignment[] = [...validCortinaIndices]
-    .map((index) => {
-      const track = getCortinaRowTrack(index);
-      return track?.id ? { index, trackId: track.id } : null;
-    })
-    .filter((entry): entry is StoredCortinaAssignment => Boolean(entry))
-    .sort((a, b) => a.index - b.index);
-  return serializeStoredPlaylistState({
-    version: 2,
-    items: serializePlaylistItems(playlistItems),
-    cortinaSet: getCortinaSet() || undefined,
-    cortinaAssignments,
-    cortinaLists: [...cortinaOverrideByIndex].filter(([index]) => validCortinaIndices.has(index))
-      .map(([index, tracks]) => ({ index, trackIds: tracks.map((track) => track.id) })),
-  });
-};
-
-const buildPortableTrackRefForExport = (track: TrackRow): PortableTrackRef => ({
-  fullPath: track.full_path,
-  relativePath: track.relative_path,
-  title: track.title ?? "",
-  artist: track.artist ?? "",
+const { renderClipboard } = createClipboardContentController({
+  get resolveCanonicalArtistName() { return resolveCanonicalArtistName; },
+  get playlistItems() { return playlistItems; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get resolvePlaylistTracks() { return resolvePlaylistTracks; },
+  get ensureSmartCollectionCaches() { return ensureSmartCollectionCaches; },
+  get allTracksForSmartCollections() { return allTracksForSmartCollections; },
+  get allTandasForSmartCollections() { return allTandasForSmartCollections; },
+  get playCounts() { return playCounts; },
+  get resolveNowPlayingTrackLabel() { return resolveNowPlayingTrackLabel; },
+  get SMART_COLLECTION_LIMIT() { return SMART_COLLECTION_LIMIT; },
+  get getTandaSortKey() { return getTandaSortKey; },
+  get getDefaultTandaSize() { return getDefaultTandaSize; },
+  get normalizeTrackTitleForAutofill() { return normalizeTrackTitleForAutofill; },
+  get getTandaTracks() { return getTandaTracks; },
+  get collectionIsSmart() { return collectionIsSmart; },
+  get clipboardCollections() { return clipboardCollections; },
+  get unstyledTrackIds() { return unstyledTrackIds; },
+  get styleReviewTrackIds() { return styleReviewTrackIds; },
+  get clipTracksEl() { return clipTracksEl; },
+  get clipboardRenderVersion() { return clipboardRenderVersion; },
+  set clipboardRenderVersion(value) { clipboardRenderVersion = value; },
+  get ratingFilter() { return ratingFilter; },
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get getVisibleCollectionIds() { return getVisibleCollectionIds; },
+  get ensureClipboardTracksLoaded() { return ensureClipboardTracksLoaded; },
+  get ensureClipboardTandasLoaded() { return ensureClipboardTandasLoaded; },
+  get clipboardTracks() { return clipboardTracks; },
+  set clipboardTracks(value) { clipboardTracks = value; },
+  get trackCache() { return trackCache; },
+  get clipboardTandas() { return clipboardTandas; },
+  set clipboardTandas(value) { clipboardTandas = value; },
+  get createPlaceholderTanda() { return createPlaceholderTanda; },
+  get saveClipboardCollections() { return saveClipboardCollections; },
+  get getActiveStyleFilter() { return getActiveStyleFilter; },
+  get clipboardFilterText() { return clipboardFilterText; },
+  get activeClipboardCollectionId() { return activeClipboardCollectionId; },
+  get includedClipboardCollectionIds() { return includedClipboardCollectionIds; },
+  get buildPlaylistDuplicateIndexFromState() { return buildPlaylistDuplicateIndexFromState; },
+  get selectedClipboardTrackId() { return selectedClipboardTrackId; },
+  get styleMatchesFilter() { return styleMatchesFilter; },
+  get getClipboardTrackFilterText() { return getClipboardTrackFilterText; },
+  get renderTrackRow() { return renderTrackRow; },
+  get applyPulseToRow() { return applyPulseToRow; },
+  get pulseClipboardTrackIds() { return pulseClipboardTrackIds; },
+  get updateTabCount() { return updateTabCount; },
+  get clipTandasEl() { return clipTandasEl; },
+  get getTandaSearchSizeFilter() { return getTandaSearchSizeFilter; },
+  get getClipboardTandaFilterText() { return getClipboardTandaFilterText; },
+  get renderTandaRow() { return renderTandaRow; },
+  get selectedClipboardTandaId() { return selectedClipboardTandaId; },
+  get pulseClipboardTandaIds() { return pulseClipboardTandaIds; },
 });
 
-const buildPlaylistExportManifest = (includeCortinas = true): PlaylistExportManifest => {
-  const createdAt = new Date().toISOString();
-  const validCortinaIndices = new Set(getCortinaRowIndices(playlistItems));
-  return {
-    format: "tanda-forge-playlist",
-    version: PLAYLIST_EXPORT_VERSION,
-    createdAt,
-    appVersion: "renderer",
-    cortinaSet: includeCortinas ? getCortinaSet() || undefined : undefined,
-    cortinaAssignments: includeCortinas ? [...validCortinaIndices]
-      .map((index) => {
-        const track = getCortinaRowTrack(index);
-        return track ? { index, track: buildPortableTrackRefForExport(track) } : null;
-      })
-      .filter((entry): entry is { index: number; track: PortableTrackRef } => Boolean(entry))
-      .sort((a, b) => a.index - b.index) : [],
-    cortinaLists: includeCortinas ? [...cortinaOverrideByIndex]
-      .filter(([index]) => validCortinaIndices.has(index))
-      .map(([index, tracks]) => ({ index, tracks: tracks.map(buildPortableTrackRefForExport) })) : [],
-    items: playlistItems.map((item) => {
-      if (!item) {
-        return null;
-      }
-      if (item.kind === "track") {
-        return { kind: "track", track: buildPortableTrackRefForExport(item.track) };
-      }
-      const tanda = resolveTandaDraft(item.tandaId);
-      if (!tanda) {
-        return null;
-      }
-      const tracks = tanda.trackSlots
-        .map((trackId) => (trackId ? trackCache.get(trackId) ?? null : null))
-        .filter((track): track is TrackRow => Boolean(track));
-      return {
-        kind: "tanda",
-        savedTandaId: tanda.playlistUnsaved
-          ? tanda.masterTandaId ?? undefined
-          : tanda.masterTandaId ?? tanda.id,
-        name: tanda.name,
-        styles: [...tanda.styles],
-        rating: tanda.rating,
-        instrumental: deriveInstrumental(tracks),
-        mismatch: item.mismatch,
-        totalDurationMs: tanda.totalDurationMs,
-        trackRefs: tanda.trackSlots.map((trackId) => {
-          if (!trackId) {
-            return null;
-          }
-          const track = trackCache.get(trackId);
-          return track ? buildPortableTrackRefForExport(track) : null;
-        }),
-      };
-    }),
-  };
-};
+const {
+  normalizePlaylist,
+  recomputePlaylistMismatches,
+  savePlaylistToStorage,
+  initializeTransferActions,
+  loadPlaylistFromStorage,
+} = createPlaylistPersistenceController({
+  get playlistItems() { return playlistItems; },
+  set playlistItems(value) { playlistItems = value; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get validateTandaForSlot() { return validateTandaForSlot; },
+  get liveTandaEdit() { return liveTandaEdit; },
+  get getCortinaRowTrack() { return getCortinaRowTrack; },
+  get getCortinaSet() { return getCortinaSet; },
+  get cortinaOverrideByIndex() { return cortinaOverrideByIndex; },
+  get trackCache() { return trackCache; },
+  get PLAYLIST_STORAGE_KEY() { return PLAYLIST_STORAGE_KEY; },
+  get upsertTandaCache() { return upsertTandaCache; },
+  get ensureTandaDraft() { return ensureTandaDraft; },
+  get performanceMarkerIndex() { return performanceMarkerIndex; },
+  set performanceMarkerIndex(value) { performanceMarkerIndex = value; },
+  get resetCortinaPlans() { return resetCortinaPlans; },
+  get cortinaPlannedByIndex() { return cortinaPlannedByIndex; },
+  get clearPlaylistTarget() { return clearPlaylistTarget; },
+  get playlistPlayback() { return playlistPlayback; },
+  get cortinaDisplayPhase() { return cortinaDisplayPhase; },
+  set cortinaDisplayPhase(value) { cortinaDisplayPhase = value; },
+  get isMarkedLastFinalCortinaActive() { return isMarkedLastFinalCortinaActive; },
+  set isMarkedLastFinalCortinaActive(value) { isMarkedLastFinalCortinaActive = value; },
+  get isPerformanceStopFinalCortinaActive() { return isPerformanceStopFinalCortinaActive; },
+  set isPerformanceStopFinalCortinaActive(value) { isPerformanceStopFinalCortinaActive = value; },
+  get isPausedForPerformanceStop() { return isPausedForPerformanceStop; },
+  set isPausedForPerformanceStop(value) { isPausedForPerformanceStop = value; },
+  get lastPausedPerformanceStopCortinaLabel() { return lastPausedPerformanceStopCortinaLabel; },
+  set lastPausedPerformanceStopCortinaLabel(value) { lastPausedPerformanceStopCortinaLabel = value; },
+  get holdPerformanceStopDisplayBlankWhenIdle() { return holdPerformanceStopDisplayBlankWhenIdle; },
+  set holdPerformanceStopDisplayBlankWhenIdle(value) { holdPerformanceStopDisplayBlankWhenIdle = value; },
+});
 
-const savePlaylistToStorage = () => {
-  const serialized = serializePlaylistState();
-  if (serialized === playlistSaveSnapshot) {
-    return;
-  }
-  playlistSaveSnapshot = serialized;
-  localStorage.setItem(PLAYLIST_STORAGE_KEY, serialized);
-};
+const { updatePlaylistControls, renderPlaylist } = createPlaylistViewController({
+  get getCortinaRowTracks() { return getCortinaRowTracks; },
+  get cortinaPlaying() { return cortinaPlaying; },
+  get cortinaActiveIndex() { return cortinaActiveIndex; },
+  get cortinaActivePosition() { return cortinaActivePosition; },
+  get formatClockTime() { return formatClockTime; },
+  get resolveNowPlayingTrackLabel() { return resolveNowPlayingTrackLabel; },
+  get t() { return t; },
+  get trackCache() { return trackCache; },
+  get headphoneAvailable() { return headphoneAvailable; },
+  get buildHeadphoneButton() { return buildHeadphoneButton; },
+  get applyPulseToRow() { return applyPulseToRow; },
+  get pulseCortinaIndices() { return pulseCortinaIndices; },
+  get cortinaModal() { return cortinaModal; },
+  get updateCortinaPickerActions() { return updateCortinaPickerActions; },
+  get playlistListEl() { return playlistListEl; },
+  get normalizePlaylist() { return normalizePlaylist; },
+  get getPlaylistTargetIndex() { return getPlaylistTargetIndex; },
+  get getPlaylistTrackTargetIndex() { return getPlaylistTrackTargetIndex; },
+  get recomputePlaylistMismatches() { return recomputePlaylistMismatches; },
+  get savePlaylistToStorage() { return savePlaylistToStorage; },
+  get buildPlaylistDuplicateCountsFromState() { return buildPlaylistDuplicateCountsFromState; },
+  get getOpenPlaylistTandaIndex() { return getOpenPlaylistTandaIndex; },
+  get isCortinaEnabled() { return isCortinaEnabled; },
+  get cortinaPlannedByIndex() { return cortinaPlannedByIndex; },
+  get cortinaOverrideByIndex() { return cortinaOverrideByIndex; },
+  get playlistItems() { return playlistItems; },
+  get getCortinaRowTrack() { return getCortinaRowTrack; },
+  get ensureCortinaPlans() { return ensureCortinaPlans; },
+  get getPlaylistScheduledTimes() { return getPlaylistScheduledTimes; },
+  get buildPlaylistTimeline() { return buildPlaylistTimeline; },
+  get playlistFilterText() { return playlistFilterText; },
+  get playlistFilterTandaIds() { return playlistFilterTandaIds; },
+  get playlistDuplicateFocusTrackIds() { return duplicateNavigation.playlistDuplicateFocusTrackIds; },
+  get playlistAutofillInProgress() { return playlistAutofillInProgress; },
+  get performanceMarkerIndex() { return performanceMarkerIndex; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get audioSimilarityController() { return audioSimilarityController; },
+  get playlistFilterOrchestra() { return playlistFilterOrchestra; },
+  get getPlaylistTrackFilterText() { return getPlaylistTrackFilterText; },
+  get getPlaylistTrackCanonicalArtists() { return getPlaylistTrackCanonicalArtists; },
+  get createPlaceholderTanda() { return createPlaceholderTanda; },
+  get getPlaylistTandaFilterText() { return getPlaylistTandaFilterText; },
+  get getPlaylistTandaCanonicalArtists() { return getPlaylistTandaCanonicalArtists; },
+  get isPlaylistIndexLocked() { return isPlaylistIndexLocked; },
+  get appMode() { return appMode; },
+  get playlistPlayback() { return playlistPlayback; },
+  get renderTrackRow() { return renderTrackRow; },
+  get pulsePlaylistIndices() { return pulsePlaylistIndices; },
+  get formatTime() { return formatTime; },
+  get getTandaDurationMs() { return getTandaDurationMs; },
+  get renderTandaRow() { return renderTandaRow; },
+  get getRuleForSlot() { return getRuleForSlot; },
+  get getSequenceLabel() { return getSequenceLabel; },
+  get getTandaSequenceLabel() { return getTandaSequenceLabel; },
+  get activeRightTab() { return activeRightTab; },
+  get centerPlaylistTargetOnNextRender() { return centerPlaylistTargetOnNextRender; },
+  set centerPlaylistTargetOnNextRender(value) { centerPlaylistTargetOnNextRender = value; },
+  get lastRenderedPlaylistHasFilter() { return lastRenderedPlaylistHasFilter; },
+  set lastRenderedPlaylistHasFilter(value) { lastRenderedPlaylistHasFilter = value; },
+  get scrollPlaylistToIndex() { return scrollPlaylistToIndex; },
+  get updateTabCount() { return updateTabCount; },
+  get playlistPanel() { return playlistPanel; },
+  get getPlaylistCount() { return getPlaylistCount; },
+  get renderSearchResults() { return renderSearchResults; },
+  get renderTandaSearchResults() { return renderTandaSearchResults; },
+  get renderClipboard() { return renderClipboard; },
+  get scheduleCompressionPrefetch() { return scheduleCompressionPrefetch; },
+  get updateExternalDisplay() { return updateExternalDisplay; },
+  get playlistStartBtn() { return playlistStartBtn; },
+  get isMainPlaybackActive() { return isMainPlaybackActive; },
+  get playlistStopBtn() { return playlistStopBtn; },
+  get playlistClearBtn() { return playlistClearBtn; },
+  get updateE2eRuntimeSnapshot() { return updateE2eRuntimeSnapshot; },
+});
 
-const loadPlaylistFromStorage = async () => {
-  if (!window.tanda) {
-    return;
-  }
-  const raw = localStorage.getItem(PLAYLIST_STORAGE_KEY);
-  if (!raw) {
-    return;
-  }
-  const storedState = parseStoredPlaylistState(raw);
-  if (!storedState || storedState.items.length === 0) {
-    return;
-  }
-  await applyStoredPlaylistState(storedState);
-};
-
-const applyStoredPlaylistState = async (storedState: StoredPlaylistState) => {
-  if (!window.tanda) {
-    return { resolvedCount: 0, missingCount: 0 };
-  }
-  const trackIds = collectStoredPlaylistTrackIds(storedState);
-  const tandaIds = storedState.items
-    .filter((item): item is { kind: "tanda"; id: string } =>
-      Boolean(item && item.kind === "tanda"),
-    )
-    .map((item) => item.id);
-  const tracks = await window.tanda.getTracksByIds(trackIds);
-  const tandas = await window.tanda.getTandasByIds(tandaIds);
-  const trackMap = new Map(tracks.map((track) => [track.id, track]));
-  const tandaMap = new Map(tandas.map((tanda) => [tanda.id, tanda]));
-  tandas.forEach((tanda) => upsertTandaCache(tanda));
-  tracks.forEach((track) => trackCache.set(track.id, track));
-  const hydratedItems = storedState.items.map((item): PlaylistItem | null => {
-    if (!item) {
-      return null;
-    }
-    if (item.kind === "track") {
-      const track = trackMap.get(item.id);
-      return track ? { kind: "track", track } : null;
-    }
-    if (item.snapshot) {
-      const snapshot = item.snapshot;
-      const savedTanda = tandaMap.get(item.id);
-      const legacySnapshotMatchesMaster =
-        snapshot.unsaved !== true &&
-        savedTanda !== undefined &&
-        snapshot.name === savedTanda.name &&
-        snapshot.rating === savedTanda.rating &&
-        JSON.stringify(snapshot.styles) === JSON.stringify(savedTanda.styles) &&
-        JSON.stringify(snapshot.trackSlots) === JSON.stringify(savedTanda.track_slots);
-      if (legacySnapshotMatchesMaster) {
-        return { kind: "tanda", tandaId: item.id, mismatch: item.mismatch };
-      }
-      const variantId = snapshot.unsaved === true ? item.id : crypto.randomUUID();
-      const hydrated: TandaDraft = {
-        id: variantId,
-        name: snapshot.name,
-        styles: [...snapshot.styles],
-        rating: snapshot.rating,
-        trackSlots: [...snapshot.trackSlots],
-        totalDurationMs: snapshot.totalDurationMs,
-        origin: "playlist",
-        masterTandaId:
-          snapshot.unsaved === true
-            ? snapshot.masterTandaId ?? null
-            : savedTanda
-              ? item.id
-              : null,
-        playlistUnsaved: true,
-        autoGenerated: snapshot.autoGenerated === true,
-      };
-      ensureTandaDraft(hydrated, "playlist");
-      return { kind: "tanda", tandaId: hydrated.id, mismatch: item.mismatch };
-    }
-    const tanda = tandaMap.get(item.id);
-    if (tanda) {
-      return { kind: "tanda", tandaId: item.id, mismatch: item.mismatch };
-    }
-    return null;
-  });
-  performanceMarkerIndex = null;
-  playlistItems = hydratedItems;
-  cortinaOverrideByIndex.clear();
-  resetCortinaPlans();
-  if (storedState.cortinaSet === getCortinaSet()) {
-    storedState.cortinaAssignments?.forEach((entry) => {
-      const track = trackMap.get(entry.trackId);
-      if (track) {
-        cortinaPlannedByIndex.set(entry.index, track);
-      }
-    });
-  }
-  storedState.cortinaLists?.forEach((entry) => {
-    cortinaOverrideByIndex.set(entry.index, entry.trackIds.flatMap((id) => {
-      const track = trackMap.get(id);
-      return track ? [track] : [];
-    }));
-  });
-  maybeRepairLeadingPlaylistSlot();
-  playlistSaveSnapshot = serializePlaylistState();
-  clearPlaylistTarget();
-  return {
-    resolvedCount: hydratedItems.filter((item) => Boolean(item)).length,
-    missingCount:
-      storedState.items.filter((item) => Boolean(item)).length -
-      hydratedItems.filter((item) => Boolean(item)).length,
-  };
-};
-
-const resetPlaylistRuntimeStateForImport = () => {
-  playlistPlayback.status = "idle";
-  playlistPlayback.resume = null;
-  playlistPlayback.currentIndex = 0;
-  playlistPlayback.currentTrackIndex = 0;
-  playlistPlayback.playedThroughIndex = -1;
-  playlistPlayback.activeTrackId = null;
-  playlistPlayback.activeTandaId = null;
-  playlistPlayback.liveBaseStartMs = null;
-  cortinaDisplayPhase = "none";
-  isMarkedLastFinalCortinaActive = false;
-  isPerformanceStopFinalCortinaActive = false;
-  isPausedForPerformanceStop = false;
-  lastPausedPerformanceStopCortinaLabel = null;
-  holdPerformanceStopDisplayBlankWhenIdle = false;
-  clearPlaylistTarget();
-};
-
-const renderCortinaRows = (index: number, startTimes?: number[]) => {
-  const tracks = getCortinaRowTracks(index);
-  return (tracks.length ? tracks : [null]).map((track, position) => {
-    const row = document.createElement("div");
-    row.className = "list-row cortina-row";
-    row.dataset.cortinaIndex = String(index);
-    row.dataset.cortinaPosition = String(position);
-    row.classList.toggle("active", cortinaPlaying && cortinaActiveIndex === index
-      && cortinaActivePosition === position);
-    const time = document.createElement("span");
-    time.className = "cortina-time";
-    const startMinutes = startTimes?.[position];
-    time.textContent = startMinutes === undefined ? "" : `(${formatClockTime(startMinutes)})`;
-    const label = document.createElement("span");
-    label.className = "cortina-meta";
-    label.textContent = track ? resolveNowPlayingTrackLabel(track) : t("cortinaRowHint");
-    const actions = document.createElement("div");
-    actions.className = "row-actions";
-    if (track) {
-      row.dataset.trackId = track.id;
-      row.dataset.filePath = track.full_path;
-      row.dataset.gainDb = track.gain_db === null ? "" : String(track.gain_db);
-      trackCache.set(track.id, track);
-      if (headphoneAvailable) actions.appendChild(buildHeadphoneButton(track.id));
-    }
-    row.append(time, label, actions);
-    applyPulseToRow(row, pulseCortinaIndices, index);
-    return row;
-  });
-};
-
-const renderPlaylist = () => {
-  if (cortinaModal?.classList.contains("open")) updateCortinaPickerActions();
-  if (!playlistListEl) {
-    return;
-  }
-  normalizePlaylist();
-  const targetIndex = getPlaylistTargetIndex();
-  const trackTargetIndex = getPlaylistTrackTargetIndex();
-  recomputePlaylistMismatches();
-  savePlaylistToStorage();
-  const fragment = document.createDocumentFragment();
-  const duplicateCounts = buildPlaylistDuplicateCountsFromState();
-  const openIndex = getOpenPlaylistTandaIndex();
-  if (isCortinaEnabled()) {
-    const assignedIndices = new Set<number>([
-      ...cortinaPlannedByIndex.keys(),
-      ...cortinaOverrideByIndex.keys(),
-    ]);
-    const indices = getUnassignedCortinaRowIndices(playlistItems, assignedIndices).filter(
-      (index) => !getCortinaRowTrack(index),
-    );
-    if (indices.length > 0) {
-      void ensureCortinaPlans(indices);
-    }
-  }
-  const { startTimes, cortinaStartTimes } = getPlaylistScheduledTimes(buildPlaylistTimeline());
-  const filterText = normalizeClipboardFilter(playlistFilterText);
-  const hasFilter = filterText.length > 0 || playlistFilterTandaIds !== null;
-  const hasDuplicateFocus = Boolean(playlistDuplicateFocusTrackIds?.size);
-  const hasFilteredLayout = hasFilter || hasDuplicateFocus;
-  const hideLeadingPlaceholder = !hasFilteredLayout && playlistItems[0] === null;
-  let visibleItems = 0;
-  const appendPerformanceMarker = () => {
-    const row = document.createElement("div");
-    row.className = "playlist-performance-marker";
-    row.textContent = t("playlistPerformanceHere");
-    fragment.append(row);
-  };
-  if (playlistAutofillInProgress && !hasFilteredLayout) {
-    const loadingRow = document.createElement("div");
-    loadingRow.className = "list-row playlist-autofill-row";
-    loadingRow.textContent = t("statusPlaylistAutofillRunning");
-    fragment.appendChild(loadingRow);
-  }
-  playlistItems.forEach((item, index) => {
-    if (index === performanceMarkerIndex) appendPerformanceMarker();
-    if (hideLeadingPlaceholder && index === 0 && item === null) {
-      return;
-    }
-    if (hasFilteredLayout) {
-      if (!item) {
-        return;
-      }
-      if (hasDuplicateFocus) {
-        const trackIds = item.kind === "track"
-          ? [item.track.id]
-          : (resolveTandaDraft(item.tandaId)?.trackSlots.filter(Boolean) as string[] ?? []);
-        const matches = trackIds.some((trackId) =>
-          [...(audioSimilarityController.similarityEquivalentTrackIds.get(trackId) ?? new Set([trackId]))]
-            .some((equivalent) => playlistDuplicateFocusTrackIds!.has(equivalent)));
-        if (!matches) return;
-      } else if (playlistFilterTandaIds) {
-        if (item.kind !== "tanda" || !playlistFilterTandaIds.has(item.tandaId)) return;
-      } else if (item.kind === "track") {
-        if (
-          !matchesPlaylistFilter({
-            filterText: playlistFilterText,
-            orchestraFilter: playlistFilterOrchestra,
-            fallbackText: getPlaylistTrackFilterText(item.track),
-            canonicalArtists: getPlaylistTrackCanonicalArtists(item.track),
-          })
-        ) {
-          return;
-        }
-      } else {
-        const tandaForFilter =
-          resolveTandaDraft(item.tandaId) ?? createPlaceholderTanda(item.tandaId);
-        if (
-          !matchesPlaylistFilter({
-            filterText: playlistFilterText,
-            orchestraFilter: playlistFilterOrchestra,
-            fallbackText: getPlaylistTandaFilterText(tandaForFilter),
-            canonicalArtists: getPlaylistTandaCanonicalArtists(tandaForFilter),
-          })
-        ) {
-          return;
-        }
-      }
-    }
-    const isLocked = isPlaylistIndexLocked(index);
-    const isPlayed =
-      appMode === "live" &&
-      playlistPlayback.status === "playing" &&
-      playlistPlayback.playedThroughIndex >= index;
-    const isActive =
-      playlistPlayback.status !== "idle" &&
-      playlistPlayback.currentIndex === index;
-    if (item && item.kind === "track") {
-      const row = renderTrackRow(item.track, "playlist", false, undefined, duplicateCounts);
-      if (isPlayed) {
-        row.classList.add("played");
-      }
-      if (isLocked) {
-        row.classList.add("locked");
-      }
-      const markButton = row.querySelector<HTMLButtonElement>(
-        'button[data-action="mark-playlist-track-target"]',
-      );
-      if (markButton) {
-        markButton.disabled = isLocked;
-      }
-      if (trackTargetIndex === index) {
-        row.classList.add("playlist-target");
-        const cancel = document.createElement("button");
-        cancel.type = "button";
-        cancel.className = "playlist-target-cancel";
-        cancel.dataset.action = "playlist-target-cancel";
-        cancel.textContent = "×";
-        cancel.setAttribute("aria-label", t("cancelTarget"));
-        cancel.title = t("cancelTarget");
-        row.appendChild(cancel);
-      }
-      row.dataset.index = index.toString();
-      applyPulseToRow(row, pulsePlaylistIndices, index);
-      fragment.appendChild(row);
-      visibleItems += 1;
-    } else if (item && item.kind === "tanda") {
-      if (isCortinaEnabled() && !hasFilteredLayout) {
-        fragment.append(...renderCortinaRows(index, cortinaStartTimes.get(index)));
-      }
-      const tanda =
-        resolveTandaDraft(item.tandaId) ?? createPlaceholderTanda(item.tandaId);
-      const startTime = startTimes.get(index);
-      const startLabel =
-        startTime !== undefined ? formatClockTime(startTime) : null;
-      if (hasFilteredLayout && startLabel) {
-        const scheduleDivider = document.createElement("div");
-        scheduleDivider.className = "playlist-filter-schedule-divider";
-        scheduleDivider.setAttribute("aria-label", t("playlistFilterScheduledFor", {
-          time: startLabel,
-        }));
-        const scheduleLabel = document.createElement("span");
-        scheduleLabel.textContent = t("playlistFilterScheduledFor", {
-          time: startLabel,
-        });
-        scheduleDivider.appendChild(scheduleLabel);
-        fragment.appendChild(scheduleDivider);
-      }
-      const durationLabel = formatTime(getTandaDurationMs(tanda) / 1000);
-      const row = renderTandaRow(tanda, "playlist", tanda.name, {
-        expanded: isActive,
-        activeTrackId: isActive ? playlistPlayback.activeTrackId : null,
-        played: isPlayed,
-        locked: isLocked,
-        allowSendToClipboard: true,
-        playlistStartTime: startLabel,
-        playlistDuration: durationLabel,
-        duplicateCounts,
-        playlistIndex: index,
-      });
-      if (openIndex !== null && openIndex === index) {
-        row.classList.add("playlist-open");
-      }
-      row.dataset.playlistStartTime = startLabel ?? "";
-      row.dataset.playlistDuration = durationLabel ?? "";
-      if (item.mismatch) {
-        row.classList.add("mismatch");
-        const rule = getRuleForSlot(index);
-        if (rule) {
-          row.title = t("playlistMismatchTooltip", {
-            rule: getSequenceLabel(rule),
-            tanda: getTandaSequenceLabel(tanda),
-          });
-        } else {
-          row.title = t("playlistMismatchTooltip", {
-            rule: "?",
-            tanda: getTandaSequenceLabel(tanda),
-          });
-        }
-      }
-      if (shouldShowPlaylistUnsavedIndicator(tanda)) {
-        row.classList.add("playlist-unsaved");
-        const unsavedIndicator = document.createElement("span");
-        unsavedIndicator.className = "playlist-unsaved-indicator";
-        unsavedIndicator.textContent = "✎";
-        const unsavedLabel = tanda.masterTandaId
-          ? t("playlistUnsavedChangesTooltip")
-          : t("playlistOnlyTandaTooltip");
-        unsavedIndicator.title = unsavedLabel;
-        unsavedIndicator.setAttribute("aria-label", unsavedLabel);
-        row.appendChild(unsavedIndicator);
-      }
-      if (tanda.autoGenerated) {
-        row.classList.add("playlist-auto-generated");
-        const autoGeneratedLabel = t("playlistAutoGeneratedTooltip");
-        const autoGeneratedIndicator = createAutoGeneratedTandaIndicator({
-          label: t("playlistAutoGeneratedIndicator"),
-          tooltip: autoGeneratedLabel,
-        });
-        row.appendChild(autoGeneratedIndicator);
-      }
-      row.dataset.index = index.toString();
-      if (targetIndex === index) {
-        row.classList.add("playlist-target");
-        const cancel = document.createElement("button");
-        cancel.type = "button";
-        cancel.className = "playlist-target-cancel";
-        cancel.dataset.action = "playlist-target-cancel";
-        cancel.textContent = "×";
-        cancel.setAttribute("aria-label", t("cancelTarget"));
-        cancel.title = t("cancelTarget");
-        row.appendChild(cancel);
-      }
-      applyPulseToRow(row, pulsePlaylistIndices, index);
-      fragment.appendChild(row);
-      visibleItems += 1;
-    } else {
-      if (hasFilteredLayout) {
-        return;
-      }
-      const row = document.createElement("div");
-      row.className = "list-row tanda-row playlist-empty-row";
-      if (isPlayed) {
-        row.classList.add("played");
-      }
-      if (isLocked) {
-        row.classList.add("locked");
-      }
-      row.dataset.index = index.toString();
-      const styleBadge = document.createElement("span");
-      const rule = getRuleForSlot(index);
-      const styleCode = rule?.code ? rule.code.toUpperCase() : "";
-      styleBadge.className = "tanda-style-badge";
-      styleBadge.textContent = styleCode || "?";
-      const content = document.createElement("div");
-      content.className = "tanda-content";
-      const summary = document.createElement("div");
-      summary.className = "tanda-summary";
-      summary.textContent = t("playlistEmptySlot");
-      const hint = document.createElement("span");
-      hint.className = "meta";
-      hint.textContent = t("playlistEmptyHint");
-      content.append(summary, hint);
-      const actionsSpacer = document.createElement("span");
-      actionsSpacer.className = "row-actions";
-      row.append(styleBadge, content, actionsSpacer);
-      fragment.appendChild(row);
-    }
-  });
-  if (performanceMarkerIndex !== null && performanceMarkerIndex >= playlistItems.length) {
-    appendPerformanceMarker();
-  }
-  if (!hasFilteredLayout && isCortinaEnabled() && playlistItems.some((item) => item?.kind === "tanda")) {
-    fragment.append(...renderCortinaRows(playlistItems.length, cortinaStartTimes.get(playlistItems.length)));
-  }
-  if (hasFilteredLayout && visibleItems === 0) {
-    const row = document.createElement("div");
-    row.className = "list-row";
-    const label = document.createElement("span");
-    label.textContent = t("playlistFilterNoMatch");
-    row.append(label);
-    fragment.appendChild(row);
-  }
-  playlistListEl.replaceChildren(fragment);
-  playlistListEl.dataset.state = activeRightTab === "playlist-tab" ? "visible" : "hidden";
-  playlistListEl.dataset.renderedRows = `${visibleItems}`;
-  const shouldCenterTarget =
-    targetIndex !== null &&
-    (centerPlaylistTargetOnNextRender || (!hasFilteredLayout && lastRenderedPlaylistHasFilter));
-  centerPlaylistTargetOnNextRender = false;
-  lastRenderedPlaylistHasFilter = hasFilteredLayout;
-  if (shouldCenterTarget) {
-    requestAnimationFrame(() => {
-      scrollPlaylistToIndex(targetIndex);
-    });
-  }
-  updateTabCount(playlistPanel, "playlist-tab", getPlaylistCount());
-  updatePlaylistControls();
-  renderSearchResults();
-  renderTandaSearchResults();
-  renderClipboard();
-  scheduleCompressionPrefetch();
-  updateExternalDisplay();
-};
-
-const updatePlaylistControls = () => {
-  const hasItems = playlistItems.some((item) => item !== null);
-  if (playlistStartBtn) {
-    playlistStartBtn.disabled = !shouldEnablePlaylistStart(
-      playlistPlayback.status,
-      isMainPlaybackActive(),
-      hasItems,
-      Boolean(playlistPlayback.resume),
-    );
-  }
-  if (playlistStopBtn) {
-    playlistStopBtn.disabled = !shouldEnablePlaylistStop(
-      playlistPlayback.status,
-      isMainPlaybackActive(),
-    );
-  }
-  if (playlistClearBtn) {
-    playlistClearBtn.disabled = appMode === "live";
-  }
-  updateE2eRuntimeSnapshot();
-};
-
-const isPlaylistRunActive = (runId: number) =>
-  playlistPlayback.runId === runId && playlistPlayback.status === "playing";
-
-const waitForGap = (ms: number, runId: number) =>
-  new Promise<boolean>((resolve) => {
-    if (ms <= 0) {
-      resolve(true);
-      return;
-    }
-    const deadline = performance.now() + ms;
-    const tick = () => {
-      if (!isPlaylistRunActive(runId)) {
-        resolve(false);
-        return;
-      }
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) {
-        resolve(true);
-        return;
-      }
-      window.setTimeout(tick, Math.min(50, Math.max(10, remaining)));
-    };
-    tick();
-  });
-
-const resolvePlaybackEndSeconds = (params: {
-  durationMs: number;
-  startAtSeconds: number;
-  endTrimMs: number;
-  maxDurationSeconds?: number | null;
-}) => {
-  const durationSeconds = Math.max(0, params.durationMs) / 1000;
-  const startAtSeconds = Math.max(0, params.startAtSeconds);
-  const endTrimSeconds = Math.max(0, params.endTrimMs) / 1000;
-  const trimmedEndSeconds = computeTrimmedEnd(
-    durationSeconds,
-    startAtSeconds,
-    endTrimSeconds,
-  );
-  const maxDurationSeconds =
-    Number.isFinite(params.maxDurationSeconds) && (params.maxDurationSeconds ?? 0) > startAtSeconds
-      ? Math.max(0, params.maxDurationSeconds ?? 0)
-      : null;
-  if (trimmedEndSeconds === null) {
-    return maxDurationSeconds;
-  }
-  if (maxDurationSeconds === null) {
-    return trimmedEndSeconds;
-  }
-  return Math.min(trimmedEndSeconds, maxDurationSeconds);
-};
-
-const waitForPlaybackThreshold = (
-  audio: HTMLAudioElement,
-  runId: number,
-  reachedThreshold: () => boolean,
-) =>
-  new Promise<boolean>((resolve) => {
-    const tick = () => {
-      if (!isPlaylistRunActive(runId)) {
-        resolve(false);
-        return;
-      }
-      if (audio.paused || audio.ended || reachedThreshold()) {
-        resolve(true);
-        return;
-      }
-      window.setTimeout(tick, 40);
-    };
-    tick();
-  });
-
-const waitBeforeCortina = (runId: number) =>
-  waitForGap(getGapBeforeCortina() * 1000, runId);
-
-const waitBeforeTanda = (runId: number) =>
-  waitForGap(getGapBeforeTanda() * 1000, runId);
-
-const waitForAudioEnd = (audio: HTMLAudioElement, runId: number) =>
-  new Promise<boolean>((resolve) => {
-    if (audio.paused || audio.ended) {
-      resolve(true);
-      return;
-    }
-    const handleEnd = () => {
-      cleanup();
-      resolve(true);
-    };
-    const interval = window.setInterval(() => {
-      if (!isPlaylistRunActive(runId)) {
-        cleanup();
-        resolve(false);
-      }
-    }, 200);
-    const cleanup = () => {
-      audio.removeEventListener("ended", handleEnd);
-      window.clearInterval(interval);
-    };
-    audio.addEventListener("ended", handleEnd);
-  });
-
-const setCortinaControlsVisible = (visible: boolean) => {
-  if (!cortinaControls) {
-    return;
-  }
-  cortinaControls.classList.toggle("visible", visible);
-  if (cortinaPlayBtn) {
-    cortinaPlayBtn.disabled = !visible || cortinaAllowFull;
-    cortinaPlayBtn.setAttribute("aria-disabled", cortinaPlayBtn.disabled ? "true" : "false");
-  }
-  if (cortinaStopBtn) {
-    cortinaStopBtn.disabled = !visible;
-    cortinaStopBtn.setAttribute("aria-disabled", cortinaStopBtn.disabled ? "true" : "false");
-  }
-};
-
-const pickNextCortina = async (targetIndex: number) => {
-  const overrideForIndex = cortinaOverrideByIndex.get(targetIndex);
-  if (overrideForIndex) {
-    lastCortinaId = overrideForIndex[0]?.id ?? null;
-    return overrideForIndex[0] ?? null;
-  }
-  const planned = cortinaPlannedByIndex.get(targetIndex);
-  if (planned) {
-    lastCortinaId = planned.id;
-    return planned;
-  }
-  if (cortinaOverrideTrack) {
-    const override = cortinaOverrideTrack;
-    cortinaOverrideTrack = null;
-    lastCortinaId = override.id;
-    return override;
-  }
-  if (cortinaQueue.length === 0) {
-    await resetCortinaQueue();
-  }
-  if (cortinaQueue.length === 0) {
-    return null;
-  }
-  const next = cortinaQueue.shift() ?? null;
-  if (next && lastCortinaId && cortinaQueue.length === 0 && next.id === lastCortinaId) {
-    await resetCortinaQueue();
-  }
-  if (next) {
-    lastCortinaId = next.id;
-  }
-  return next;
-};
-
-const waitForCortina = async (
-  audio: HTMLAudioElement,
-  runId: number,
-  durationMs: number,
-  fadeMs: number,
-) =>
-  new Promise<boolean>((resolve) => {
-    const cutoffMs =
-      Number.isFinite(durationMs) && durationMs > 0
-        ? durationMs + Math.max(0, fadeMs) + 250
-        : 20_000;
-    const start = Date.now();
-    const interval = window.setInterval(() => {
-      if (!isPlaylistRunActive(runId)) {
-        window.clearInterval(interval);
-        resolve(false);
-        return;
-      }
-      if (audio.paused || audio.ended) {
-        window.clearInterval(interval);
-        resolve(true);
-        return;
-      }
-      if (cortinaStopRequested) {
-        window.clearInterval(interval);
-        resolve(true);
-        return;
-      }
-      if (cortinaAllowFull) {
-        if (audio.ended) {
-          window.clearInterval(interval);
-          resolve(true);
-        }
-        return;
-      }
-      if (Date.now() - start >= cutoffMs) {
-        window.clearInterval(interval);
-        resolve(true);
-      }
-    }, 200);
-  });
-
-const requestImmediateCortinaStop = () => {
-  if (cortinaStopPromise) {
-    return cortinaStopPromise;
-  }
-  const activeAudio = playback.main.active;
-  if (!activeAudio || activeAudio.paused || activeAudio.ended) {
-    cortinaStopPromise = Promise.resolve();
-    return cortinaStopPromise;
-  }
-  const activeCompanion = playback.main.compressedActive;
-  const fadeMs = Math.max(0, getCortinaFadeSeconds() * 1000);
-  manualCortinaFadeEnds.set(activeAudio, performance.now() + fadeMs);
-  const stopPromise = (async () => {
-    if (fadeMs > 0) {
-      const [completed] = await Promise.all([
-        fadeOutAudio(activeAudio, fadeMs),
-        activeCompanion && !activeCompanion.paused
-          ? fadeOutAudio(activeCompanion, fadeMs)
-          : Promise.resolve(),
-      ]);
-      // The playlist crossfade may take over the outgoing audio.
-      if (!completed) return;
-    } else {
-      activeAudioFades.delete(activeAudio);
-    }
-    activeAudio.pause();
-  })().finally(() => {
-    if (cortinaStopPromise === stopPromise) cortinaStopPromise = null;
-  });
-  cortinaStopPromise = stopPromise;
-  return stopPromise;
-};
-
-const playSingleCortina = async (
-  runId: number,
-  targetIndex: number,
-  options?: {
-    transitionFadeMs?: number;
-    allowOverlapIntoNextTanda?: boolean;
-    playToEnd?: boolean;
-    track?: TrackRow;
-  },
-): Promise<{
-  ok: boolean;
-  overlappedIntoNext: boolean;
-  overlapFadeMs: number | null;
-  track: TrackRow | null;
-}> => {
-  if (!isCortinaEnabled()) {
-    return { ok: true, overlappedIntoNext: false, overlapFadeMs: null, track: null };
-  }
-  const setName = getCortinaSet();
-  if (!setName) {
-    return { ok: true, overlappedIntoNext: false, overlapFadeMs: null, track: null };
-  }
-  const track = options?.track ?? await pickNextCortina(targetIndex);
-  if (!track) {
-    cortinaDisplayPhase = "none";
-    return { ok: true, overlappedIntoNext: false, overlapFadeMs: null, track: null };
-  }
-  cortinaDisplayPhase = "playing";
-  cortinaPlaying = true;
-  cortinaAllowFull = options?.playToEnd ?? false;
-  cortinaStopRequested = false;
-  cortinaStopPromise = null;
-  cortinaAutoStopRevision += 1;
-  cortinaActiveIndex = targetIndex;
-  const configuredDurationMs = getCortinaDuration() * 1000;
-  const effectiveDurationMs =
-    Number.isFinite(configuredDurationMs) && configuredDurationMs > 0
-      ? configuredDurationMs
-      : 20_000;
-  const autoStopFadeMs = Math.max(0, getCortinaFadeSeconds() * 1000);
-  setCortinaControlsVisible(true);
-  renderPlaylist();
-  const started = await playOnChannel(
-    "main",
-    track.full_path,
-    track.id,
-    track,
-    track.gain_db ?? null,
-    {
-      allowToggle: false,
-      isCortinaPlayback: true,
-      maxDurationSeconds: options?.playToEnd ? undefined : effectiveDurationMs / 1000,
-      autoStopFadeMs: options?.playToEnd ? 0 : autoStopFadeMs,
-      fromPlaylist: true,
-      transitionFadeMs: options?.transitionFadeMs,
-    },
-  );
-  if (!started) {
-    cortinaDisplayPhase = "none";
-    cortinaPlaying = false;
-    cortinaActiveIndex = null;
-    setCortinaControlsVisible(false);
-    renderPlaylist();
-    return { ok: false, overlappedIntoNext: false, overlapFadeMs: null, track };
-  }
-  // Re-render after playback starts so the active cortina row reflects the
-  // actual track now playing instead of any previously active main track.
-  renderPlaylist();
-  const activeAudio = playback.main.active;
-  if (!activeAudio) {
-    cortinaDisplayPhase = "none";
-    cortinaPlaying = false;
-    cortinaActiveIndex = null;
-    setCortinaControlsVisible(false);
-    renderPlaylist();
-    return { ok: false, overlappedIntoNext: false, overlapFadeMs: null, track };
-  }
-  if (options?.allowOverlapIntoNextTanda && !options.playToEnd) {
-    const gapBeforeTandaMs = getGapBeforeTanda() * 1000;
-    const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
-    const startAtSeconds = startOffsetMs / 1000;
-    const playbackEndSeconds = resolvePlaybackEndSeconds({
-      durationMs: track.duration_ms,
-      startAtSeconds,
-      endTrimMs,
-      maxDurationSeconds: effectiveDurationMs / 1000,
-    });
-    const transitionTimeSeconds = resolveScheduledTransitionTimeSeconds(
-      playbackEndSeconds,
-      startAtSeconds,
-      gapBeforeTandaMs,
-    );
-    if (transitionTimeSeconds !== null) {
-      const overlapMs = resolveOverlapFadeMs(gapBeforeTandaMs);
-      const remainingManualFadeMs = () =>
-        (manualCortinaFadeEnds.get(activeAudio) ?? 0) - performance.now();
-      const thresholdReached = await waitForPlaybackThreshold(
-        activeAudio,
-        runId,
-        () => cortinaStopRequested
-          ? remainingManualFadeMs() <= overlapMs
-          : !cortinaAllowFull && activeAudio.currentTime >= transitionTimeSeconds,
-      );
-      if (!thresholdReached) {
-        return { ok: false, overlappedIntoNext: false, overlapFadeMs: null, track };
-      }
-      const fadeMs = cortinaStopRequested
-        ? Math.min(overlapMs, remainingManualFadeMs())
-        : cortinaAllowFull ? 0 : overlapMs;
-      if (fadeMs > 0 && !activeAudio.paused && !activeAudio.ended
-        && cortinaActivePosition === getCortinaRowTracks(targetIndex).length - 1) {
-        cortinaDisplayPhase = "none";
-        holdCortinaDisplayWhenIdle = false;
-        cortinaPlaying = false;
-        cortinaActiveIndex = null;
-        setCortinaControlsVisible(false);
-        renderPlaylist();
-        return {
-          ok: true,
-          overlappedIntoNext: true,
-          overlapFadeMs: fadeMs,
-          track,
-        };
-      }
-    }
-  }
-  if (!await waitForCortina(activeAudio, runId, effectiveDurationMs, autoStopFadeMs)) {
-    return { ok: false, overlappedIntoNext: false, overlapFadeMs: null, track };
-  }
-  const activeCompanion = playback.main.compressedActive;
-  if (!cortinaAllowFull || cortinaStopRequested) {
-    if (activeAudio.paused || activeAudio.ended) {
-      cortinaDisplayPhase = "after";
-      cortinaPlaying = false;
-      cortinaActiveIndex = null;
-      setCortinaControlsVisible(false);
-      renderPlaylist();
-      return { ok: true, overlappedIntoNext: false, overlapFadeMs: null, track };
-    }
-    if (cortinaStopRequested) {
-      if (cortinaStopPromise) {
-        await cortinaStopPromise;
-      } else {
-        await requestImmediateCortinaStop();
-      }
-    } else {
-      const settled = await waitForGap(Math.max(300, autoStopFadeMs + 250), runId);
-      if (!settled) {
-        return { ok: false, overlappedIntoNext: false, overlapFadeMs: null, track };
-      }
-      if (cortinaStopRequested) {
-        if (cortinaStopPromise) {
-          await cortinaStopPromise;
-        } else {
-          await requestImmediateCortinaStop();
-        }
-      } else if (cortinaAllowFull) {
-        await waitForAudioEnd(activeAudio, runId);
-      } else if (!activeAudio.paused && !activeAudio.ended) {
-        const fadeMs = Math.max(400, getCortinaFadeSeconds() * 1000);
-        await Promise.all([
-          fadeOutAudio(activeAudio, fadeMs),
-          activeCompanion && !activeCompanion.paused
-            ? fadeOutAudio(activeCompanion, fadeMs)
-            : Promise.resolve(),
-        ]);
-        activeAudio.pause();
-      }
-    }
-  } else {
-    await waitForAudioEnd(activeAudio, runId);
-  }
-  cortinaDisplayPhase = "after";
-  cortinaPlaying = false;
-  cortinaActiveIndex = null;
-  setCortinaControlsVisible(false);
-  renderPlaylist();
-  return { ok: true, overlappedIntoNext: false, overlapFadeMs: null, track };
-};
-
-const playCortina = async (
-  runId: number,
-  targetIndex: number,
-  options?: { transitionFadeMs?: number; allowOverlapIntoNextTanda?: boolean; playToEnd?: boolean },
-): ReturnType<typeof playSingleCortina> => {
-  let result: Awaited<ReturnType<typeof playSingleCortina>> = {
-    ok: true, overlappedIntoNext: false, overlapFadeMs: null, track: null,
-  };
-  if (!hasCortinasAt(targetIndex)) return result;
-  if (!getCortinaRowTracks(targetIndex).length) {
-    const track = await pickNextCortina(targetIndex);
-    if (!track) return result;
-    cortinaPlannedByIndex.set(targetIndex, track);
-  }
-  for (let position = 0; position < getCortinaRowTracks(targetIndex).length; position += 1) {
-    if (!isPlaylistRunActive(runId)) return { ...result, ok: false };
-    cortinaActivePosition = position;
-    result = await playSingleCortina(runId, targetIndex, {
-      track: getCortinaRowTracks(targetIndex)[position],
-      playToEnd: options?.playToEnd && position === getCortinaRowTracks(targetIndex).length - 1,
-      transitionFadeMs: position === 0 ? options?.transitionFadeMs : undefined,
-      allowOverlapIntoNextTanda: options?.allowOverlapIntoNextTanda
-        && position === getCortinaRowTracks(targetIndex).length - 1,
-    });
-    if (!result.ok || !isPlaylistRunActive(runId)) return { ...result, ok: false };
-  }
-  return result;
-};
-
-const runPlaylistPlayback = async (
-  resume: boolean,
-  options?: {
-    skipInitialCortinaGap?: boolean;
-    startFromIdle?: boolean;
-    suppressLeadInCortinaForSelectedStart?: boolean;
-  },
-) => {
-  if (isPausedForPerformanceStop || holdPerformanceStopDisplayBlankWhenIdle) {
-    resetPlaylistToggleState(localStorage, PLAYLIST_PERFORMANCE_STOP_KEY);
-    if (playlistPerformanceStopToggle) playlistPerformanceStopToggle.checked = false;
-  }
-  playlistPlayback.runId += 1;
-  const runId = playlistPlayback.runId;
-  const resumeState = resume ? playlistPlayback.resume : null;
-  playlistPlayback.resume = null;
-  if (!resume) {
-    playlistPlayback.currentIndex = 0;
-    playlistPlayback.currentTrackIndex = 0;
-    playlistPlayback.playedThroughIndex = -1;
-    playlistPlayback.resume = null;
-    syncMarkedLastTandaRemainingCount();
-  } else if (resumeState) {
-    playlistPlayback.currentIndex = resumeState.itemIndex;
-    playlistPlayback.currentTrackIndex = resumeState.trackIndex;
-    if (!isCurrentTandaMarkedLast()) {
-      markedLastTandaRemainingCount = null;
-    } else if (markedLastTandaRemainingCount === null) {
-      syncMarkedLastTandaRemainingCount();
-    }
-  }
-  playlistPlayback.status = "playing";
-  isMarkedLastFinalCortinaActive = false;
-  isPerformanceStopFinalCortinaActive = false;
-  isPausedForPerformanceStop = false;
-  lastPausedPerformanceStopCortinaLabel = null;
-  holdPerformanceStopDisplayBlankWhenIdle = false;
-  playlistPlayback.activeTrackId = null;
-  playlistPlayback.activeTandaId = null;
-  playlistPlayback.liveBaseStartMs = computeLiveBaseStartMs(
-    buildPlaylistTimeline(),
-    resumeState,
-  );
-  let runCompleted = false;
-  const finalizeRunAsIdle = () => {
-    playlistPlayback.status = "idle";
-    confirmedLiveTandaEditIndex = null;
-    cortinaDisplayPhase = "none";
-    playlistPlayback.activeTrackId = null;
-    playlistPlayback.activeTandaId = null;
-    playlistPlayback.resume = null;
-    playlistPlayback.liveBaseStartMs = null;
-    isPerformanceStopFinalCortinaActive = false;
-    isPausedForPerformanceStop = false;
-    lastPausedPerformanceStopCortinaLabel = null;
-    holdPerformanceStopDisplayBlankWhenIdle = false;
-    renderPlaylist();
-    runCompleted = true;
-  };
-  renderPlaylist();
-  let skipInitialGapPending = options?.skipInitialCortinaGap ?? false;
-  const startFromIdle = options?.startFromIdle ?? false;
-  const suppressLeadInCortinaForSelectedStart =
-    options?.suppressLeadInCortinaForSelectedStart ?? false;
-  const selectedStartIndex = resumeState?.itemIndex ?? null;
-  let continuedFromEndCortina = false;
-  let leadInCortinaPlayed = false;
-  let continuedFromGapOverlap = false;
-  let pendingTransitionFadeMs: number | null = null;
-  try {
-    const hasPlayableItems = playlistItems.some((item) => {
-      if (!item) {
-        return false;
-      }
-      return resolvePlaylistTracks(item).length > 0;
-    });
-    if (!resume && hasPlayableItems && hasCortinasAt(playlistPlayback.currentIndex)) {
-      isMarkedLastFinalCortinaActive = false;
-      cortinaDisplayPhase = "about";
-      const cortinaResult = await playCortina(runId, playlistPlayback.currentIndex, {
-        allowOverlapIntoNextTanda: true,
-      });
-      if (!cortinaResult.ok) {
-        return;
-      }
-      if (cortinaResult.overlappedIntoNext) {
-        continuedFromGapOverlap = true;
-        pendingTransitionFadeMs = cortinaResult.overlapFadeMs;
-      } else {
-        cortinaDisplayPhase = "after";
-        const postOk = await waitBeforeTanda(runId);
-        if (!postOk) {
-          return;
-        }
-        cortinaDisplayPhase = "none";
-      }
-    }
-    if (
-      resume &&
-      startFromIdle &&
-      hasCortinasAt(playlistPlayback.currentIndex) &&
-      !suppressLeadInCortinaForSelectedStart
-    ) {
-      const item = playlistItems[playlistPlayback.currentIndex];
-      if (
-        item?.kind === "tanda" &&
-        playlistPlayback.currentTrackIndex === 0 &&
-        !resumeState?.resumeTime
-      ) {
-        if (skipInitialGapPending) {
-          skipInitialGapPending = false;
-        } else {
-          isMarkedLastFinalCortinaActive = false;
-          cortinaDisplayPhase = "about";
-          const gapOk = await waitBeforeCortina(runId);
-          if (!gapOk) {
-            return;
-          }
-        }
-        const cortinaResult = await playCortina(runId, playlistPlayback.currentIndex, {
-          allowOverlapIntoNextTanda: true,
-        });
-        if (!cortinaResult.ok) {
-          return;
-        }
-        if (cortinaResult.overlappedIntoNext) {
-          continuedFromGapOverlap = true;
-          pendingTransitionFadeMs = cortinaResult.overlapFadeMs;
-        } else {
-          cortinaDisplayPhase = "after";
-          const postOk = await waitBeforeTanda(runId);
-          if (!postOk) {
-            return;
-          }
-          cortinaDisplayPhase = "none";
-          holdCortinaDisplayWhenIdle = false;
-        }
-        leadInCortinaPlayed = true;
-      }
-    }
-
-    let playedAny = false;
-    while (isPlaylistRunActive(runId)) {
-    if (playlistPlayback.currentIndex >= playlistItems.length) {
-      if (playedAny && hasCortinasAt(playlistPlayback.currentIndex)) {
-        // The physical end also closes a marked-last session, even when fewer
-        // tandas remain in the playlist than the configured countdown.
-        isMarkedLastFinalCortinaActive = isCurrentTandaMarkedLast();
-        cortinaDisplayPhase = "about";
-        const gapOk = await waitBeforeCortina(runId);
-        if (!gapOk) {
-          return;
-        }
-        const cortinaResult = await playCortina(runId, playlistPlayback.currentIndex, {
-          playToEnd: true,
-        });
-        if (!cortinaResult.ok) {
-          return;
-        }
-        const hasPlayableByIndex = playlistItems.map((entry) =>
-          entry ? resolvePlaylistTracks(entry).length > 0 : false,
-        );
-        if (
-          shouldContinueAfterEndCortina(
-            playlistPlayback.currentIndex,
-            playlistItems.length,
-            hasPlayableByIndex,
-          )
-        ) {
-          playlistPlayback.currentIndex = resolveContinuationIndexAfterEndCortina(
-            playlistPlayback.currentIndex,
-            playlistPlayback.playedThroughIndex,
-            hasPlayableByIndex,
-          );
-          playlistPlayback.currentTrackIndex = 0;
-          continuedFromEndCortina = true;
-          continue;
-        }
-      }
-      finalizeRunAsIdle();
-      return;
-    }
-    const item = playlistItems[playlistPlayback.currentIndex];
-    if (!item) {
-      playlistPlayback.currentIndex += 1;
-      playlistPlayback.currentTrackIndex = 0;
-      continue;
-    }
-    const tracks = resolvePlaylistTracks(item);
-    if (tracks.length === 0) {
-      playlistPlayback.playedThroughIndex = Math.max(
-        playlistPlayback.playedThroughIndex,
-        playlistPlayback.currentIndex,
-      );
-      playlistPlayback.currentIndex += 1;
-      playlistPlayback.currentTrackIndex = 0;
-      renderPlaylist();
-      continue;
-    }
-    const isResumeSameItem =
-      resumeState &&
-      resumeState.itemIndex === playlistPlayback.currentIndex &&
-      resumeState.trackIndex === playlistPlayback.currentTrackIndex;
-    const isResumeWithOffset =
-      Boolean(isResumeSameItem) && (resumeState?.resumeTime ?? 0) > 0;
-    const skipLeadInCortinaForSelectedStart = shouldSkipLeadInCortinaForSelectedStart(
-      suppressLeadInCortinaForSelectedStart,
-      resume,
-      playlistPlayback.currentIndex,
-      playlistPlayback.currentTrackIndex,
-      selectedStartIndex,
-    );
-    if (
-      shouldInsertCortinaBeforeTanda(
-        hasCortinasAt(playlistPlayback.currentIndex),
-        playlistPlayback.currentIndex,
-        playlistPlayback.currentTrackIndex,
-        isResumeWithOffset,
-        continuedFromEndCortina || leadInCortinaPlayed,
-      ) &&
-      !skipLeadInCortinaForSelectedStart
-    ) {
-      if (skipInitialGapPending) {
-        skipInitialGapPending = false;
-      } else {
-        cortinaDisplayPhase = "about";
-        const gapOk = await waitBeforeCortina(runId);
-        if (!gapOk) {
-          return;
-        }
-      }
-      const cortinaResult = await playCortina(runId, playlistPlayback.currentIndex, {
-        transitionFadeMs: pendingTransitionFadeMs ?? undefined,
-        allowOverlapIntoNextTanda: true,
-      });
-      pendingTransitionFadeMs = null;
-      if (!cortinaResult.ok) {
-        return;
-      }
-      if (cortinaResult.overlappedIntoNext) {
-        continuedFromGapOverlap = true;
-        pendingTransitionFadeMs = cortinaResult.overlapFadeMs;
-      } else {
-        cortinaDisplayPhase = "after";
-        const postOk = await waitBeforeTanda(runId);
-        if (!postOk) {
-          return;
-        }
-        cortinaDisplayPhase = "none";
-        holdCortinaDisplayWhenIdle = false;
-      }
-    }
-    if (continuedFromEndCortina) {
-      cortinaDisplayPhase = "after";
-      const postOk = await waitBeforeTanda(runId);
-      if (!postOk) {
-        return;
-      }
-      cortinaDisplayPhase = "none";
-      holdCortinaDisplayWhenIdle = false;
-    }
-    leadInCortinaPlayed = false;
-    if (
-      playlistPlayback.currentTrackIndex === 0 &&
-      playlistPlayback.currentIndex > 0 &&
-      !isResumeWithOffset
-    ) {
-      if (!hasCortinasAt(playlistPlayback.currentIndex) && !skipInitialGapPending &&
-        !continuedFromGapOverlap && !continuedFromEndCortina) {
-        const ok = await waitForGap(getGapBetweenTracks() * 1000, runId);
-        if (!ok) {
-          return;
-        }
-      }
-    }
-    skipInitialGapPending = false;
-    continuedFromEndCortina = false;
-    continuedFromGapOverlap = false;
-    let tailTransitionStartedByOverlap = false;
-    for (
-      let index = playlistPlayback.currentTrackIndex;
-      ;
-      index += 1
-    ) {
-      const currentItem = playlistItems[playlistPlayback.currentIndex];
-      if (!currentItem) {
-        break;
-      }
-      const currentTracks = resolvePlaylistTracks(currentItem);
-      if (index >= currentTracks.length) {
-        break;
-      }
-      const track = currentTracks[index];
-      if (currentItem.kind === "tanda" && liveTandaEdit?.original.id === currentItem.tandaId) {
-        liveTandaEdit.startedThrough = Math.max(liveTandaEdit.startedThrough, index);
-      }
-      playlistPlayback.currentTrackIndex = index;
-      playlistPlayback.activeTrackId = track.id;
-      playlistPlayback.activeTandaId =
-        currentItem.kind === "tanda" ? currentItem.tandaId : null;
-      renderPlaylist();
-      const resumeSeconds =
-        resumeState &&
-        resumeState.trackId === track.id &&
-        resumeState.itemIndex === playlistPlayback.currentIndex
-          ? resumeState.resumeTime
-          : undefined;
-      playlistPlayback.resume = null;
-      cortinaDisplayPhase = "none";
-      isMarkedLastFinalCortinaActive = false;
-      const started = await playOnChannel(
-        "main",
-        track.full_path,
-        track.id,
-        track,
-        track.gain_db,
-        {
-          allowToggle: false,
-          startAtSeconds: resumeSeconds,
-          fromPlaylist: true,
-          transitionFadeMs: pendingTransitionFadeMs ?? undefined,
-        },
-      );
-      pendingTransitionFadeMs = null;
-      if (!started) {
-        finalizeRunAsIdle();
-        isMarkedLastFinalCortinaActive = false;
-        return;
-      }
-      const activeAudio = playback.main.active;
-      if (!activeAudio) {
-        finalizeRunAsIdle();
-        isMarkedLastFinalCortinaActive = false;
-        return;
-      }
-      const isLastTrackInItem = index === currentTracks.length - 1;
-      const endsAtThisTanda = isLastTrackInItem &&
-        shouldStopAfterMarkedLastTanda(item.kind, getMarkedLastTandaRemainingCount());
-      const nextCortinaIndex = endsAtThisTanda
-        ? resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex + 1)
-        : playlistPlayback.currentIndex + 1;
-      const gapAfterTrackMs = !isLastTrackInItem
-        ? getGapBetweenTracks() * 1000
-          : hasCortinasAt(nextCortinaIndex)
-            ? getGapBeforeCortina() * 1000
-            : !endsAtThisTanda && playlistPlayback.currentIndex < playlistItems.length - 1 &&
-                !shouldPauseAfterMarkedPerformanceStop(item.kind, isCurrentTandaMarkedPerformanceStop())
-            ? getGapBetweenTracks() * 1000
-            : 0;
-      const { startOffsetMs, endTrimMs } = getAdjustedTrimValues(track);
-      const startAtSeconds =
-        Number.isFinite(resumeSeconds) && (resumeSeconds ?? 0) > 0
-          ? resumeSeconds ?? 0
-          : startOffsetMs / 1000;
-      if (shouldUseOverlapForGapMs(gapAfterTrackMs)) {
-        const playbackEndSeconds = resolvePlaybackEndSeconds({
-          durationMs: track.duration_ms,
-          startAtSeconds,
-          endTrimMs,
-        });
-        const transitionTimeSeconds = resolveScheduledTransitionTimeSeconds(
-          playbackEndSeconds,
-          startAtSeconds,
-          gapAfterTrackMs,
-        );
-        if (transitionTimeSeconds !== null) {
-          const thresholdReached = await waitForPlaybackThreshold(
-            activeAudio,
-            runId,
-            () => activeAudio.currentTime >= transitionTimeSeconds,
-          );
-          if (!thresholdReached) {
-            return;
-          }
-          if (!activeAudio.paused && !activeAudio.ended) {
-            const refreshedItem = playlistItems[playlistPlayback.currentIndex];
-            const hasUpcomingTrack = refreshedItem
-              ? index < resolvePlaylistTracks(refreshedItem).length - 1
-              : false;
-            if (hasUpcomingTrack || isLastTrackInItem) {
-              if (appMode === "live") {
-                incrementTrackPlayCount(track.id);
-              }
-              pendingTransitionFadeMs = resolveOverlapFadeMs(gapAfterTrackMs);
-            }
-            if (hasUpcomingTrack) {
-              continue;
-            }
-            if (isLastTrackInItem) {
-              continuedFromGapOverlap = true;
-              tailTransitionStartedByOverlap = true;
-              break;
-            }
-          }
-        }
-      }
-      const ended = await waitForAudioEnd(activeAudio, runId);
-      if (!ended) {
-        return;
-      }
-      if (appMode === "live") {
-        incrementTrackPlayCount(track.id);
-      }
-      const refreshedItem = playlistItems[playlistPlayback.currentIndex];
-      const hasUpcomingTrack = refreshedItem
-        ? index < resolvePlaylistTracks(refreshedItem).length - 1
-        : false;
-      if (hasUpcomingTrack) {
-        const ok = await waitForGap(Math.max(0, getGapBetweenTracks() * 1000), runId);
-        if (!ok) {
-          return;
-        }
-      }
-    }
-    playedAny = true;
-    const completedItem = playlistItems[playlistPlayback.currentIndex] ?? item;
-    if (appMode === "live" && completedItem.kind === "tanda") {
-      incrementTandaPlayCount(completedItem.tandaId);
-    }
-    if (appMode === "live") {
-      savePlayCounts();
-    }
-    const stopAfterThisTanda = shouldStopAfterMarkedLastTanda(
-      completedItem.kind,
-      getMarkedLastTandaRemainingCount(),
-    );
-    const pauseAfterThisTandaForPerformance = shouldPauseAfterMarkedPerformanceStop(
-      completedItem.kind,
-      isCurrentTandaMarkedPerformanceStop(),
-    );
-    if (completedItem.kind === "tanda" && isCurrentTandaMarkedLast()) {
-      markedLastTandaRemainingCount = decrementLastTandaRemainingCount(
-        getMarkedLastTandaRemainingCount(),
-      );
-    }
-    playlistPlayback.playedThroughIndex = Math.max(
-      playlistPlayback.playedThroughIndex,
-      playlistPlayback.currentIndex,
-    );
-      playlistPlayback.currentIndex += 1;
-      playlistPlayback.currentTrackIndex = 0;
-      playlistPlayback.activeTrackId = null;
-      playlistPlayback.activeTandaId = null;
-      renderPlaylist();
-      const performanceResume = pauseAfterThisTandaForPerformance
-        ? resolveFirstPlayablePlaylistPosition(playlistPlayback.currentIndex)
-        : null;
-    if (stopAfterThisTanda) {
-      if (hasCortinasAt(resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex))) {
-        isMarkedLastFinalCortinaActive = true;
-        cortinaDisplayPhase = "about";
-        if (!tailTransitionStartedByOverlap) {
-          const gapOk = await waitBeforeCortina(runId);
-          if (!gapOk) {
-            return;
-          }
-        }
-        const cortinaResult = await playCortina(runId, resolveMarkedLastCortinaIndex(playlistPlayback.currentIndex), {
-          playToEnd: true,
-          transitionFadeMs: pendingTransitionFadeMs ?? undefined,
-        });
-        pendingTransitionFadeMs = null;
-        if (!cortinaResult.ok) {
-          return;
-        }
-      }
-      finalizeRunAsIdle();
-      return;
-    }
-    if (pauseAfterThisTandaForPerformance) {
-      let finalCortinaTrack: TrackRow | null = null;
-      if (hasCortinasAt(playlistPlayback.currentIndex)) {
-        isPerformanceStopFinalCortinaActive = true;
-        cortinaDisplayPhase = "about";
-        if (!tailTransitionStartedByOverlap) {
-          const gapOk = await waitBeforeCortina(runId);
-          if (!gapOk) {
-            return;
-          }
-        }
-        const cortinaResult = await playCortina(runId, playlistPlayback.currentIndex, {
-          transitionFadeMs: pendingTransitionFadeMs ?? undefined,
-        });
-        pendingTransitionFadeMs = null;
-        if (!cortinaResult.ok) {
-          return;
-        }
-        finalCortinaTrack = cortinaResult.track;
-      }
-      playlistPlayback.status = performanceResume ? "paused" : "idle";
-      performanceMarkerIndex = performanceResume?.itemIndex ?? playlistPlayback.currentIndex;
-      playlistPlayback.activeTrackId = null;
-      playlistPlayback.activeTandaId = null;
-      playlistPlayback.liveBaseStartMs = null;
-      cortinaDisplayPhase = "none";
-      if (performanceResume) {
-        playlistPlayback.currentIndex = performanceResume.itemIndex;
-        playlistPlayback.currentTrackIndex = performanceResume.trackIndex;
-        playlistPlayback.resume = {
-          itemIndex: performanceResume.itemIndex,
-          trackIndex: performanceResume.trackIndex,
-          trackId: performanceResume.trackId,
-          resumeTime: 0,
-        };
-        if (finalCortinaTrack) {
-          if (!cortinaOverrideByIndex.has(performanceResume.itemIndex)) {
-            cortinaPlannedByIndex.set(performanceResume.itemIndex, finalCortinaTrack);
-          }
-        }
-        isPausedForPerformanceStop = true;
-        lastPausedPerformanceStopCortinaLabel = finalCortinaTrack
-          ? resolveNowPlayingTrackLabel(finalCortinaTrack)
-          : null;
-      } else {
-        playlistPlayback.resume = null;
-        isPausedForPerformanceStop = false;
-        lastPausedPerformanceStopCortinaLabel = null;
-      }
-      isPerformanceStopFinalCortinaActive = false;
-      holdPerformanceStopDisplayBlankWhenIdle = true;
-      renderPlaylist();
-      runCompleted = true;
-      return;
-    }
-    }
-  } finally {
-    if (!runCompleted && isPlaylistRunActive(runId)) {
-      finalizeRunAsIdle();
-    }
-  }
-};
+const { runPlaylistPlayback, setCortinaControlsVisible, isPlaylistRunActive, requestImmediateCortinaStop } = createPlaylistPlaybackSequence({
+  get playlistPlayback() { return playlistPlayback; },
+  get getGapBeforeCortina() { return getGapBeforeCortina; },
+  get getGapBeforeTanda() { return getGapBeforeTanda; },
+  get cortinaControls() { return cortinaControls; },
+  get cortinaPlayBtn() { return cortinaPlayBtn; },
+  get cortinaAllowFull() { return cortinaAllowFull; },
+  set cortinaAllowFull(value) { cortinaAllowFull = value; },
+  get cortinaStopBtn() { return cortinaStopBtn; },
+  get cortinaOverrideByIndex() { return cortinaOverrideByIndex; },
+  get lastCortinaId() { return lastCortinaId; },
+  set lastCortinaId(value) { lastCortinaId = value; },
+  get cortinaPlannedByIndex() { return cortinaPlannedByIndex; },
+  get cortinaOverrideTrack() { return cortinaOverrideTrack; },
+  set cortinaOverrideTrack(value) { cortinaOverrideTrack = value; },
+  get cortinaQueue() { return cortinaQueue; },
+  get resetCortinaQueue() { return resetCortinaQueue; },
+  get cortinaStopRequested() { return cortinaStopRequested; },
+  set cortinaStopRequested(value) { cortinaStopRequested = value; },
+  get cortinaStopPromise() { return cortinaStopPromise; },
+  set cortinaStopPromise(value) { cortinaStopPromise = value; },
+  get playback() { return playback; },
+  get getCortinaFadeSeconds() { return getCortinaFadeSeconds; },
+  get manualCortinaFadeEnds() { return manualCortinaFadeEnds; },
+  get fadeOutAudio() { return fadeOutAudio; },
+  get activeAudioFades() { return activeAudioFades; },
+  get isCortinaEnabled() { return isCortinaEnabled; },
+  get getCortinaSet() { return getCortinaSet; },
+  get cortinaDisplayPhase() { return cortinaDisplayPhase; },
+  set cortinaDisplayPhase(value) { cortinaDisplayPhase = value; },
+  get cortinaPlaying() { return cortinaPlaying; },
+  set cortinaPlaying(value) { cortinaPlaying = value; },
+  get cortinaAutoStopRevision() { return cortinaAutoStopRevision; },
+  set cortinaAutoStopRevision(value) { cortinaAutoStopRevision = value; },
+  get cortinaActiveIndex() { return cortinaActiveIndex; },
+  set cortinaActiveIndex(value) { cortinaActiveIndex = value; },
+  get getCortinaDuration() { return getCortinaDuration; },
+  get renderPlaylist() { return renderPlaylist; },
+  get playOnChannel() { return playOnChannel; },
+  get getAdjustedTrimValues() { return getAdjustedTrimValues; },
+  get cortinaActivePosition() { return cortinaActivePosition; },
+  set cortinaActivePosition(value) { cortinaActivePosition = value; },
+  get getCortinaRowTracks() { return getCortinaRowTracks; },
+  get holdCortinaDisplayWhenIdle() { return holdCortinaDisplayWhenIdle; },
+  set holdCortinaDisplayWhenIdle(value) { holdCortinaDisplayWhenIdle = value; },
+  get hasCortinasAt() { return hasCortinasAt; },
+  get isPausedForPerformanceStop() { return isPausedForPerformanceStop; },
+  set isPausedForPerformanceStop(value) { isPausedForPerformanceStop = value; },
+  get holdPerformanceStopDisplayBlankWhenIdle() { return holdPerformanceStopDisplayBlankWhenIdle; },
+  set holdPerformanceStopDisplayBlankWhenIdle(value) { holdPerformanceStopDisplayBlankWhenIdle = value; },
+  get PLAYLIST_PERFORMANCE_STOP_KEY() { return PLAYLIST_PERFORMANCE_STOP_KEY; },
+  get playlistPerformanceStopToggle() { return playlistPerformanceStopToggle; },
+  get syncMarkedLastTandaRemainingCount() { return syncMarkedLastTandaRemainingCount; },
+  get isCurrentTandaMarkedLast() { return isCurrentTandaMarkedLast; },
+  get markedLastTandaRemainingCount() { return markedLastTandaRemainingCount; },
+  set markedLastTandaRemainingCount(value) { markedLastTandaRemainingCount = value; },
+  get isMarkedLastFinalCortinaActive() { return isMarkedLastFinalCortinaActive; },
+  set isMarkedLastFinalCortinaActive(value) { isMarkedLastFinalCortinaActive = value; },
+  get isPerformanceStopFinalCortinaActive() { return isPerformanceStopFinalCortinaActive; },
+  set isPerformanceStopFinalCortinaActive(value) { isPerformanceStopFinalCortinaActive = value; },
+  get lastPausedPerformanceStopCortinaLabel() { return lastPausedPerformanceStopCortinaLabel; },
+  set lastPausedPerformanceStopCortinaLabel(value) { lastPausedPerformanceStopCortinaLabel = value; },
+  get computeLiveBaseStartMs() { return computeLiveBaseStartMs; },
+  get buildPlaylistTimeline() { return buildPlaylistTimeline; },
+  get confirmedLiveTandaEditIndex() { return confirmedLiveTandaEditIndex; },
+  set confirmedLiveTandaEditIndex(value) { confirmedLiveTandaEditIndex = value; },
+  get playlistItems() { return playlistItems; },
+  get resolvePlaylistTracks() { return resolvePlaylistTracks; },
+  get getGapBetweenTracks() { return getGapBetweenTracks; },
+  get liveTandaEdit() { return liveTandaEdit; },
+  get getMarkedLastTandaRemainingCount() { return getMarkedLastTandaRemainingCount; },
+  get resolveMarkedLastCortinaIndex() { return resolveMarkedLastCortinaIndex; },
+  get isCurrentTandaMarkedPerformanceStop() { return isCurrentTandaMarkedPerformanceStop; },
+  get appMode() { return appMode; },
+  get incrementTrackPlayCount() { return incrementTrackPlayCount; },
+  get incrementTandaPlayCount() { return incrementTandaPlayCount; },
+  get savePlayCounts() { return savePlayCounts; },
+  get resolveFirstPlayablePlaylistPosition() { return resolveFirstPlayablePlaylistPosition; },
+  get performanceMarkerIndex() { return performanceMarkerIndex; },
+  set performanceMarkerIndex(value) { performanceMarkerIndex = value; },
+  get resolveNowPlayingTrackLabel() { return resolveNowPlayingTrackLabel; },
+});
 
 const playlistRuntimeController = createPlaylistRuntimeController({
   getPlaylistPlayback: () => ({
@@ -9019,8 +4090,6 @@ const artistKey = (track: TrackRow) =>
     .trim()
     .toLowerCase();
 
-const singerKey = (track: TrackRow) => (track.singer ?? "").trim().toLowerCase();
-
 const collectUsedTrackTitles = (excludedIndex?: number) => {
   const used = new Set<string>();
   const addTrack = (track: TrackRow) => {
@@ -9074,374 +4143,6 @@ const collectSavedAutofillTandas = async () => {
     !tanda.trackSlots.some((trackId) =>
       Boolean(trackId && audioSimilarityController.similarityHiddenTrackIds.has(trackId))));
   return { candidates, persisted };
-};
-
-const scoreAutofillTanda = (
-  tanda: TandaDraft,
-  artistCounts: Map<string, number>,
-  recentYears: number[],
-  recentBpms: number[],
-) => {
-  const tracks = getTandaTracks(tanda);
-  if (tracks.length === 0) {
-    return Number.POSITIVE_INFINITY;
-  }
-  const artists = Array.from(
-    new Set(tracks.map(artistKey).filter((value) => value.length > 0)),
-  );
-  const artistPenalty = artists.reduce(
-    (sum, value) => sum + (artistCounts.get(value) ?? 0),
-    0,
-  );
-  const years = tracks.map(yearValue).filter((value): value is number => value !== null);
-  const bpms = tracks
-    .map((track) =>
-      track.bpm !== null && track.bpm !== undefined ? Math.round(track.bpm) : null,
-    )
-    .filter((value): value is number => value !== null);
-  const yearCenter =
-    years.length > 0
-      ? years.reduce((sum, value) => sum + value, 0) / years.length
-      : null;
-  const bpmCenter =
-    bpms.length > 0 ? bpms.reduce((sum, value) => sum + value, 0) / bpms.length : null;
-  const yearPenalty =
-    yearCenter === null || recentYears.length === 0
-      ? 0
-      : Math.min(...recentYears.map((value) => Math.abs(value - yearCenter))) / 8;
-  const bpmPenalty =
-    bpmCenter === null || recentBpms.length === 0
-      ? 0
-      : Math.min(...recentBpms.map((value) => Math.abs(value - bpmCenter))) / 12;
-  return artistPenalty * 3 + yearPenalty + bpmPenalty + Math.random();
-};
-
-const pickAutofillTandaForSlot = (
-  slotIndex: number,
-  candidates: TandaDraft[],
-  usedTrackTitles: Set<string>,
-  usedTandaIds: Set<string>,
-  artistCounts: Map<string, number>,
-  recentYears: number[],
-  recentBpms: number[],
-  currentTotalMs: number,
-  repeatGapMs: number,
-  artistLastPlayedAtMs: Map<string, number>,
-) => {
-  const asScored = candidates
-    .filter((candidate) => !usedTandaIds.has(candidate.id))
-    .map((candidate) => {
-      const tracks = getTandaTracks(candidate);
-      if (tracks.length === 0) {
-        return null;
-      }
-      if (
-        tracks.some((track) => isAutofillTrackUsed(track, usedTrackTitles))
-      ) {
-        return null;
-      }
-      const validation = validateTandaForSlot(candidate, slotIndex);
-      if (!validation.ok) {
-        return null;
-      }
-      return {
-        tanda: candidate,
-        score: scoreAutofillTanda(candidate, artistCounts, recentYears, recentBpms),
-      };
-    })
-    .filter(Boolean) as { tanda: TandaDraft; score: number }[];
-  if (asScored.length === 0) {
-    return null;
-  }
-  const respectsGap = (tanda: TandaDraft) =>
-    areArtistsGapSatisfied({
-      items: getTandaTracks(tanda),
-      getArtistKey: artistKey,
-      currentTotalMs,
-      repeatGapMs,
-      artistLastPlayedAtMs,
-    });
-  const usable = filterByArtistRepeatGap({
-    items: asScored,
-    repeatGapMs,
-    isGapSatisfied: (entry) => respectsGap(entry.tanda),
-  });
-  if (usable.length === 0) {
-    return null;
-  }
-  const diverse = filterForArtistDiversity({
-    items: usable,
-    getArtistKeys: (entry) => getTandaTracks(entry.tanda).map(artistKey),
-    getArtistUsage: (artist) => artistCounts.get(artist) ?? 0,
-  });
-  diverse.sort((left, right) => left.score - right.score);
-  const top = diverse.slice(0, Math.min(8, diverse.length));
-  return top[Math.floor(Math.random() * top.length)]?.tanda ?? null;
-};
-
-const pickGeneratedTandaForSlot = (
-  slotIndex: number | null,
-  allTracks: TrackRow[],
-  savedTandas: TandaDraft[],
-  usedTrackTitles: Set<string>,
-  artistCounts: Map<string, number>,
-  currentTotalMs: number,
-  repeatGapMs: number,
-  artistLastPlayedAtMs: Map<string, number>,
-  options?: {
-    targetCount?: number;
-    targetStyles?: string[];
-    excludedArtists?: Set<string>;
-    origin?: TandaDraft["origin"];
-    reconcileSavedMatch?: boolean;
-    registerDraft?: boolean;
-    anchorTrackIds?: string[];
-    triedGeneratedCombinations?: Set<string>;
-    preferAnchorOrchestra?: boolean;
-  },
-) => {
-  const targetCount = Math.max(
-    1,
-    options?.targetCount
-      ?? (slotIndex === null ? getDefaultTandaSize() : getDefaultPlaylistTandaSize(slotIndex)),
-  );
-  const targetStyles = options?.targetStyles
-    ?? (slotIndex === null ? [] : getDefaultPlaylistStyles(slotIndex));
-  const styleRequired = targetStyles.length > 0;
-  const anchorIds = new Set(options?.anchorTrackIds ?? []);
-  const anchorTracks = (options?.anchorTrackIds ?? [])
-    .map((trackId) => allTracks.find((track) => track.id === trackId) ?? null)
-    .filter((track): track is TrackRow => Boolean(track));
-  if (anchorIds.size > 0 && anchorTracks.length !== anchorIds.size) {
-    return null;
-  }
-  const anchorArtists = new Set(anchorTracks.map(artistKey).filter(Boolean));
-  const pool = allTracks.filter((track) => {
-    if (!anchorIds.has(track.id) && isAutofillTrackUsed(track, usedTrackTitles)) {
-      return false;
-    }
-    const artist = artistKey(track);
-    if (!anchorIds.has(track.id) && options?.excludedArtists?.has(artist)
-      && !(options.preferAnchorOrchestra && anchorArtists.has(artist))) {
-      return false;
-    }
-    if (!styleRequired) {
-      return true;
-    }
-    // Sequence slots select a base family; subtype-tagged tracks are eligible
-    // too. Explicit subtype targets remain exact, as in the shared UI filter.
-    return styleMatchesFilter(track.genre ?? "", targetStyles);
-  });
-  if (pool.length < targetCount) {
-    return null;
-  }
-  for (const phase of TANDA_GENERATION_PHASES) {
-    const phaseRules = getTandaGenerationPhaseRules(phase);
-    const seedGroups = anchorTracks.length > 0
-      ? [anchorTracks]
-      : groupGenerationSeedsByArtist({
-        items: pool,
-        getArtistKey: artistKey,
-        getTitleKey: normalizeTrackTitleForAutofill,
-        getArtistUsage: (artist) => artistCounts.get(artist) ?? 0,
-        targetCount,
-        requireViableSingleArtist: phaseRules.requireSameArtist,
-      });
-    for (const seedGroup of seedGroups) {
-      for (const seed of seedGroup) {
-        const seedArtist = artistKey(seed);
-        const anchorStyles = Array.from(new Set(
-          anchorTracks
-            .map((track) => canonicalizeStyleForMatching(track.genre ?? ""))
-            .filter(Boolean),
-        ));
-        const fineStyle = anchorStyles.length === 1
-          ? anchorStyles[0] ?? ""
-          : canonicalizeStyleForMatching(seed.genre ?? "");
-        const styleCandidates = options?.preferAnchorOrchestra && seedArtist && phaseRules.requireSameArtist
-          ? pool.filter((track) => anchorIds.has(track.id) || artistKey(track) === seedArtist)
-          : pool;
-        const requireFineStyle = hasFineGrainedStyleCapacity({
-          items: styleCandidates,
-          targetStyle: fineStyle,
-          targetCount,
-          getStyle: (track) => canonicalizeStyleForMatching(track.genre ?? ""),
-          getTitleKey: normalizeTrackTitleForAutofill,
-        });
-        const seedYear = yearValue(seed);
-      const seedBpm = seed.bpm ?? null;
-      const seedSinger = singerKey(seed);
-      const seedInstrumental = seed.instrumental;
-      const sameArtistPreferred = phaseRules.requireSameArtist;
-      const matchYearBpm = phaseRules.matchYearAndBpm;
-      const matchSinger = phaseRules.matchVocalCharacter;
-      const candidates = pool
-        .filter((track) => !anchorIds.has(track.id) && track.id !== seed.id)
-        .filter((track) => normalizeTrackTitleForAutofill(track) !== normalizeTrackTitleForAutofill(seed))
-        .filter((track) => !requireFineStyle
-          || canonicalizeStyleForMatching(track.genre ?? "") === fineStyle)
-        .filter((track) => {
-          if (sameArtistPreferred && seedArtist && artistKey(track) !== seedArtist) {
-            return false;
-          }
-          return true;
-        })
-        .filter((track) => {
-          if (!matchYearBpm) {
-            return true;
-          }
-          const candidateYear = yearValue(track);
-          if (seedYear !== null && candidateYear !== null && Math.abs(candidateYear - seedYear) > 6) {
-            return false;
-          }
-          if (
-            seedBpm !== null &&
-            track.bpm !== null &&
-            track.bpm !== undefined &&
-            Math.abs(track.bpm - seedBpm) > 8
-          ) {
-            return false;
-          }
-          return true;
-        })
-        .filter((track) => {
-          if (!matchSinger) {
-            return true;
-          }
-          if (
-            seedInstrumental !== null &&
-            track.instrumental !== null &&
-            track.instrumental !== seedInstrumental
-          ) {
-            return false;
-          }
-          if (seedSinger && singerKey(track) && singerKey(track) !== seedSinger) {
-            return false;
-          }
-          return true;
-        })
-        .sort((left, right) => {
-          const seedTraits = {
-            artist: seedArtist,
-            singer: seedSinger,
-            instrumental: seedInstrumental,
-            year: seedYear,
-            bpm: seedBpm,
-          };
-          const score = (track: TrackRow) => scoreTandaTrackCohesion(
-            seedTraits,
-            {
-              artist: artistKey(track),
-              singer: singerKey(track),
-              instrumental: track.instrumental,
-              year: yearValue(track),
-              bpm: track.bpm,
-            },
-            artistCounts.get(artistKey(track)) ?? 0,
-          );
-          const difference = score(left) - score(right);
-          return difference !== 0 ? difference : left.id.localeCompare(right.id);
-        });
-        const randomOffset = !options?.preferAnchorOrchestra && anchorTracks.length > 0 && candidates.length > 0
-          ? Math.floor(Math.random() * candidates.length)
-          : 0;
-        const randomizedCandidates = randomOffset > 0
-          ? [...candidates.slice(randomOffset), ...candidates.slice(0, randomOffset)]
-          : candidates;
-        const attemptCount = anchorTracks.length > 0 ? Math.max(1, candidates.length) : 1;
-        for (let attempt = 0; attempt < attemptCount; attempt += 1) {
-          const orderedCandidates = attempt === 0
-            ? randomizedCandidates
-            : [
-              ...randomizedCandidates.slice(attempt),
-              ...randomizedCandidates.slice(0, attempt),
-            ];
-          const chosen: TrackRow[] = anchorTracks.length > 0 ? [...anchorTracks] : [seed];
-          for (const candidate of orderedCandidates) {
-        if (chosen.length >= targetCount) {
-          break;
-        }
-        const duplicateTitle = chosen.some(
-          (track) =>
-            normalizeTrackTitleForAutofill(track) ===
-            normalizeTrackTitleForAutofill(candidate),
-        );
-        if (duplicateTitle) {
-          continue;
-        }
-        chosen.push(candidate);
-      }
-      if (chosen.length < targetCount) {
-        continue;
-      }
-      chosen.splice(
-        0,
-        chosen.length,
-        ...orderTandaTracksByBpm(chosen, (track) => track.bpm),
-      );
-      const generatedTrackIds = chosen
-        .filter((track) => !anchorIds.has(track.id))
-        .map((track) => track.id);
-      const combinationKey = tandaCompletionCombinationKey(generatedTrackIds);
-      if (options?.triedGeneratedCombinations?.has(combinationKey)) {
-        continue;
-      }
-      if (
-        repeatGapMs > 0 &&
-        !areArtistsGapSatisfied({
-          items: chosen,
-          getArtistKey: artistKey,
-          currentTotalMs,
-          repeatGapMs,
-          artistLastPlayedAtMs,
-        })
-      ) {
-        continue;
-      }
-      chosen.forEach((track) => trackCache.set(track.id, track));
-      const generated: TandaDraft = {
-        id: crypto.randomUUID(),
-        name: "",
-        styles: Array.from(
-          new Set(
-            collectStylesFromTracks(chosen, availableStyles).concat(
-              targetStyles,
-            ),
-          ),
-        ),
-        rating: 0,
-        trackSlots: chosen.map((track) => track.id),
-        origin: options?.origin ?? "playlist",
-        playlistUnsaved: (options?.origin ?? "playlist") === "playlist",
-        autoGenerated: true,
-        manualTrackIds: anchorTracks.length > 0 ? anchorTracks.map((track) => track.id) : undefined,
-        generatedTrackIds: anchorTracks.length > 0 ? generatedTrackIds : undefined,
-      };
-      while (generated.trackSlots.length < targetCount) {
-        generated.trackSlots.push(null);
-      }
-      if (slotIndex !== null && !validateTandaForSlot(generated, slotIndex).ok) {
-        continue;
-      }
-      if (options?.reconcileSavedMatch !== false && slotIndex !== null) {
-        const savedMatch = findExactOrderedTandaMatch(
-          generated.trackSlots,
-          savedTandas,
-          (tanda) => tanda.trackSlots,
-        );
-        if (savedMatch && validateTandaForSlot(savedMatch, slotIndex).ok) {
-          return savedMatch;
-        }
-      }
-      if (options?.registerDraft !== false) {
-        ensureTandaDraft(generated, options?.origin ?? "playlist");
-      }
-          return generated;
-        }
-      }
-    }
-  }
-  return null;
 };
 
 const collectPlaylistArtistKeys = (excludedIndex?: number) => {
@@ -9960,505 +4661,51 @@ const renderAllLists = () => {
   updateHeadphoneButtonIndicators();
 };
 
-const renderTandaDesigner = () => {
-  if (!tandaListEl && !playlistTandaEditorEl) {
-    return;
-  }
-  const designerDrafts = tandaDrafts.filter((item) => item.origin !== "playlist");
-  const selectedDesigner = selectedTandaId
-    ? designerDrafts.find((item) => item.id === selectedTandaId) ?? null
-    : null;
-  const nonEmptyDesignerDrafts = designerDrafts.filter((item) => !isTandaEmpty(item));
-  const emptyDesignerDrafts = designerDrafts.filter((item) => isTandaEmpty(item));
-  let orderedDesignerDrafts: TandaDraft[] = [];
-  let designerSelectedId: string | null = selectedDesigner?.id ?? null;
-
-  if (nonEmptyDesignerDrafts.length === 0) {
-    let chosenEmpty =
-      (selectedDesigner && isTandaEmpty(selectedDesigner)
-        ? selectedDesigner
-        : emptyDesignerDrafts[0]) ?? null;
-    if (!chosenEmpty) {
-      chosenEmpty = createEmptyTanda();
-      ensureTandaDraft(chosenEmpty, "designer");
-      designerDrafts.push(chosenEmpty);
-    }
-    const remainingNonEmpty = designerDrafts.filter(
-      (item) => !isTandaEmpty(item) && item.id !== chosenEmpty?.id,
-    );
-    orderedDesignerDrafts = chosenEmpty
-      ? [chosenEmpty, ...remainingNonEmpty]
-      : remainingNonEmpty;
-    if (!designerSelectedId) {
-      designerSelectedId = chosenEmpty?.id ?? null;
-    }
-  } else {
-    // Do not auto-insert a default empty draft when real tandas already exist.
-    // User can explicitly create another empty draft via Add Tanda.
-    orderedDesignerDrafts = [...nonEmptyDesignerDrafts, ...emptyDesignerDrafts];
-    if (
-      !designerSelectedId ||
-      !orderedDesignerDrafts.some((item) => item.id === designerSelectedId)
-    ) {
-      designerSelectedId = nonEmptyDesignerDrafts[0]?.id ?? null;
-    }
-  }
-  if (
-    activeRightTab === "tanda-designer-tab" &&
-    designerSelectedId &&
-    selectedTandaId !== designerSelectedId
-  ) {
-    selectedTandaId = designerSelectedId;
-  }
-  if (generateTandaBtn) {
-    const selected = designerSelectedId
-      ? orderedDesignerDrafts.find((item) => item.id === designerSelectedId) ?? null
-      : null;
-    const { targetCount } = getDesignerGenerationTarget();
-    const complete = selected
-      && getTandaCompletionAnchors({ ...selected, preferredSize: targetCount }).length > 0;
-    generateTandaBtn.classList.remove("hidden");
-    generateTandaBtn.textContent = t(complete ? "completeTanda" : "generateTanda");
-  }
-  const renderInto = (
-    container: HTMLDivElement,
-    drafts: TandaDraft[],
-    selectedId: string | null,
-  ) => {
-    container.innerHTML = "";
-    drafts.forEach((tanda) => {
-      const locked = isTandaLocked(tanda.id);
-      const hostedPlaylistIndex =
-        tandaEditorHostTab === "playlist-tab" ? playlistOpenTandaIndex : null;
-      const isSlotLocked = (slotIndex: number) =>
-        locked ||
-        (hostedPlaylistIndex !== null &&
-          isPlaylistTandaSlotLocked(hostedPlaylistIndex, slotIndex));
-      const card = document.createElement("div");
-      card.className = `tanda-card${tanda.id === selectedId ? " selected" : ""}`;
-      if (locked) {
-        card.classList.add("locked");
-      }
-      card.dataset.tandaId = tanda.id;
-
-      const header = document.createElement("div");
-      header.className = "tanda-header";
-
-      const nameRow = document.createElement("div");
-      nameRow.className = "tanda-row";
-      const nameInput = document.createElement("input");
-      nameInput.className = "tanda-name";
-      nameInput.value = tanda.name;
-      nameInput.placeholder = t("tandaNameLabel");
-      nameInput.disabled = locked;
-      nameInput.addEventListener("input", () => {
-        tanda.name = nameInput.value;
-      });
-      const ratingLabel = document.createElement("span");
-      ratingLabel.className = "tanda-meta";
-      ratingLabel.textContent = t("tandaRatingLabel");
-      const ratingSelect = document.createElement("select");
-      ratingSelect.className = "tanda-rating";
-      ratingSelect.setAttribute("aria-label", t("tandaRatingLabel"));
-      ratingSelect.disabled = locked;
-      for (let rating = 0; rating <= 5; rating += 1) {
-        const option = document.createElement("option");
-        option.value = rating.toString();
-        option.textContent = rating.toString();
-        ratingSelect.appendChild(option);
-      }
-      ratingSelect.value = tanda.rating.toString();
-      ratingSelect.addEventListener("change", () => {
-        tanda.rating = Number.parseInt(ratingSelect.value, 10);
-      });
-      nameRow.append(nameInput, ratingLabel, ratingSelect);
-
-      const styleRow = document.createElement("div");
-      styleRow.className = "tanda-row";
-      const styleLabel = document.createElement("span");
-      styleLabel.textContent = t("tandaStylesLabel");
-      styleLabel.className = "tanda-meta";
-      const styleOptions = document.createElement("div");
-      styleOptions.className = "tanda-style-options";
-      const anyButton = document.createElement("button");
-      anyButton.textContent = t("tandaAnyStyle");
-      anyButton.classList.toggle("active", tanda.styles.length === 0);
-      anyButton.disabled = locked;
-      anyButton.addEventListener("click", () => {
-        tanda.styles = [];
-        selectedStyles = toBaseStyleFilters(tanda.styles);
-        setActiveTanda(tanda.id);
-      });
-      styleOptions.appendChild(anyButton);
-      getBaseStyles().forEach((baseStyle) => {
-        const button = document.createElement("button");
-        const selectedVariantStyle = tanda.styles.reduce<string | null>((found, selectedStyle) => {
-          if (found) {
-            return found;
-          }
-          const parts = splitStyleLabel(selectedStyle);
-          return parts.base === baseStyle && parts.variant ? selectedStyle : null;
-        }, null);
-        button.textContent = selectedVariantStyle
-          ? formatStylePillLabel(selectedVariantStyle, styleFamilies)
-          : baseStyle;
-        button.title = selectedVariantStyle ?? baseStyle;
-        button.classList.toggle(
-          "active",
-          tanda.styles.some((selected) => splitStyleLabel(selected).base === baseStyle),
-        );
-        button.disabled = locked;
-        let longPressTimer: number | null = null;
-        const clearLongPress = () => {
-          if (longPressTimer !== null) {
-            window.clearTimeout(longPressTimer);
-            longPressTimer = null;
-          }
-        };
-        button.addEventListener("click", () => {
-          if (button.dataset.longPressHandled === "1") {
-            button.dataset.longPressHandled = "0";
-            return;
-          }
-          tanda.styles = toggleTandaBaseStyle(tanda.styles, baseStyle);
-          selectedStyles = toBaseStyleFilters(tanda.styles);
-          setActiveTanda(tanda.id);
-        });
-        button.addEventListener("contextmenu", (event) => {
-          event.preventDefault();
-          const family = styleFamilies.find((item) => item.base === baseStyle);
-          if (!family || family.variants.length === 0) {
-            return;
-          }
-          clearLongPress();
-          openTandaStyleVariantMenu(
-            event.clientX,
-            event.clientY,
-            baseStyle,
-            family,
-            (styleValue) => {
-              tanda.styles = selectTandaVariantStyle(tanda.styles, baseStyle, styleValue);
-              selectedStyles = toBaseStyleFilters(tanda.styles);
-              setActiveTanda(tanda.id);
-            },
-          );
-        });
-        button.addEventListener("mousedown", (event) => {
-          if (event.button !== 0) {
-            return;
-          }
-          const family = styleFamilies.find((item) => item.base === baseStyle);
-          if (!family || family.variants.length === 0) {
-            return;
-          }
-          clearLongPress();
-          longPressTimer = window.setTimeout(() => {
-            longPressTimer = null;
-            const rect = button.getBoundingClientRect();
-            button.dataset.longPressHandled = "1";
-            openTandaStyleVariantMenu(
-              rect.left + Math.min(rect.width - 8, 24),
-              rect.bottom + 4,
-              baseStyle,
-              family,
-              (styleValue) => {
-                tanda.styles = selectTandaVariantStyle(tanda.styles, baseStyle, styleValue);
-                selectedStyles = toBaseStyleFilters(tanda.styles);
-                setActiveTanda(tanda.id);
-              },
-            );
-          }, STYLE_VARIANT_LONG_PRESS_MS);
-        });
-        button.addEventListener("mouseup", clearLongPress);
-        button.addEventListener("mouseleave", clearLongPress);
-        button.addEventListener("touchstart", () => {
-          const family = styleFamilies.find((item) => item.base === baseStyle);
-          if (!family || family.variants.length === 0) {
-            return;
-          }
-          clearLongPress();
-          longPressTimer = window.setTimeout(() => {
-            longPressTimer = null;
-            const rect = button.getBoundingClientRect();
-            button.dataset.longPressHandled = "1";
-            openTandaStyleVariantMenu(
-              rect.left + Math.min(rect.width - 8, 24),
-              rect.bottom + 4,
-              baseStyle,
-              family,
-              (styleValue) => {
-                tanda.styles = selectTandaVariantStyle(tanda.styles, baseStyle, styleValue);
-                selectedStyles = toBaseStyleFilters(tanda.styles);
-                setActiveTanda(tanda.id);
-              },
-            );
-          }, STYLE_VARIANT_LONG_PRESS_MS);
-        });
-        button.addEventListener("touchend", clearLongPress);
-        button.addEventListener("touchcancel", clearLongPress);
-        styleOptions.appendChild(button);
-      });
-      styleRow.append(styleLabel, styleOptions);
-
-      const metaRow = document.createElement("div");
-      metaRow.className = "tanda-row";
-      const tracks = tanda.trackSlots.map((trackId) =>
-        trackId ? trackCache.get(trackId) ?? null : null,
-      );
-      const totalDurationMs = tracks.reduce(
-        (sum, track) => sum + getEffectiveTrackDurationMs(track),
-        0,
-      );
-    const summary = summarizeTandaTracks(
-      tracks.map((track) => {
-        if (!track) {
-          return null;
-        }
-        return {
-          artist: summarizeTrackArtist(track),
-          year: track.year,
-          instrumental: track.instrumental ?? null,
-        };
-      }),
-    );
-    const countMeta = document.createElement("span");
-    countMeta.className = "tanda-meta";
-    countMeta.textContent = `${t("tandaTrackCountLabel")}: ${tanda.trackSlots.filter(
-      Boolean,
-    ).length}`;
-    const instrumentalMeta = document.createElement("span");
-    instrumentalMeta.className = "tanda-meta";
-    instrumentalMeta.textContent = getInstrumentalLabel(
-      summary.instrumentalStatus,
-    );
-    const durationMeta = document.createElement("span");
-    durationMeta.className = "tanda-meta";
-    durationMeta.textContent = `${t("tandaDurationLabel")}: ${formatTime(
-      totalDurationMs / 1000,
-    )}`;
-    metaRow.append(countMeta, instrumentalMeta, durationMeta);
-
-    if (container === playlistTandaEditorEl && playlistOpenTandaIndex !== null && !locked) {
-      const { targetCount } = getPlaylistEditorFillTarget(tanda, playlistOpenTandaIndex);
-      const trackCount = tanda.trackSlots.filter(Boolean).length;
-      if (trackCount < targetCount) {
-        const fillButton = document.createElement("button");
-        fillButton.className = "tanda-playlist-fill";
-        fillButton.dataset.action = "tanda-fill-playlist";
-        fillButton.textContent = t(trackCount ? "completeTanda" : "generateTanda");
-        header.appendChild(fillButton);
-      }
-    }
-    header.append(nameRow, styleRow, metaRow);
-
-    const trackList = document.createElement("div");
-    trackList.className = "tanda-track-list";
-    tanda.trackSlots.forEach((trackId, index) => {
-      const trackLocked = isSlotLocked(index);
-      const row = document.createElement("div");
-      row.className = `tanda-track-row${trackId ? "" : " placeholder"}`;
-      row.dataset.tandaId = tanda.id;
-      row.dataset.slotIndex = index.toString();
-      if (trackId) {
-        row.dataset.trackId = trackId;
-        queueTrackTandaUsage(trackId);
-      }
-      const label = document.createElement("span");
-      if (trackId) {
-        const track = trackCache.get(trackId);
-        label.textContent = track
-          ? buildTandaTrackLabel(resolveNowPlayingTrackLabel(track), track.bpm)
-          : t("tandaPlaceholder");
-      } else {
-        label.textContent = t("tandaPlaceholder");
-      }
-      const actions = document.createElement("div");
-      actions.className = "tanda-track-actions";
-      if (trackId) {
-        const track = trackCache.get(trackId);
-        if (headphoneAvailable && track) {
-          const headphoneButton = buildHeadphoneButton(track.id);
-          headphoneButton.addEventListener("click", async (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            await playOnChannel(
-              "headphone",
-              track.full_path,
-              track.id,
-              track,
-              track.gain_db ?? null,
-            );
-            updateHeadphoneButtonIndicators();
-          });
-          actions.appendChild(headphoneButton);
-        }
-        const menu = document.createElement("div");
-        menu.className = "tanda-track-menu";
-        const editButton = buildActionButton(
-          "actionEditTrack",
-          "actionEditTrackShort",
-          "tanda-edit-track",
-        );
-        editButton.disabled = trackLocked;
-        menu.appendChild(editButton);
-        const searchButton = buildActionButton(
-          "actionSearch",
-          "actionSearchShort",
-          "tanda-search-track",
-        );
-        searchButton.disabled = trackLocked;
-        menu.appendChild(searchButton);
-        if (isTrackUsedInOtherTanda(trackTandaUsageCache.get(trackId), tanda)) {
-          const findTandasButton = buildActionButton(
-            "actionFindTandas",
-            "actionFindTandasShort",
-            "tanda-find-track-tandas",
-          );
-          findTandasButton.disabled = trackLocked;
-          menu.appendChild(findTandasButton);
-        }
-        const clipboardButton = buildActionButton(
-          "tandaRemoveTrack",
-          "actionSendClipboardShort",
-          "tanda-remove",
-        );
-        clipboardButton.disabled = trackLocked;
-        menu.appendChild(clipboardButton);
-        const discardButton = buildActionButton(
-          "tandaDiscardTrack",
-          "tandaDiscardTrackShort",
-          "tanda-discard-track",
-        );
-        discardButton.disabled = trackLocked;
-        menu.appendChild(discardButton);
-        const menuButton = buildDetailMenuButton();
-        menuButton.dataset.action = "tanda-track-menu";
-        actions.append(menu, menuButton);
-      }
-      const upButton = buildActionButton(
-        "tandaMoveUp",
-        "tandaMoveUpShort",
-        "tanda-up",
-      );
-      upButton.disabled = trackLocked || (index > 0 && isSlotLocked(index - 1));
-      const downButton = buildActionButton(
-        "tandaMoveDown",
-        "tandaMoveDownShort",
-        "tanda-down",
-      );
-      downButton.disabled = trackLocked ||
-        (index + 1 < tanda.trackSlots.length && isSlotLocked(index + 1));
-      actions.append(upButton, downButton);
-      row.append(label, document.createElement("span"), actions);
-      trackList.appendChild(row);
-    });
-
-    const footerRow = document.createElement("div");
-    footerRow.className = "tanda-row";
-    const addSlotButton = document.createElement("button");
-    addSlotButton.textContent = t("tandaAddSlot");
-    addSlotButton.dataset.action = "tanda-add-slot";
-    addSlotButton.dataset.tandaId = tanda.id;
-    addSlotButton.disabled = locked;
-    const saveButton = document.createElement("button");
-    saveButton.textContent = t("tandaSave");
-    saveButton.dataset.action = "tanda-save";
-    saveButton.dataset.tandaId = tanda.id;
-    saveButton.disabled = locked && liveTandaEdit?.original.id !== tanda.id;
-    const doneButton = document.createElement("button");
-    doneButton.textContent = t("tandaDone");
-    doneButton.dataset.action = "tanda-done";
-    doneButton.dataset.tandaId = tanda.id;
-    doneButton.disabled = false;
-    const deleteButton = document.createElement("button");
-    deleteButton.textContent = t("tandaDelete");
-    deleteButton.dataset.action = "tanda-delete";
-    deleteButton.dataset.tandaId = tanda.id;
-    deleteButton.disabled = locked || liveTandaEdit?.original.id === tanda.id;
-    const clipButton = document.createElement("button");
-    clipButton.textContent = t("tandaToClipboard");
-    clipButton.dataset.action = "tanda-clip";
-    clipButton.dataset.tandaId = tanda.id;
-    clipButton.disabled = locked;
-    const playlistButton = document.createElement("button");
-    playlistButton.textContent = t("tandaToPlaylist");
-    playlistButton.dataset.action = "tanda-playlist";
-    playlistButton.dataset.tandaId = tanda.id;
-    playlistButton.disabled = locked;
-    footerRow.append(
-      addSlotButton,
-      saveButton,
-      doneButton,
-      deleteButton,
-      clipButton,
-      playlistButton,
-    );
-
-    card.append(header, trackList, footerRow);
-    card.addEventListener("click", (event) => {
-      const target = event.target as HTMLElement;
-      if (target.closest("button") || target.tagName === "INPUT" || target.tagName === "SELECT") {
-        return;
-      }
-      setActiveTanda(tanda.id);
-    });
-      container.appendChild(card);
-    });
-  };
-  if (tandaListEl) {
-    renderInto(tandaListEl, orderedDesignerDrafts, designerSelectedId);
-    const designerVisible =
-      activeRightTab === "tanda-designer-tab" && tandaEditorHostTab !== "playlist-tab";
-    tandaListEl.dataset.state = designerVisible ? "visible" : "hidden";
-  }
-  if (playlistTandaEditorEl) {
-    const resolvePlaylistEditorIndex = () => {
-      if (playlistOpenTandaIndex === null) {
-        return null;
-      }
-      if (
-        playlistOpenTandaIndex < 0 ||
-        playlistOpenTandaIndex >= playlistItems.length
-      ) {
-        clearPlaylistOpenTanda();
-        return null;
-      }
-      const item = playlistItems[playlistOpenTandaIndex];
-      if (!item || item.kind !== "tanda") {
-        clearPlaylistOpenTanda();
-        return null;
-      }
-      return playlistOpenTandaIndex;
-    };
-    const openIndex =
-      tandaEditorHostTab === "playlist-tab"
-        ? resolvePlaylistEditorIndex()
-        : getOpenPlaylistTandaIndex();
-    let playlistDrafts: TandaDraft[] = [];
-    if (
-      openIndex !== null &&
-      tandaEditorHostTab === "playlist-tab" &&
-      activeRightTab === "playlist-tab"
-    ) {
-      const openItem = playlistItems[openIndex];
-      if (openItem?.kind === "tanda") {
-        const openDraft = resolveTandaDraft(openItem.tandaId);
-        if (openDraft) {
-          playlistDrafts = [openDraft];
-        }
-      }
-    }
-    const playlistSelectedId = playlistDrafts[0]?.id ?? null;
-    renderInto(playlistTandaEditorEl, playlistDrafts, playlistSelectedId);
-    const shouldShow =
-      tandaEditorHostTab === "playlist-tab" &&
-      activeRightTab === "playlist-tab" &&
-      openIndex !== null &&
-      playlistDrafts.length > 0;
-    playlistTandaEditorEl.classList.toggle("hidden", !shouldShow);
-    playlistTandaEditorEl.dataset.state = shouldShow ? "visible" : "hidden";
-  }
-};
+const { renderTandaDesigner } = createTandaDesignerView({
+  get tandaListEl() { return tandaListEl; },
+  get playlistTandaEditorEl() { return playlistTandaEditorEl; },
+  get tandaDrafts() { return tandaDrafts; },
+  get selectedTandaId() { return selectedTandaId; },
+  set selectedTandaId(value) { selectedTandaId = value; },
+  get createEmptyTanda() { return createEmptyTanda; },
+  get ensureTandaDraft() { return ensureTandaDraft; },
+  get activeRightTab() { return activeRightTab; },
+  get generateTandaBtn() { return generateTandaBtn; },
+  get getDesignerGenerationTarget() { return getDesignerGenerationTarget; },
+  get t() { return t; },
+  get isTandaLocked() { return isTandaLocked; },
+  get tandaEditorHostTab() { return tandaEditorHostTab; },
+  get playlistOpenTandaIndex() { return playlistOpenTandaIndex; },
+  get isPlaylistTandaSlotLocked() { return isPlaylistTandaSlotLocked; },
+  get selectedStyles() { return selectedStyles; },
+  set selectedStyles(value) { selectedStyles = value; },
+  get toBaseStyleFilters() { return toBaseStyleFilters; },
+  get setActiveTanda() { return setActiveTanda; },
+  get getBaseStyles() { return getBaseStyles; },
+  get styleFamilies() { return styleFamilies; },
+  get openTandaStyleVariantMenu() { return openTandaStyleVariantMenu; },
+  get STYLE_VARIANT_LONG_PRESS_MS() { return STYLE_VARIANT_LONG_PRESS_MS; },
+  get trackCache() { return trackCache; },
+  get getEffectiveTrackDurationMs() { return getEffectiveTrackDurationMs; },
+  get getInstrumentalLabel() { return getInstrumentalLabel; },
+  get formatTime() { return formatTime; },
+  get getPlaylistEditorFillTarget() { return getPlaylistEditorFillTarget; },
+  get queueTrackTandaUsage() { return queueTrackTandaUsage; },
+  get resolveNowPlayingTrackLabel() { return resolveNowPlayingTrackLabel; },
+  get headphoneAvailable() { return headphoneAvailable; },
+  get buildHeadphoneButton() { return buildHeadphoneButton; },
+  get playOnChannel() { return playOnChannel; },
+  get updateHeadphoneButtonIndicators() { return updateHeadphoneButtonIndicators; },
+  get buildActionButton() { return buildActionButton; },
+  get isTrackUsedInOtherTanda() { return isTrackUsedInOtherTanda; },
+  get trackTandaUsageCache() { return trackTandaUsageCache; },
+  get buildDetailMenuButton() { return buildDetailMenuButton; },
+  get liveTandaEdit() { return liveTandaEdit; },
+  get playlistItems() { return playlistItems; },
+  get clearPlaylistOpenTanda() { return clearPlaylistOpenTanda; },
+  get getOpenPlaylistTandaIndex() { return getOpenPlaylistTandaIndex; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+});
 
 const addTrackToClipboard = (track: TrackRow) => {
   const target = resolveCollectionForClipboardWrite(
@@ -10749,183 +4996,53 @@ const resolvePlaylistRowIndex = (row: HTMLElement) => {
   );
 };
 
-const appendTrackToPlaylist = (
-  track: TrackRow,
-  options?: { allowStyleMismatch?: boolean; forcedIndex?: number },
-) => {
-  normalizePlaylist();
-  const targetIndex = getPlaylistTargetIndex();
-  const trackTargetIndex = getPlaylistTrackTargetIndex();
-  const openIndex = getOpenPlaylistTandaIndex();
-  const insertIndex =
-    options?.forcedIndex ??
-    trackTargetIndex ??
-    targetIndex ??
-    openIndex ??
-    findFirstEmptyPlaylistSlot();
-  if (insertIndex < 0) {
-    setStatus(t("statusPlaylistNoEmptySlot"));
-    return;
-  }
-  if (isPlaylistIndexLocked(insertIndex)) {
-    setStatus(t("statusPlaylistLocked"));
-    return;
-  }
-  if (
-    options?.forcedIndex === undefined &&
-    trackTargetIndex !== null &&
-    insertIndex === trackTargetIndex
-  ) {
-    const existingTrack = playlistItems[insertIndex];
-    if (existingTrack && existingTrack.kind !== "track") {
-      clearPlaylistTarget();
-      renderPlaylist();
-      return;
-    }
-    playlistItems[insertIndex] = { kind: "track", track };
-    trackCache.set(track.id, track);
-    markPlaylistPulse(insertIndex);
-    retainPlaylistTrackTargetAtIndex(insertIndex);
-    renderPlaylist();
-    requestAnimationFrame(() => scrollPlaylistToIndex(insertIndex));
-    return;
-  }
-  const existing = playlistItems[insertIndex];
-  if (existing?.kind === "tanda") {
-    const sourceTanda = resolveTandaDraft(existing.tandaId);
-    if (!sourceTanda) {
-      return;
-    }
-    const emptyIndex = sourceTanda.trackSlots.findIndex((slot) => !slot);
-    if (emptyIndex < 0) {
-      setStatus(t("statusPlaylistNoEmptySlot"));
-      return;
-    }
-    const previewTrackSlots = [...sourceTanda.trackSlots];
-    previewTrackSlots[emptyIndex] = track.id;
-    const previewTracks = previewTrackSlots.map((id) =>
-      id ? trackCache.get(id) ?? null : null,
-    );
-    const derivedStyles = collectStylesFromTracks(previewTracks, availableStyles);
-    const normalizedExisting = sourceTanda.styles
-      .map((style) => normalizeStyleName(style))
-      .map((normalized) =>
-        availableStyles.find(
-          (style) => normalizeStyleName(style) === normalized,
-        ),
-      )
-      .filter(Boolean) as string[];
-    const previewStyles = Array.from(
-      new Set([...normalizedExisting, ...derivedStyles]),
-    );
-    const previewTanda: TandaDraft = {
-      ...sourceTanda,
-      styles: previewStyles,
-      trackSlots: previewTrackSlots,
-    };
-    const validation = validateTandaForSlot(previewTanda, insertIndex);
-    if (
-      validation.reason === "style" &&
-      validation.rule &&
-      !options?.allowStyleMismatch
-    ) {
-      showAlertAction(
-        t("confirmPlaylistSequenceStyleOverride", {
-          rule: getSequenceLabel(validation.rule),
-          tanda: getTandaSequenceLabel(previewTanda),
-        }),
-        t("allowOverride"),
-        () => {
-          appendTrackToPlaylist(track, {
-            allowStyleMismatch: true,
-            forcedIndex: insertIndex,
-          });
-        },
-      );
-      return;
-    }
-    const tanda = ensurePlaylistEditableTanda(existing.tandaId, insertIndex);
-    if (!tanda) {
-      return;
-    }
-    tanda.trackSlots = previewTrackSlots;
-    tanda.styles = previewStyles;
-    trackCache.set(track.id, track);
-    const mismatch =
-      validation.reason === "style" || validation.reason === "count"
-        ? validation.reason
-        : undefined;
-    playlistItems[insertIndex] = {
-      kind: "tanda",
-      tandaId: tanda.id,
-      mismatch,
-    };
-    normalizePlaylist();
-    activatePanelTab(playlistPanel, "playlist-tab");
-    markPlaylistPulse(insertIndex);
-    playlistOpenTandaIndex = insertIndex;
-    if (!tanda.trackSlots.some((slot) => !slot)) {
-      clearPlaylistOpenTanda();
-    }
-    if (targetIndex !== null) {
-      retainPlaylistTargetAtIndex(targetIndex);
-      centerPlaylistTargetOnNextRender = true;
-    }
-    renderPlaylist();
-    requestAnimationFrame(() => scrollPlaylistToIndex(insertIndex));
-    return;
-  }
-  const tanda = createPlaylistTandaForSlot(insertIndex, track);
-  ensureTandaDraft(tanda);
-  const rule = getRuleForSlot(insertIndex);
-  const mismatch = getStyleMismatchForTrack(insertIndex, track) ? "style" : undefined;
-  if (mismatch && rule && !options?.allowStyleMismatch) {
-    showAlertAction(
-      t("confirmPlaylistSequenceStyleOverride", {
-        rule: getSequenceLabel(rule),
-        tanda: getTandaSequenceLabel(tanda),
-      }),
-      t("allowOverride"),
-      () => {
-        appendTrackToPlaylist(track, {
-          allowStyleMismatch: true,
-          forcedIndex: insertIndex,
-        });
-      },
-    );
-    return;
-  }
-  if (mismatch) {
-    if (rule) {
-      setStatus(
-        t("statusPlaylistSequenceMismatch", {
-          rule: getSequenceLabel(rule),
-        }),
-      );
-    }
-  }
-  playlistItems[insertIndex] = { kind: "tanda", tandaId: tanda.id, mismatch };
-  normalizePlaylist();
-  trackCache.set(track.id, track);
-  activatePanelTab(playlistPanel, "playlist-tab");
-  playlistOpenTandaIndex = insertIndex;
-  openTandaInDesigner(tanda.id, tanda, "playlist-tab");
-  markPlaylistPulse(insertIndex);
-  if (targetIndex !== null) {
-    retainPlaylistTargetAtIndex(targetIndex);
+const playlistEditSurface = {
+  getItems: () => playlistItems,
+  setSlot: (index: number, item: PlaylistItem | null) => {
+    playlistItems[index] = item;
+  },
+  showPlaylistPanel: () => activatePanelTab(playlistPanel, "playlist-tab"),
+  retainAndCenterTarget: (index: number) => {
+    retainPlaylistTargetAtIndex(index);
     centerPlaylistTargetOnNextRender = true;
-  }
-  renderPlaylist();
-  requestAnimationFrame(() => scrollPlaylistToIndex(insertIndex));
+  },
 };
 
-const sendTrackToPlaylistTanda = (track: TrackRow) => {
-  normalizePlaylist();
-  const openIndex = getOpenPlaylistTandaIndex();
-  const insertIndex = openIndex ?? Math.max(0, playlistItems.length - 1);
-  appendTrackToPlaylist(track, { forcedIndex: insertIndex });
-  activateRightTab("playlist-tab");
-};
+const { appendTrackToPlaylist, sendTrackToPlaylistTanda } = createPlaylistTrackEdits({
+  ...playlistEditSurface,
+  get normalizePlaylist() { return normalizePlaylist; },
+  get getPlaylistTargetIndex() { return getPlaylistTargetIndex; },
+  get getPlaylistTrackTargetIndex() { return getPlaylistTrackTargetIndex; },
+  get getOpenPlaylistTandaIndex() { return getOpenPlaylistTandaIndex; },
+  get findFirstEmptyPlaylistSlot() { return findFirstEmptyPlaylistSlot; },
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get isPlaylistIndexLocked() { return isPlaylistIndexLocked; },
+  get clearPlaylistTarget() { return clearPlaylistTarget; },
+  get renderPlaylist() { return renderPlaylist; },
+  get markPlaylistPulse() { return markPlaylistPulse; },
+  get retainPlaylistTrackTargetAtIndex() { return retainPlaylistTrackTargetAtIndex; },
+  get scrollPlaylistToIndex() { return scrollPlaylistToIndex; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get availableStyles() { return availableStyles; },
+  get validateTandaForSlot() { return validateTandaForSlot; },
+  get showAlertAction() { return showAlertAction; },
+  get getSequenceLabel() { return getSequenceLabel; },
+  get getTandaSequenceLabel() { return getTandaSequenceLabel; },
+  get ensurePlaylistEditableTanda() { return ensurePlaylistEditableTanda; },
+  get clearPlaylistOpenTanda() { return clearPlaylistOpenTanda; },
+  get createPlaylistTandaForSlot() { return createPlaylistTandaForSlot; },
+  get ensureTandaDraft() { return ensureTandaDraft; },
+  get getRuleForSlot() { return getRuleForSlot; },
+  get getStyleMismatchForTrack() { return getStyleMismatchForTrack; },
+  get openTandaInDesigner() { return openTandaInDesigner; },
+  get activateRightTab() { return activateRightTab; },
+  cacheTrack: (track) => trackCache.set(track.id, track),
+  getCachedTrack: (id) => trackCache.get(id) ?? null,
+  setOpenTandaIndex: (index) => {
+    playlistOpenTandaIndex = index;
+  },
+});
 
 const getDefaultTandaSize = () => {
   const raw = localStorage.getItem("tanda-default-size");
@@ -11137,152 +5254,38 @@ const shuffleTracks = (tracks: TrackRow[]) => {
   return items;
 };
 
-const loadCortinaSets = async () => {
-  if (!window.tanda) {
-    return;
-  }
-  cortinaSets = await window.tanda.listCortinaSets();
-  cortinaTracksBySet.clear();
-  const setValue = getCortinaSet();
-  const options = ["", ...cortinaSets];
-  if (playlistCortinaSetSelect) {
-    playlistCortinaSetSelect.innerHTML = "";
-    options.forEach((name) => {
-      const option = document.createElement("option");
-      option.value = name;
-      if (!name) {
-        option.textContent = t("cortinaNone");
-      } else if (name === DEFAULT_CORTINA_SET_ID) {
-        option.textContent = t("cortinaDefaultSet");
-      } else {
-        option.textContent = name;
-      }
-      playlistCortinaSetSelect.appendChild(option);
-    });
-    playlistCortinaSetSelect.value = setValue;
-  }
-  if (cortinaModalSet) {
-    cortinaModalSet.innerHTML = "";
-    const modalOptions = [CORTINA_ANY_ID, ...cortinaSets];
-    modalOptions.forEach((name) => {
-      const option = document.createElement("option");
-      option.value = name;
-      if (name === CORTINA_ANY_ID) {
-        option.textContent = t("cortinaAny");
-      } else if (name === DEFAULT_CORTINA_SET_ID) {
-        option.textContent = t("cortinaDefaultSet");
-      } else {
-        option.textContent = name;
-      }
-      cortinaModalSet.appendChild(option);
-    });
-    cortinaModalSet.value = setValue || CORTINA_ANY_ID;
-  }
-};
-
-const loadCortinaTracks = async (setName: string) => {
-  if (!window.tanda) {
-    return [];
-  }
-  if (cortinaTracksBySet.has(setName)) {
-    return cortinaTracksBySet.get(setName) ?? [];
-  }
-  const tracks = await window.tanda.listCortinas(setName);
-  cortinaTracksBySet.set(setName, tracks);
-  tracks.forEach((track) => trackCache.set(track.id, track));
-  return tracks;
-};
-
-const resetCortinaQueue = async () => {
-  const setName = getCortinaSet();
-  if (!setName) {
-    cortinaQueue = [];
-    return;
-  }
-  const tracks = await loadCortinaTracks(setName);
-  if (tracks.length === 0) {
-    cortinaQueue = [];
-    return;
-  }
-  cortinaQueue = shuffleTracks(tracks);
-  if (lastCortinaId && cortinaQueue.length > 1 && cortinaQueue[0].id === lastCortinaId) {
-    cortinaQueue.push(cortinaQueue.shift()!);
-  }
-};
-
-const resetCortinaPreviewQueue = async () => {
-  const setName = getCortinaSet();
-  cortinaPreviewSet = setName;
-  if (!setName) {
-    cortinaPreviewQueue = [];
-    return;
-  }
-  const tracks = await loadCortinaTracks(setName);
-  if (tracks.length === 0) {
-    cortinaPreviewQueue = [];
-    return;
-  }
-  cortinaPreviewQueue = shuffleTracks(tracks);
-};
-
-const resetCortinaPlans = () => {
-  cortinaOverrideByIndex.clear();
-  cortinaPlannedByIndex.clear();
-  cortinaPreviewQueue = [];
-  cortinaPreviewSet = null;
-};
-
-let cortinaPlanLoading = false;
-let cortinaPlanPromise: Promise<void> | null = null;
-const ensureCortinaPlans = async (indices: number[]) => {
-  if (indices.length === 0) {
-    return;
-  }
-  if (cortinaPlanLoading && cortinaPlanPromise) {
-    await cortinaPlanPromise;
-  }
-  const setName = getCortinaSet();
-  if (!setName) {
-    return;
-  }
-  cortinaPlanLoading = true;
-  cortinaPlanPromise = (async () => {
-    try {
-      if (cortinaPreviewSet !== setName) {
-        cortinaPlannedByIndex.clear();
-        await resetCortinaPreviewQueue();
-      }
-      let assigned = false;
-      for (const index of indices) {
-        if (cortinaPlannedByIndex.has(index) || cortinaOverrideByIndex.has(index)) {
-          continue;
-        }
-        if (cortinaPreviewQueue.length === 0) {
-          await resetCortinaPreviewQueue();
-        }
-        if (cortinaOverrideByIndex.has(index)) continue;
-        const next = cortinaPreviewQueue.shift() ?? null;
-        if (!next) {
-          continue;
-        }
-        cortinaPlannedByIndex.set(index, next);
-        assigned = true;
-      }
-      if (assigned) {
-        renderPlaylist();
-      }
-    } finally {
-      cortinaPlanLoading = false;
-      cortinaPlanPromise = null;
-    }
-  })();
-  await cortinaPlanPromise;
-};
-
-const getEditableCortinaAutofillIndices = () => getCortinaRowIndices(playlistItems).filter(
-  (index) => playlistPlayback.status !== "playing" ||
-    (index > playlistPlayback.currentIndex && index > playlistPlayback.playedThroughIndex),
-);
+const {
+  loadCortinaSets,
+  loadCortinaTracks,
+  resetCortinaPlans,
+  ensureCortinaPlans,
+  resetCortinaQueue,
+  getEditableCortinaAutofillIndices,
+} = createCortinaPlanController({
+  get cortinaSets() { return cortinaSets; },
+  set cortinaSets(value) { cortinaSets = value; },
+  get cortinaTracksBySet() { return cortinaTracksBySet; },
+  get getCortinaSet() { return getCortinaSet; },
+  get playlistCortinaSetSelect() { return playlistCortinaSetSelect; },
+  get t() { return t; },
+  get DEFAULT_CORTINA_SET_ID() { return DEFAULT_CORTINA_SET_ID; },
+  get cortinaModalSet() { return cortinaModalSet; },
+  get CORTINA_ANY_ID() { return CORTINA_ANY_ID; },
+  get trackCache() { return trackCache; },
+  get cortinaQueue() { return cortinaQueue; },
+  set cortinaQueue(value) { cortinaQueue = value; },
+  get shuffleTracks() { return shuffleTracks; },
+  get lastCortinaId() { return lastCortinaId; },
+  get cortinaPreviewSet() { return cortinaPreviewSet; },
+  set cortinaPreviewSet(value) { cortinaPreviewSet = value; },
+  get cortinaPreviewQueue() { return cortinaPreviewQueue; },
+  set cortinaPreviewQueue(value) { cortinaPreviewQueue = value; },
+  get cortinaOverrideByIndex() { return cortinaOverrideByIndex; },
+  get cortinaPlannedByIndex() { return cortinaPlannedByIndex; },
+  get renderPlaylist() { return renderPlaylist; },
+  get playlistItems() { return playlistItems; },
+  get playlistPlayback() { return playlistPlayback; },
+});
 
 const cortinaPickerController = createCortinaPickerController({
   elements: {
@@ -11820,109 +5823,26 @@ const addTandaToClipboard = (tandaId: string) => {
   renderClipboard();
 };
 
-const addTandaToPlaylist = (tandaId: string, source?: TandaDraft | null) => {
-  if (source) {
-    ensureTandaDraft(source);
-  }
-  if (!tandaDrafts.some((item) => item.id === tandaId)) {
-    return;
-  }
-  const openIndex = getOpenPlaylistTandaIndex();
-  if (openIndex !== null) {
-    const openItem = playlistItems[openIndex];
-    if (openItem?.kind === "tanda") {
-      const openTanda = resolveTandaDraft(openItem.tandaId);
-      if (openTanda) {
-        finalizeTandaDraft(openTanda, "playlist-tab");
-      }
-    }
-    clearPlaylistOpenTanda();
-  }
-  normalizePlaylist();
-  const targetIndex = getPlaylistTargetIndex();
-  const insertIndex = resolveTandaPlaylistDestination(targetIndex, playlistItems);
-  if (insertIndex === playlistItems.length) {
-    playlistItems.push(null);
-  }
-  const placed = placeTandaInPlaylistSlot(tandaId, insertIndex);
-  if (placed && targetIndex !== null) {
-    retainPlaylistTargetAtIndex(targetIndex);
-    centerPlaylistTargetOnNextRender = true;
-  }
-};
-
-const placeTandaInPlaylistSlot = (
-  tandaId: string,
-  index: number,
-  options?: { allowStyleMismatch?: boolean; allowCountMismatch?: boolean },
-) => {
-  if (index < 0 || index >= playlistItems.length) {
-    return false;
-  }
-  if (isPlaylistIndexLocked(index)) {
-    setStatus(t("statusPlaylistLocked"));
-    return false;
-  }
-  const tanda = resolveTandaDraft(tandaId);
-  if (tanda) {
-    const validation = validateTandaForSlot(tanda, index);
-    if (!validation.ok && validation.rule) {
-      if (validation.reason === "count" && !options?.allowCountMismatch) {
-        showAlertAction(
-          t("confirmPlaylistSequenceOverride", {
-            rule: getSequenceLabel(validation.rule),
-            expected: validation.rule.count,
-            count: validation.trackCount ?? 0,
-          }),
-          t("allowOverride"),
-          () => {
-            placeTandaInPlaylistSlot(tandaId, index, {
-              ...options,
-              allowCountMismatch: true,
-            });
-          },
-        );
-        return false;
-      } else if (validation.reason === "style" && !options?.allowStyleMismatch) {
-        showAlertAction(
-          t("confirmPlaylistSequenceStyleOverride", {
-            rule: getSequenceLabel(validation.rule),
-            tanda: getTandaSequenceLabel(tanda),
-          }),
-          t("allowOverride"),
-          () => {
-            placeTandaInPlaylistSlot(tandaId, index, {
-              allowStyleMismatch: true,
-            });
-          },
-        );
-        return false;
-      } else if (!options?.allowStyleMismatch && !options?.allowCountMismatch) {
-        setStatus(
-          t("statusPlaylistSequenceMismatch", {
-            rule: getSequenceLabel(validation.rule),
-            tanda: getTandaSequenceLabel(tanda),
-          }),
-        );
-        return false;
-      }
-      if (validation.reason === "count") {
-        options = { ...options, allowCountMismatch: true };
-      }
-    }
-    const mismatch =
-      validation.reason === "style" && options?.allowStyleMismatch
-        ? "style"
-        : undefined;
-    playlistItems[index] = { kind: "tanda", tandaId, mismatch };
-    normalizePlaylist();
-    activatePanelTab(playlistPanel, "playlist-tab");
-    markPlaylistPulse(index);
-    renderPlaylist();
-    return true;
-  }
-  return false;
-};
+const { addTandaToPlaylist, placeTandaInPlaylistSlot } = createPlaylistTandaEdits({
+  ...playlistEditSurface,
+  get ensureTandaDraft() { return ensureTandaDraft; },
+  get getOpenPlaylistTandaIndex() { return getOpenPlaylistTandaIndex; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get finalizeTandaDraft() { return finalizeTandaDraft; },
+  get clearPlaylistOpenTanda() { return clearPlaylistOpenTanda; },
+  get normalizePlaylist() { return normalizePlaylist; },
+  get getPlaylistTargetIndex() { return getPlaylistTargetIndex; },
+  get isPlaylistIndexLocked() { return isPlaylistIndexLocked; },
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get validateTandaForSlot() { return validateTandaForSlot; },
+  get showAlertAction() { return showAlertAction; },
+  get getSequenceLabel() { return getSequenceLabel; },
+  get getTandaSequenceLabel() { return getTandaSequenceLabel; },
+  get markPlaylistPulse() { return markPlaylistPulse; },
+  get renderPlaylist() { return renderPlaylist; },
+  hasDesignerDraft: (id) => tandaDrafts.some((draft) => draft.id === id),
+});
 
 const removeClipboardTrack = (trackId: string) => {
   const collection = getActiveCollection();
@@ -12030,22 +5950,8 @@ const getLeastCollectionName = () => t("clipboardCollectionLeast");
 const getAvailableCollectionName = () => t("clipboardCollectionAvailable");
 const getUnstyledCollectionName = () => t("clipboardCollectionUnstyled");
 
-const isReadOnlyCollectionId = (id: string) =>
-  id === CLIPBOARD_NEW_ID ||
-  id === CLIPBOARD_TOP_ID ||
-  id === CLIPBOARD_LEAST_ID ||
-  id === CLIPBOARD_AVAILABLE_ID ||
-  id === CLIPBOARD_UNSTYLED_ID ||
-  id === CLIPBOARD_STYLE_REVIEW_ID;
-
-const isPinnedCollectionId = (id: string) =>
-  id === "general" ||
-  id === CLIPBOARD_NEW_ID ||
-  id === CLIPBOARD_TOP_ID ||
-  id === CLIPBOARD_LEAST_ID ||
-  id === CLIPBOARD_AVAILABLE_ID ||
-  id === CLIPBOARD_UNSTYLED_ID ||
-  id === CLIPBOARD_STYLE_REVIEW_ID;
+const isReadOnlyCollectionId = isReadOnlyClipboardCollection;
+const isPinnedCollectionId = isPinnedClipboardCollection;
 
 const defaultCollectionNames = () =>
   (Object.keys(translations) as LanguageKey[]).map(
@@ -12078,113 +5984,25 @@ const unstyledCollectionNames = () =>
   );
 
 
-const ensureDefaultCollection = () => {
-  const existing = clipboardCollections.find((item) => item.id === "general");
-  if (!existing) {
-    clipboardCollections.unshift({
-      id: "general",
-      name: getDefaultCollectionName(),
-      trackIds: [],
-      tandaIds: [],
-    });
-    return;
-  }
-  if (defaultCollectionNames().includes(existing.name)) {
-    existing.name = getDefaultCollectionName();
-  }
-};
+const ensureNamedClipboardCollection = (
+  id: string,
+  name: string,
+  knownNames: readonly string[],
+  afterId?: string | null,
+) => ensureClipboardCollection(clipboardCollections, { id, name, knownNames }, afterId);
 
-const ensureNewCollection = () => {
-  const existing = clipboardCollections.find((item) => item.id === CLIPBOARD_NEW_ID);
-  if (!existing) {
-    const generalIndex = clipboardCollections.findIndex((item) => item.id === "general");
-    const insertIndex = generalIndex >= 0 ? generalIndex + 1 : clipboardCollections.length;
-    clipboardCollections.splice(insertIndex, 0, {
-      id: CLIPBOARD_NEW_ID,
-      name: getNewCollectionName(),
-      trackIds: [],
-      tandaIds: [],
-    });
-    return;
-  }
-  if (newCollectionNames().includes(existing.name)) {
-    existing.name = getNewCollectionName();
-  }
-};
-
-const ensureTopCollection = () => {
-  const existing = clipboardCollections.find((item) => item.id === CLIPBOARD_TOP_ID);
-  if (!existing) {
-    const newIndex = clipboardCollections.findIndex((item) => item.id === CLIPBOARD_NEW_ID);
-    const insertIndex = newIndex >= 0 ? newIndex + 1 : clipboardCollections.length;
-    clipboardCollections.splice(insertIndex, 0, {
-      id: CLIPBOARD_TOP_ID,
-      name: getTopCollectionName(),
-      trackIds: [],
-      tandaIds: [],
-    });
-    return;
-  }
-  if (topCollectionNames().includes(existing.name)) {
-    existing.name = getTopCollectionName();
-  }
-};
-
-const ensureLeastCollection = () => {
-  const existing = clipboardCollections.find((item) => item.id === CLIPBOARD_LEAST_ID);
-  if (!existing) {
-    const topIndex = clipboardCollections.findIndex((item) => item.id === CLIPBOARD_TOP_ID);
-    const insertIndex = topIndex >= 0 ? topIndex + 1 : clipboardCollections.length;
-    clipboardCollections.splice(insertIndex, 0, {
-      id: CLIPBOARD_LEAST_ID,
-      name: getLeastCollectionName(),
-      trackIds: [],
-      tandaIds: [],
-    });
-    return;
-  }
-  if (leastCollectionNames().includes(existing.name)) {
-    existing.name = getLeastCollectionName();
-  }
-};
-
-const ensureAvailableCollection = () => {
-  const existing = clipboardCollections.find((item) => item.id === CLIPBOARD_AVAILABLE_ID);
-  if (!existing) {
-    const leastIndex = clipboardCollections.findIndex((item) => item.id === CLIPBOARD_LEAST_ID);
-    const insertIndex = leastIndex >= 0 ? leastIndex + 1 : clipboardCollections.length;
-    clipboardCollections.splice(insertIndex, 0, {
-      id: CLIPBOARD_AVAILABLE_ID,
-      name: getAvailableCollectionName(),
-      trackIds: [],
-      tandaIds: [],
-    });
-    return;
-  }
-  if (availableCollectionNames().includes(existing.name)) {
-    existing.name = getAvailableCollectionName();
-  }
-};
-
-const ensureUnstyledCollection = () => {
-  const existing = clipboardCollections.find((item) => item.id === CLIPBOARD_UNSTYLED_ID);
-  if (!existing) {
-    const availableIndex = clipboardCollections.findIndex(
-      (item) => item.id === CLIPBOARD_AVAILABLE_ID,
-    );
-    const insertIndex = availableIndex >= 0 ? availableIndex + 1 : clipboardCollections.length;
-    clipboardCollections.splice(insertIndex, 0, {
-      id: CLIPBOARD_UNSTYLED_ID,
-      name: getUnstyledCollectionName(),
-      trackIds: [],
-      tandaIds: [],
-    });
-    return;
-  }
-  if (unstyledCollectionNames().includes(existing.name)) {
-    existing.name = getUnstyledCollectionName();
-  }
-};
+const ensureDefaultCollection = () =>
+  ensureNamedClipboardCollection("general", getDefaultCollectionName(), defaultCollectionNames(), null);
+const ensureNewCollection = () =>
+  ensureNamedClipboardCollection(CLIPBOARD_NEW_ID, getNewCollectionName(), newCollectionNames(), "general");
+const ensureTopCollection = () =>
+  ensureNamedClipboardCollection(CLIPBOARD_TOP_ID, getTopCollectionName(), topCollectionNames(), CLIPBOARD_NEW_ID);
+const ensureLeastCollection = () =>
+  ensureNamedClipboardCollection(CLIPBOARD_LEAST_ID, getLeastCollectionName(), leastCollectionNames(), CLIPBOARD_TOP_ID);
+const ensureAvailableCollection = () =>
+  ensureNamedClipboardCollection(CLIPBOARD_AVAILABLE_ID, getAvailableCollectionName(), availableCollectionNames(), CLIPBOARD_LEAST_ID);
+const ensureUnstyledCollection = () =>
+  ensureNamedClipboardCollection(CLIPBOARD_UNSTYLED_ID, getUnstyledCollectionName(), unstyledCollectionNames(), CLIPBOARD_AVAILABLE_ID);
 
 const refreshUnstyledCollection = async () => {
   if (!window.tanda) return;
@@ -12444,245 +6262,69 @@ const getVisibleCollectionIds = () => {
   return Array.from(ids);
 };
 
-const renderClipboardCollections = () => {
-  if (!clipboardCollectionsTabs || !clipboardCollectionsInclude) {
-    return;
-  }
-  clipboardCollectionsTabs.innerHTML = "";
-  clipboardCollectionsInclude.innerHTML = "";
-  clipboardCollections.forEach((collection) => {
-    if (collection.id === CLIPBOARD_STYLE_REVIEW_ID && styleReviewTrackIds.length === 0) return;
-    const button = document.createElement("button");
-    button.textContent = collection.name;
-    button.classList.toggle(
-      "active",
-      collection.id === activeClipboardCollectionId,
-    );
-    button.dataset.collectionId = collection.id;
-    button.draggable = !isPinnedCollectionId(collection.id);
-    button.addEventListener("click", () => {
-      if (collection.id === CLIPBOARD_UNSTYLED_ID && selectedStyles.length > 0) {
-        selectedStyles = [];
-        void loadStyles();
-      }
-      if (collection.id === CLIPBOARD_STYLE_REVIEW_ID) {
-        selectedStyles = [];
-        setClipboardFilterTextState("");
-        if (clipboardFilterInput) clipboardFilterInput.value = "";
-        void loadStyles();
-      }
-      activeClipboardCollectionId = collection.id;
-      includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-        (id) => id !== collection.id,
-      );
-      saveClipboardCollections();
-      renderClipboardCollections();
-      renderClipboard();
-    });
-    button.addEventListener("dragstart", (event) => {
-      if (isPinnedCollectionId(collection.id) || !event.dataTransfer) {
-        return;
-      }
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData(
-        "application/x-tanda-collection",
-        collection.id,
-      );
-      event.dataTransfer.setData("text/plain", collection.name);
-    });
-    button.addEventListener("dragover", (event) => {
-      if (isReadOnlyCollectionId(collection.id)) {
-        return;
-      }
-      if (
-        event.dataTransfer?.types.includes("application/x-tanda-track") ||
-        (collection.id !== "general" &&
-          event.dataTransfer?.types.includes("application/x-tanda-collection"))
-      ) {
-        event.preventDefault();
-      }
-    });
-    button.addEventListener("drop", (event) => {
-      event.preventDefault();
-      if (
-        event.dataTransfer?.types.includes("application/x-tanda-track")
-      ) {
-        if (isReadOnlyCollectionId(collection.id)) {
-          return;
-        }
-        const payload =
-          event.dataTransfer.getData("application/x-tanda-track") ?? "";
-        if (!payload) {
-          return;
-        }
-        let data: { trackId?: string; context?: string } = {};
-        try {
-          data = JSON.parse(payload) as { trackId?: string; context?: string };
-        } catch {
-          data = {};
-        }
-        if (!data.trackId || data.context !== "clipboard") {
-          return;
-        }
-        clipboardCollections = moveTrackToCollection(
-          clipboardCollections,
-          data.trackId,
-          collection.id,
-          [CLIPBOARD_NEW_ID],
-        );
-        activeClipboardCollectionId = collection.id;
-        includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-          (id) => id !== collection.id,
-        );
-        saveClipboardCollections();
-        renderClipboardCollections();
-        renderClipboard();
-        return;
-      }
-      if (isPinnedCollectionId(collection.id)) {
-        return;
-      }
-      const fromId =
-        event.dataTransfer?.getData("application/x-tanda-collection") ?? "";
-      if (!fromId || fromId === collection.id) {
-        return;
-      }
-      const reordered = reorderClipboardCollections(
-        clipboardCollections,
-        fromId,
-        collection.id,
-        ["general", ...READ_ONLY_CLIPBOARD_COLLECTION_IDS],
-      );
-      if (reordered === clipboardCollections) {
-        return;
-      }
-      clipboardCollections = reordered;
-      saveClipboardCollections();
-      renderClipboardCollections();
-    });
-    clipboardCollectionsTabs.appendChild(button);
-  });
-
-  clipboardCollections.forEach((collection) => {
-    if (collection.id === activeClipboardCollectionId) {
-      return;
+const clipboardCollectionsController = createClipboardCollectionsController({
+  tabs: clipboardCollectionsTabs,
+  include: clipboardCollectionsInclude,
+  getState: () => ({
+    collections: clipboardCollections,
+    activeId: activeClipboardCollectionId,
+    includedIds: includedClipboardCollectionIds,
+  }),
+  setState: (state) => {
+    clipboardCollections = state.collections;
+    activeClipboardCollectionId = state.activeId;
+    includedClipboardCollectionIds = state.includedIds;
+  },
+  styleReviewTrackCount: () => styleReviewTrackIds.length,
+  onActivate: (collectionId) => {
+    if (collectionId === CLIPBOARD_UNSTYLED_ID && selectedStyles.length > 0) {
+      selectedStyles = [];
+      void loadStyles();
     }
-    const label = document.createElement("label");
-    label.className = "collection-chip";
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = includedClipboardCollectionIds.includes(collection.id);
-    checkbox.addEventListener("change", () => {
-      if (checkbox.checked) {
-        includedClipboardCollectionIds = Array.from(
-          new Set([...includedClipboardCollectionIds, collection.id]),
-        );
-      } else {
-        includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-          (id) => id !== collection.id,
-        );
-      }
-      saveClipboardCollections();
-      renderClipboard();
-      renderClipboardCollections();
-    });
-    const span = document.createElement("span");
-    span.textContent = collection.name;
-    label.append(checkbox, span);
-    clipboardCollectionsInclude.appendChild(label);
-  });
-};
+    if (collectionId === CLIPBOARD_STYLE_REVIEW_ID) {
+      selectedStyles = [];
+      setClipboardFilterTextState("");
+      if (clipboardFilterInput) clipboardFilterInput.value = "";
+      void loadStyles();
+    }
+    activeClipboardCollectionId = collectionId;
+    includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
+      (id) => id !== collectionId,
+    );
+    saveClipboardCollections();
+    renderClipboardCollections();
+    void renderClipboard();
+  },
+  onChange: () => {
+    void renderClipboard();
+  },
+  onPersist: saveClipboardCollections,
+});
 
-const rebuildOrchestraAliasIndex = () => {
+const renderClipboardCollections = () => clipboardCollectionsController.render();
+const orchestraRegistryController = createOrchestraRegistryController({
+  storage: localStorage,
+  storageKey: ORCHESTRA_REGISTRY_KEY,
+  list: orchestraListEl,
+  t,
+  getRegistry: () => orchestraRegistry,
+  setRegistry: (registry) => {
+    orchestraRegistry = registry;
+  },
+  getFilter: () => orchestraFilterText,
+  onSave: () => {
+    orchestraAliasIndex = buildOrchestraAliasIndex(orchestraRegistry);
+    invalidateSmartCollectionsCache();
+    void renderClipboard();
+  },
+});
+
+const saveOrchestraRegistry = () => orchestraRegistryController.save();
+const loadOrchestraRegistry = () => {
+  orchestraRegistryController.load();
   orchestraAliasIndex = buildOrchestraAliasIndex(orchestraRegistry);
 };
-
-const saveOrchestraRegistry = () => {
-  localStorage.setItem(ORCHESTRA_REGISTRY_KEY, JSON.stringify(orchestraRegistry));
-  rebuildOrchestraAliasIndex();
-  invalidateSmartCollectionsCache();
-  void renderClipboard();
-};
-
-const loadOrchestraRegistry = () => {
-  const raw = localStorage.getItem(ORCHESTRA_REGISTRY_KEY);
-  if (!raw) {
-    orchestraRegistry = convertSeedToRegistry(ORCHESTRA_SEED_DATA);
-    localStorage.setItem(ORCHESTRA_REGISTRY_KEY, JSON.stringify(orchestraRegistry));
-    rebuildOrchestraAliasIndex();
-    return;
-  }
-  try {
-    const parsed = JSON.parse(raw) as OrchestraRegistryEntry[];
-    orchestraRegistry = Array.isArray(parsed)
-      ? parsed
-          .filter((entry) => entry && typeof entry.canonical === "string")
-          .map((entry) => normalizeRegistryEntry(entry))
-      : convertSeedToRegistry(ORCHESTRA_SEED_DATA);
-  } catch {
-    orchestraRegistry = convertSeedToRegistry(ORCHESTRA_SEED_DATA);
-  }
-  rebuildOrchestraAliasIndex();
-};
-
-const renderOrchestraRegistry = () => {
-  if (!orchestraListEl) {
-    return;
-  }
-  orchestraListEl.innerHTML = "";
-  const normalizedFilter = orchestraFilterText.trim().toLowerCase();
-  const visible = orchestraRegistry.filter((entry) => {
-    if (!normalizedFilter) {
-      return true;
-    }
-    const haystack = [entry.canonical, ...entry.aliases, ...entry.related]
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(normalizedFilter);
-  });
-  visible.forEach((entry) => {
-    const row = document.createElement("div");
-    row.className = "orchestra-row";
-    const canonical = document.createElement("input");
-    canonical.type = "text";
-    canonical.value = entry.canonical;
-    canonical.placeholder = t("orchestraCanonicalLabel");
-    canonical.addEventListener("change", () => {
-      entry.canonical = canonical.value.trim();
-    });
-    const aliases = document.createElement("textarea");
-    aliases.rows = 2;
-    aliases.value = entry.aliases.join(", ");
-    aliases.placeholder = t("orchestraAliasesLabel");
-    aliases.addEventListener("change", () => {
-      entry.aliases = aliases.value
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
-    });
-    const related = document.createElement("input");
-    related.type = "text";
-    related.value = entry.related.join(", ");
-    related.placeholder = t("orchestraRelatedLabel");
-    related.addEventListener("change", () => {
-      entry.related = related.value
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
-    });
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = t("orchestraDelete");
-    remove.addEventListener("click", () => {
-      orchestraRegistry = orchestraRegistry.filter((item) => item.id !== entry.id);
-      saveOrchestraRegistry();
-      renderOrchestraRegistry();
-    });
-    row.append(canonical, aliases, related, remove);
-    orchestraListEl.appendChild(row);
-  });
-};
-
+const renderOrchestraRegistry = () => orchestraRegistryController.render();
 const getSettingsDiagnosticsController = () => {
   if (settingsDiagnosticsController) {
     return settingsDiagnosticsController;
@@ -12846,277 +6488,43 @@ const showAlertAction = (
   });
 };
 
-const getDefaultStyleNames = () => [
-  t("defaultStyleTango"),
-  t("defaultStyleWaltz"),
-  t("defaultStyleMilonga"),
-  t("defaultStyleOther"),
-].map((style) => style.trim()).filter(Boolean);
-
-const normalizeStyleList = (styles: string[]) =>
-  styles
-    .map((style) => normalizeStyleName(style))
-    .filter(Boolean)
-    .sort();
-
-const toBaseStyleFilters = (styles: string[]) =>
-  Array.from(
-    new Set(
-      styles
-        .map((style) => splitStyleLabel(style).base || normalizeStyleName(style))
-        .filter(Boolean),
-    ),
-  );
-
-const canonicalizeStyleForMatching = (style: string) => {
-  const normalized = normalizeStyleName(style);
-  if (!normalized) {
-    return "";
-  }
-  return normalized
-    .split(/\s+/)
-    .map((token) => token.trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b))
-    .join(" ");
-};
-
-const styleListsMatch = (left: string[], right: string[]) => {
-  const normalizedLeft = normalizeStyleList(left);
-  const normalizedRight = normalizeStyleList(right);
-  if (normalizedLeft.length !== normalizedRight.length) {
-    return false;
-  }
-  return normalizedLeft.every((value, index) => value === normalizedRight[index]);
-};
-
-const ensureDefaultStyles = async (mode: "init" | "language") => {
-  if (!window.tanda) {
-    return;
-  }
-  const currentStyles = await window.tanda.listStyles();
-  const defaults = getDefaultStyleNames();
-  if (defaults.length === 0) {
-    return;
-  }
-  const storedDefaultsRaw = localStorage.getItem(DEFAULT_STYLE_NAMES_KEY);
-  const storedDefaults = storedDefaultsRaw
-    ? (JSON.parse(storedDefaultsRaw) as string[])
-    : [];
-  if (currentStyles.length === 0) {
-    for (const style of defaults) {
-      await window.tanda.addStyle(style);
-    }
-    localStorage.setItem(DEFAULT_STYLE_NAMES_KEY, JSON.stringify(defaults));
-    localStorage.setItem(DEFAULT_STYLE_LANG_KEY, getLanguage());
-    return;
-  }
-  if (mode === "language") {
-    if (storedDefaults.length === 0) {
-      return;
-    }
-    if (!styleListsMatch(currentStyles, storedDefaults)) {
-      return;
-    }
-    const result = await window.tanda.replaceDefaultStyles({
-      oldStyles: storedDefaults,
-      newStyles: defaults,
-    });
-    if (result?.ok) {
-      localStorage.setItem(DEFAULT_STYLE_NAMES_KEY, JSON.stringify(defaults));
-      localStorage.setItem(DEFAULT_STYLE_LANG_KEY, getLanguage());
-    }
-  }
-};
-
-const loadStyles = async () => {
-  if (!window.tanda || !styleOptions) {
-    return;
-  }
-  let styles = await window.tanda.listStyles();
-  if (styles.length === 0) {
-    await ensureDefaultStyles("init");
-    styles = await window.tanda.listStyles();
-  }
-  availableStyles = styles;
-  styleDefinitions = await window.tanda.listStyleDefinitions();
-  styleFamilies = getStyleFamilies();
-  if (styleFamilies.length === 0) {
-    const derived = deriveFamiliesFromStyles(availableStyles);
-    if (derived.length > 0) {
-      styleFamilies = derived;
-      localStorage.setItem(STYLE_FAMILIES_KEY, serializeStyleFamilies(styleFamilies));
-    } else {
-      styleFamilies = parseStyleFamilies(DEFAULT_STYLE_FAMILIES);
-      localStorage.setItem(STYLE_FAMILIES_KEY, DEFAULT_STYLE_FAMILIES);
-    }
-  }
-  const desiredStyles = new Set(
-    Object.values(styleFamilyMapFromFamilies(styleFamilies)).flat().map((style) =>
-      normalizeStyleName(style),
-    ),
-  );
-  const existingStyles = new Set(availableStyles.map((style) => normalizeStyleName(style)));
-  const missingStyles = Array.from(desiredStyles).filter((style) => !existingStyles.has(style));
-  if (missingStyles.length > 0) {
-    for (const style of missingStyles) {
-      await window.tanda.addStyle(style);
-    }
-    availableStyles = await window.tanda.listStyles();
-    styleDefinitions = await window.tanda.listStyleDefinitions();
-  }
-  familyStyleIndex = buildFamilyStyleIndex(availableStyles);
-  closeStyleVariantMenu();
-  styleOptions.innerHTML = "";
-  const allButton = document.createElement("button");
-  allButton.textContent = t("styleAll");
-  allButton.classList.toggle(
-    "active",
-    selectedStyles.length === 0,
-  );
-  allButton.addEventListener("click", () => {
-    selectedStyles = [];
-    loadStyles();
-    refreshSearch();
-    renderClipboard();
-  });
-  styleOptions.appendChild(allButton);
-  getBaseStyles().forEach((style) => {
-    const button = document.createElement("button");
-    const selectedVariantStyle = selectedStyles.reduce<string | null>((found, selectedStyle) => {
-      if (found) {
-        return found;
-      }
-      const parts = splitStyleLabel(selectedStyle);
-      return parts.base === style && parts.variant ? selectedStyle : null;
-    }, null);
-    button.textContent = selectedVariantStyle
-      ? formatStylePillLabel(selectedVariantStyle, styleFamilies)
-      : style;
-    button.classList.toggle(
-      "active",
-      selectedStyles.includes(style) ||
-        selectedStyles.some((selected) => splitStyleLabel(selected).base === style),
-    );
-    let longPressTimer: number | null = null;
-    const clearLongPress = () => {
-      if (longPressTimer !== null) {
-        window.clearTimeout(longPressTimer);
-        longPressTimer = null;
-      }
-    };
-    button.addEventListener("click", () => {
-      if (button.dataset.longPressHandled === "1") {
-        button.dataset.longPressHandled = "0";
-        return;
-      }
-      const hasBase = selectedStyles.some(
-        (value) => splitStyleLabel(value).base === style || value === style,
-      );
-      if (hasBase) {
-        selectedStyles = selectedStyles.filter(
-          (value) => splitStyleLabel(value).base !== style && value !== style,
-        );
-      } else {
-        selectedStyles = [...selectedStyles, style];
-      }
-      loadStyles();
-      refreshSearch();
-      renderClipboard();
-    });
-    button.addEventListener("contextmenu", (event) => {
-      event.preventDefault();
-      const family = styleFamilies.find((item) => item.base === style);
-      if (!family || family.variants.length === 0) {
-        return;
-      }
-      clearLongPress();
-      openStyleVariantMenu(event.clientX, event.clientY, style, family);
-    });
-    button.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) {
-        return;
-      }
-      const family = styleFamilies.find((item) => item.base === style);
-      if (!family || family.variants.length === 0) {
-        return;
-      }
-      clearLongPress();
-      longPressTimer = window.setTimeout(() => {
-        longPressTimer = null;
-        const rect = button.getBoundingClientRect();
-        button.dataset.longPressHandled = "1";
-        openStyleVariantMenu(
-          rect.left + Math.min(rect.width - 8, 24),
-          rect.bottom + 4,
-          style,
-          family,
-        );
-      }, STYLE_VARIANT_LONG_PRESS_MS);
-    });
-    button.addEventListener("mouseup", clearLongPress);
-    button.addEventListener("mouseleave", clearLongPress);
-    button.addEventListener("touchstart", () => {
-      const family = styleFamilies.find((item) => item.base === style);
-      if (!family || family.variants.length === 0) {
-        return;
-      }
-      clearLongPress();
-      longPressTimer = window.setTimeout(() => {
-        longPressTimer = null;
-        const rect = button.getBoundingClientRect();
-        button.dataset.longPressHandled = "1";
-        openStyleVariantMenu(
-          rect.left + Math.min(rect.width - 8, 24),
-          rect.bottom + 4,
-          style,
-          family,
-        );
-      }, STYLE_VARIANT_LONG_PRESS_MS);
-    });
-    button.addEventListener("touchend", clearLongPress);
-    button.addEventListener("touchcancel", clearLongPress);
-    styleOptions.appendChild(button);
-  });
-  renderStyleFamilyList();
-  renderLegacyStyleMappingTable();
-  if (trackEditorDraft.track) {
-    trackEditorDraft.refreshStyleOptions();
-  }
-};
-
-let searchTimer: number | undefined;
-
-const getActiveStyleFilter = () => {
-  return selectedStyles;
-};
-
-const getExpandedStyleFilter = () => {
-  const active = getActiveStyleFilter();
-  const baseStyles = active.filter((style) => !splitStyleLabel(style).variant);
-  const explicitVariants = active
-    .filter((style) => splitStyleLabel(style).variant)
-    .map((style) => normalizeStyleName(style))
-    .filter(Boolean);
-  return Array.from(
-    new Set([
-      ...expandStyleFilters(baseStyles, familyStyleIndex),
-      ...explicitVariants,
-    ]),
-  );
-};
-
-const styleMatchesFilter = (style: string, filters: string[]) => {
-  const normalized = normalizeStyleName(style);
-  if (!normalized) {
-    return false;
-  }
-  if (filters.includes(normalized)) {
-    return true;
-  }
-  const { base } = splitStyleLabel(normalized);
-  return base ? filters.includes(base) : false;
-};
+const {
+  toBaseStyleFilters,
+  loadStyles,
+  canonicalizeStyleForMatching,
+  getExpandedStyleFilter,
+  getActiveStyleFilter,
+  styleMatchesFilter,
+  ensureDefaultStyles,
+} = createStylesCatalogController({
+  get t() { return t; },
+  get DEFAULT_STYLE_NAMES_KEY() { return DEFAULT_STYLE_NAMES_KEY; },
+  get DEFAULT_STYLE_LANG_KEY() { return DEFAULT_STYLE_LANG_KEY; },
+  get getLanguage() { return getLanguage; },
+  get styleOptions() { return styleOptions; },
+  get availableStyles() { return availableStyles; },
+  set availableStyles(value) { availableStyles = value; },
+  get styleDefinitions() { return styleDefinitions; },
+  set styleDefinitions(value) { styleDefinitions = value; },
+  get styleFamilies() { return styleFamilies; },
+  set styleFamilies(value) { styleFamilies = value; },
+  get getStyleFamilies() { return getStyleFamilies; },
+  get STYLE_FAMILIES_KEY() { return STYLE_FAMILIES_KEY; },
+  get DEFAULT_STYLE_FAMILIES() { return DEFAULT_STYLE_FAMILIES; },
+  get familyStyleIndex() { return familyStyleIndex; },
+  set familyStyleIndex(value) { familyStyleIndex = value; },
+  get closeStyleVariantMenu() { return closeStyleVariantMenu; },
+  get selectedStyles() { return selectedStyles; },
+  set selectedStyles(value) { selectedStyles = value; },
+  get refreshSearch() { return refreshSearch; },
+  get renderClipboard() { return renderClipboard; },
+  get getBaseStyles() { return getBaseStyles; },
+  get openStyleVariantMenu() { return openStyleVariantMenu; },
+  get STYLE_VARIANT_LONG_PRESS_MS() { return STYLE_VARIANT_LONG_PRESS_MS; },
+  get renderStyleFamilyList() { return renderStyleFamilyList; },
+  get renderLegacyStyleMappingTable() { return renderLegacyStyleMappingTable; },
+  get trackEditorDraft() { return trackEditorDraft; },
+});
 
 const getSearchParams = () => {
   const config = getSearchConfig();
@@ -13221,173 +6629,32 @@ const handleSearchScroll = async () => {
   await getSearchController().handleSearchScroll();
 };
 
-const parseDragData = (event: DragEvent) => {
-  if (!event.dataTransfer) {
-    return null;
-  }
-  const raw = event.dataTransfer.getData("application/x-tanda-track");
-  if (!raw) {
-    return null;
-  }
-  try {
-    return JSON.parse(raw) as {
-      trackId: string;
-      context: "search" | "clipboard" | "playlist";
-      index?: string;
-    };
-  } catch {
-    return null;
-  }
-};
+const { handleDropToTanda, handleDropToPlaylist, handleDropToClipboard } = createLibraryDropController({
+  get resolveTrackById() { return resolveTrackById; },
+  get isPlaylistIndexLocked() { return isPlaylistIndexLocked; },
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get playlistItems() { return playlistItems; },
+  get normalizePlaylist() { return normalizePlaylist; },
+  get renderPlaylist() { return renderPlaylist; },
+  get addTrackToClipboard() { return addTrackToClipboard; },
+  get activatePanelTab() { return activatePanelTab; },
+  get clipPanel() { return clipPanel; },
+  get appendTrackToPlaylist() { return appendTrackToPlaylist; },
+  get playlistPanel() { return playlistPanel; },
+  get removeClipboardTrack() { return removeClipboardTrack; },
+  get renderClipboard() { return renderClipboard; },
+  get markPlaylistPulse() { return markPlaylistPulse; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get createPlaceholderTanda() { return createPlaceholderTanda; },
+  get clipboardTandas() { return clipboardTandas; },
+  set clipboardTandas(value) { clipboardTandas = value; },
+  get selectedTandaId() { return selectedTandaId; },
+  get tandaDrafts() { return tandaDrafts; },
+  get addTrackToTanda() { return addTrackToTanda; },
+});
 
-const handleDropToClipboard = (event: DragEvent) => {
-  event.preventDefault();
-  event.stopPropagation();
-  const payload = parseDragData(event);
-  if (!payload) {
-    return;
-  }
-  const track = resolveTrackById(payload.trackId);
-  if (!track) {
-    return;
-  }
-  if (payload.context === "playlist" && payload.index) {
-    const sourceIndex = Number.parseInt(payload.index, 10);
-    if (!Number.isNaN(sourceIndex) && isPlaylistIndexLocked(sourceIndex)) {
-      setStatus(t("statusPlaylistLocked"));
-      return;
-    }
-    if (!Number.isNaN(sourceIndex) && playlistItems[sourceIndex]) {
-      playlistItems[sourceIndex] = null;
-      normalizePlaylist();
-      renderPlaylist();
-    }
-  }
-  if (payload.context === "clipboard") {
-    return;
-  }
-  addTrackToClipboard(track);
-  activatePanelTab(clipPanel, "clip-tracks");
-};
-
-const handleDropToPlaylist = (event: DragEvent) => {
-  event.preventDefault();
-  event.stopPropagation();
-  const payload = parseDragData(event);
-  if (!payload) {
-    return;
-  }
-  const track = resolveTrackById(payload.trackId);
-  if (!track) {
-    return;
-  }
-  const targetRow = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-    ".list-row",
-  );
-  const targetIndex = targetRow?.dataset.index
-    ? Number.parseInt(targetRow.dataset.index, 10)
-    : null;
-  const sourceIndex =
-    payload.context === "playlist" && payload.index
-      ? Number.parseInt(payload.index, 10)
-      : null;
-
-  if (Number.isFinite(targetIndex) && targetIndex !== null) {
-    if (isPlaylistIndexLocked(targetIndex)) {
-      setStatus(t("statusPlaylistLocked"));
-      return;
-    }
-  }
-  if (Number.isFinite(sourceIndex) && sourceIndex !== null) {
-    if (isPlaylistIndexLocked(sourceIndex)) {
-      setStatus(t("statusPlaylistLocked"));
-      return;
-    }
-  }
-
-  if (targetIndex === null || Number.isNaN(targetIndex)) {
-    appendTrackToPlaylist(track);
-    activatePanelTab(playlistPanel, "playlist-tab");
-    if (payload.context === "clipboard") {
-      removeClipboardTrack(payload.trackId);
-      renderClipboard();
-    } else if (
-      payload.context === "playlist" &&
-      sourceIndex !== null &&
-      !Number.isNaN(sourceIndex)
-    ) {
-      if (playlistItems[sourceIndex]) {
-        playlistItems[sourceIndex] = null;
-      }
-    }
-    normalizePlaylist();
-    renderPlaylist();
-    return;
-  }
-
-  const replaced = playlistItems[targetIndex];
-  playlistItems[targetIndex] = { kind: "track", track };
-  markPlaylistPulse(targetIndex);
-
-  if (payload.context === "playlist" && sourceIndex !== null) {
-    if (!Number.isNaN(sourceIndex) && sourceIndex !== targetIndex) {
-      playlistItems[sourceIndex] = replaced ?? null;
-    }
-  } else if (payload.context === "clipboard") {
-    removeClipboardTrack(payload.trackId);
-    if (replaced?.kind === "track") {
-      addTrackToClipboard(replaced.track);
-    } else if (replaced?.kind === "tanda") {
-      const tanda =
-        resolveTandaDraft(replaced.tandaId) ??
-        createPlaceholderTanda(replaced.tandaId);
-      clipboardTandas = [...clipboardTandas, cloneTanda(tanda)];
-      renderClipboard();
-    }
-  } else if (payload.context === "search" && replaced?.kind === "track") {
-    addTrackToClipboard(replaced.track);
-  } else if (payload.context === "search" && replaced?.kind === "tanda") {
-    const tanda =
-      resolveTandaDraft(replaced.tandaId) ??
-      createPlaceholderTanda(replaced.tandaId);
-    clipboardTandas = [...clipboardTandas, cloneTanda(tanda)];
-    renderClipboard();
-  }
-
-  normalizePlaylist();
-  activatePanelTab(playlistPanel, "playlist-tab");
-  renderPlaylist();
-  renderClipboard();
-};
-
-const handleDropToTanda = (event: DragEvent) => {
-  event.preventDefault();
-  event.stopPropagation();
-  const payload = parseDragData(event);
-  if (!payload) {
-    return;
-  }
-  const track = resolveTrackById(payload.trackId);
-  if (!track) {
-    return;
-  }
-  const directTarget = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-    ".tanda-card",
-  );
-  const pointTarget = document
-    .elementFromPoint(event.clientX, event.clientY)
-    ?.closest<HTMLElement>(".tanda-card");
-  const fallbackId = selectedTandaId ?? tandaDrafts[0]?.id ?? null;
-  const targetTandaId =
-    directTarget?.dataset.tandaId ??
-    pointTarget?.dataset.tandaId ??
-    fallbackId;
-  const added = addTrackToTanda(targetTandaId ?? null, track);
-  if (!added) {
-    setStatus(t("statusNoTandaSelected"));
-  }
-};
-
+let searchTimer: number | undefined;
 const scheduleSearch = () => {
   if (searchTimer) {
     window.clearTimeout(searchTimer);
@@ -13458,389 +6725,89 @@ const updateSearchTabVisibility = () => {
   }
 };
 
-const mountLibraryWorkflowPanels = () => {
-  if (libraryWorkflowPanelsMounted) {
-    return;
-  }
-  libraryWorkflowPanels.get("roots")?.appendChild(libraryRootsSection ?? document.createElement("div"));
-  const legacyStylesPanel = libraryWorkflowPanels.get("legacy-styles");
-  if (legacyStylesPanel) {
-    if (styleFamiliesSection) {
-      libraryWorkflowPanels.get("styles")?.appendChild(styleFamiliesSection);
-    }
-    if (legacyStyleReviewSection) {
-      legacyStylesPanel.appendChild(legacyStyleReviewSection);
-    }
-  }
-  libraryWorkflowPanels
-    .get("legacy-import")
-    ?.appendChild(libraryLegacyImportSection ?? document.createElement("div"));
-  const analysisPanel = libraryWorkflowPanels.get("analysis");
-  if (analysisPanel) {
-    if (libraryStartupFlowSection) {
-      analysisPanel.appendChild(libraryStartupFlowSection);
-    }
-    if (libraryScanSection) {
-      analysisPanel.appendChild(libraryScanSection);
-    }
-  }
-  libraryWorkflowPanels
-    .get("verify")
-    ?.appendChild(libraryVerifySection ?? document.createElement("div"));
-  libraryWorkflowPanelsMounted = true;
-};
-
-const loadLegacyStylesForDisplay = async () => {
-  if (!window.tanda || !legacyImportRootPath || !legacyStylesResult) {
-    return;
-  }
-  legacyStylesResult.textContent = t("legacyStylesLoading");
-  const result = await window.tanda.listLegacyStyles(legacyImportRootPath);
-  if (!result.ok) {
-    legacyStylesResult.textContent = t("legacyStylesUnavailable");
-    legacyStyleRows = [];
-    renderLegacyStyleMappingTable();
-    return;
-  }
-  if (result.styles.length === 0) {
-    legacyStylesResult.textContent = t("legacyStylesNoneFound");
-    legacyStyleRows = [];
-    renderLegacyStyleMappingTable();
-    return;
-  }
-  await refreshLegacyStyleRows();
-};
-
-const renderLibraryWorkflow = () => {
-  if (!libraryWorkflowGuidance || !libraryWorkflowDetail || libraryWorkflowSteps.length === 0) {
-    return;
-  }
-  mountLibraryWorkflowPanels();
-  const state = {
-    hasMusicRoot: libraryWorkflowRoots.some((root) => root.kind === "music"),
-    hasCortinaRoot: libraryWorkflowRoots.some((root) => root.kind === "cortina"),
-    stylesDefined: localStorage.getItem("tanda-styles-defined") === "1" || libraryWorkflowAnalysisCompleted || libraryWorkflowLegacyImported,
-    legacyDetected: Boolean(legacyImportRootPath),
-    legacyStylesReviewed: libraryWorkflowLegacyStylesReviewed,
-    legacyImported: libraryWorkflowLegacyImported,
-    analysisCompleted: libraryWorkflowAnalysisCompleted,
-    readiness: libraryWorkflowReadiness,
-  };
-  libraryWorkflowExpandedStep = resolveLibraryWorkflowExpandedStep(
-    state,
-    libraryWorkflowExpandedStep,
-    libraryWorkflowInitialExpansionApplied,
-  );
-  libraryWorkflowInitialExpansionApplied = true;
-  const workflow = deriveLibraryWorkflow(state);
-  libraryWorkflowSteps.forEach((stepEl) => {
-    stepEl.classList.toggle("hidden", !state.legacyDetected && (stepEl.dataset.step === "legacy-styles" || stepEl.dataset.step === "legacy-import"));
-    const status = workflow.steps.find((step) => step.key === stepEl.dataset.step)?.status ?? "pending";
-    stepEl.classList.toggle("completed", status === "complete");
-    stepEl.classList.toggle("current", status === "current");
-    stepEl.classList.toggle("attention", status === "attention");
-    stepEl.classList.toggle("optional", status === "optional");
-    stepEl.classList.toggle("expanded", stepEl.dataset.step === libraryWorkflowExpandedStep);
-  });
-  libraryWorkflowStepToggles.forEach((toggle) => {
-    const stepKey = (toggle.dataset.stepToggle ?? "") as LibraryWorkflowStepKey;
-    const expanded = stepKey === libraryWorkflowExpandedStep;
-    const label = t(expanded ? "libraryWorkflowCollapseStep" : "libraryWorkflowExpandStep");
-    toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-    toggle.setAttribute("aria-label", label);
-    toggle.title = label;
-    const labelEl = toggle.querySelector<HTMLElement>(".library-workflow-step-toggle-label");
-    if (labelEl) {
-      labelEl.textContent = label;
-    }
-  });
-  libraryWorkflowGuidance.textContent = t(
-    getLibraryWorkflowGuidanceKey(state, libraryWorkflowExpandedStep),
-  );
-  libraryWorkflowEmptyDetail?.classList.toggle(
-    "hidden",
-    libraryWorkflowExpandedStep !== null,
-  );
-  libraryWorkflowPanels.forEach((panel, key) => {
-    panel?.classList.toggle("hidden", key !== libraryWorkflowExpandedStep);
-  });
-  legacyStyleReviewSection?.classList.toggle("hidden", !legacyImportRootPath);
-  libraryLegacyImportSection?.classList.toggle("hidden", !legacyImportRootPath);
-  if (legacyStyleReviewDoneButton) {
-    legacyStyleReviewDoneButton.disabled = !legacyImportRootPath;
-  }
-  if (
-    libraryWorkflowExpandedStep === "legacy-styles" &&
-    legacyImportRootPath &&
-    legacyStyleRows.length === 0 &&
-    !legacyStylesResult?.textContent?.trim()
-  ) {
-    void loadLegacyStylesForDisplay();
-  }
-};
-
-const scrollLibraryWorkflowToTop = () => {
-  window.requestAnimationFrame(() => {
-    window.requestAnimationFrame(() => {
-      scrollSettingsContentTo(settingsContent, libraryWorkflowShell);
-    });
-  });
-};
-
-let libraryMaintenanceBusy = false;
-const blockPlaybackForLibraryMaintenance = () => {
-  if (!libraryMaintenanceBusy) return false;
-  setStatus(t("libraryOperationInProgress"));
-  return true;
-};
-const withLibraryMaintenanceProgress = async (
-  button: HTMLButtonElement,
-  operation: "import" | "remove",
-  run: () => Promise<void>,
-  rootId?: string,
-) => {
-  if (libraryMaintenanceBusy) return;
-  if (appMode === "live" || isMainPlaybackActive() || mainPlaybackRequestsInFlight > 0 || playlistPlayback.status === "playing") {
-    setStatus(t("libraryOperationPlaybackBlocked"));
-    return;
-  }
-  libraryMaintenanceBusy = true;
-  const modeWasDisabled = modeSelect?.disabled ?? false;
-  if (modeSelect) modeSelect.disabled = true;
-  button.disabled = true;
-  if (button.nextElementSibling?.classList.contains("library-maintenance-progress")) button.nextElementSibling.remove();
-  const indicator = document.createElement("span");
-  indicator.className = "library-maintenance-progress";
-  indicator.setAttribute("role", "status");
-  indicator.style.marginInlineStart = "0.5em";
-  let lastPercent = 0;
-  let failed = false;
-  const update = (percent: number) => {
-    lastPercent = percent;
-    indicator.textContent = t("libraryOperationProgress", { percent });
-  };
-  update(0);
-  button.after(indicator);
-  const unsubscribe = window.tanda?.onLibraryMaintenanceProgress(progress => {
-    if ((progress.operation === operation || (operation === "remove" && progress.operation === "preview"))
-      && progress.rootId === rootId) update(progress.operation === "preview" ? 0 : progress.percent);
-  });
-  try {
-    await run();
-  } catch (error) {
-    failed = true;
-    indicator.textContent = t("statusRendererErrorDetail", {
-      message: error instanceof Error ? error.message : String(error),
-    });
-    setStatus(indicator.textContent);
-  } finally {
-    unsubscribe?.();
-    if (!failed && lastPercent === 0) indicator.remove();
-    button.disabled = false;
-    if (modeSelect) modeSelect.disabled = modeWasDisabled;
-    libraryMaintenanceBusy = false;
-  }
-};
-
-const renderRoots = async () => {
-  if (!window.tanda || !rootList || !rootBanner || !rootBannerText) {
-    return;
-  }
-  const roots = await window.tanda.listRoots();
-  libraryWorkflowRoots = roots;
-  if (relocateMusicRootsBtn) {
-    relocateMusicRootsBtn.disabled = !roots.some((root) => root.kind === "music");
-  }
-  if (copyMusicRootsBtn) {
-    copyMusicRootsBtn.disabled = !roots.some((root) => root.kind === "music");
-  }
-  if (!roots.some((root) => root.kind === "music") || !roots.some((root) => root.kind === "cortina")) {
-    libraryWorkflowLegacyStylesReviewed = false;
-    libraryWorkflowLegacyImported = false;
-    libraryWorkflowAnalysisCompleted = false;
-    libraryWorkflowReadiness = "idle";
-  }
-  rootList.innerHTML = "";
-  if (roots.length === 0) {
-    rootBannerText.textContent = t("statusNoRoots");
-    rootBanner.classList.add("visible");
-  } else {
-    const missing = roots.filter((root) => !root.available);
-    if (missing.length > 0) {
-      rootBannerText.textContent = t("statusMissingRoots");
-      rootBanner.classList.add("visible");
-    } else {
-      rootBanner.classList.remove("visible");
-    }
-  }
-
-  roots.forEach((root) => {
-    const row = document.createElement("div");
-    row.className = "root-row";
-    const label = document.createElement("span");
-    label.textContent = root.label;
-    const kind = document.createElement("span");
-    kind.textContent =
-      root.kind === "music"
-        ? t("rootMusic")
-        : root.kind === "cortina"
-          ? t("rootCortina")
-          : t("rootBackground");
-    const status = document.createElement("span");
-    status.className = root.available ? "ok" : "missing";
-    status.textContent = root.available ? t("rootAvailable") : t("rootMissing");
-    const path = document.createElement("span");
-    path.className = "path";
-    path.textContent = root.path;
-    path.title = root.path;
-    const removeBtn = document.createElement("button");
-    removeBtn.textContent = t("removeRootButton");
-    removeBtn.addEventListener("click", async () => {
-      await withLibraryMaintenanceProgress(removeBtn, "remove", async () => {
-        const preview = await window.tanda?.getRootRemovalPreview(root.id);
-        if (!preview) {
-          return;
-        }
-        const confirmed = await showConfirmModal(
-          t("confirmRemoveRoot", {
-            kind:
-              preview.kind === "music"
-                ? t("rootMusic")
-                : preview.kind === "cortina"
-                  ? t("rootCortina")
-                  : t("rootBackground"),
-            path: preview.path,
-            tracks: preview.trackCount,
-            tandas: preview.tandaCount,
-            playlists: preview.playlistCount,
-          }),
-          t("removeRootButton"),
-        );
-        if (!confirmed) {
-          return;
-        }
-        const result = await window.tanda?.removeRoot(root.id);
-        if (!result?.removed) {
-          return;
-        }
-        trackCache.clear();
-        tandaCache.clear();
-        await renderRoots();
-        await loadStyles();
-        await loadTandaDrafts();
-        await loadCortinaSets();
-        await refreshNewCollectionTracks();
-        await refreshSearch();
-        await renderDiagnosticsDataReadiness();
-        renderClipboard();
-        renderPlaylist();
-        renderAllLists();
-        setStatus(
-          t("statusRootRemoved", {
-            path: result.path,
-            tracks: result.trackCount,
-            tandas: result.tandaCount,
-          }),
-        );
-      }, root.id);
-    });
-    row.append(label, kind, status, path, removeBtn);
-    rootList.appendChild(row);
-  });
-  renderLibraryWorkflow();
-};
-
-const renderDeletedTracks = async () => {
-  if (!window.tanda || !undeleteTracksList || !undeleteTracksButton) return;
-  const rows = await window.tanda.listDeletedTracks();
-  undeleteTracksList.innerHTML = "";
-  undeleteTracksButton.disabled = true;
-  if (rows.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "settings-note";
-    empty.textContent = t("undeleteTracksEmpty");
-    undeleteTracksList.appendChild(empty);
-    return;
-  }
-  rows.forEach((track) => {
-    const label = document.createElement("label");
-    label.className = "undelete-track-row";
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = track.id;
-    checkbox.addEventListener("change", () => {
-      undeleteTracksButton.disabled =
-        !undeleteTracksList.querySelector<HTMLInputElement>('input[type="checkbox"]:checked');
-    });
-    const text = document.createElement("span");
-    text.textContent = t("undeleteTrackLabel", {
-      title: track.title || t("unknownTitle"),
-      artist: track.artist || t("unknownArtist"),
-    });
-    label.append(checkbox, text);
-    undeleteTracksList.appendChild(label);
-  });
-};
-
-const renderDataLocation = async () => {
-  if (!window.tanda || !dataLocationPathInput) {
-    return;
-  }
-  const data = await window.tanda.getDataLocation();
-  dataLocationPathInput.value = data.path;
-  dataLocationPathInput.title = data.path;
-};
-
-const updateLegacyImport = async (candidatePath?: string | null) => {
-  if (!window.tanda || !legacyImportSection || !legacyImportDescription) {
-    return;
-  }
-  const previousRootPath = legacyImportRootPath;
-  const result = await window.tanda.detectLegacy(candidatePath ?? null);
-  if (result.available) {
-    if (previousRootPath && previousRootPath !== result.rootPath) {
-      libraryWorkflowLegacyStylesReviewed = false;
-      libraryWorkflowLegacyImported = false;
-      libraryWorkflowAnalysisCompleted = false;
-      libraryWorkflowReadiness = "idle";
-      if (legacyImportResult) {
-        legacyImportResult.textContent = "";
-      }
-    }
-    legacyImportRootPath = result.rootPath;
-    legacyImportSection.classList.remove("hidden");
-    legacyImportDescription.textContent = t("legacyImportDetected", {
-      path: result.rootPath,
-    });
-    if (legacyReadinessResult && !legacyReadinessResult.textContent) {
-      legacyReadinessResult.textContent = "";
-    }
-    if (legacyStylesResult && !legacyStylesResult.textContent) {
-      legacyStylesResult.textContent = "";
-    }
-    legacyStyleTools?.classList.remove("hidden");
-    renderLegacyStyleMappingTable();
-  } else {
-    legacyImportRootPath = null;
-    libraryWorkflowLegacyStylesReviewed = false;
-    libraryWorkflowLegacyImported = false;
-    legacyImportDescription.textContent = "";
-    if (legacyImportResult) {
-      legacyImportResult.textContent = "";
-    }
-    if (legacyReadinessResult) {
-      legacyReadinessResult.textContent = "";
-    }
-    if (legacyStylesResult) {
-      legacyStylesResult.textContent = "";
-    }
-    legacyStyleTools?.classList.add("hidden");
-    legacyStyleRows = [];
-    renderLegacyStyleMappingTable();
-    legacyImportSection.classList.add("hidden");
-  }
-  renderLibraryWorkflow();
-};
+const {
+  renderLibraryWorkflow,
+  blockPlaybackForLibraryMaintenance,
+  updateLegacyImport,
+  renderRoots,
+  renderDataLocation,
+  renderDeletedTracks,
+  withLibraryMaintenanceProgress,
+  scrollLibraryWorkflowToTop,
+  loadLegacyStylesForDisplay,
+} = createLibrarySetupController({
+  get libraryWorkflowPanelsMounted() { return libraryWorkflowPanelsMounted; },
+  set libraryWorkflowPanelsMounted(value) { libraryWorkflowPanelsMounted = value; },
+  get libraryWorkflowPanels() { return libraryWorkflowPanels; },
+  get libraryRootsSection() { return libraryRootsSection; },
+  get styleFamiliesSection() { return styleFamiliesSection; },
+  get legacyStyleReviewSection() { return legacyStyleReviewSection; },
+  get libraryLegacyImportSection() { return libraryLegacyImportSection; },
+  get libraryStartupFlowSection() { return libraryStartupFlowSection; },
+  get libraryScanSection() { return libraryScanSection; },
+  get libraryVerifySection() { return libraryVerifySection; },
+  get legacyImportRootPath() { return legacyImportRootPath; },
+  set legacyImportRootPath(value) { legacyImportRootPath = value; },
+  get legacyStylesResult() { return legacyStylesResult; },
+  get t() { return t; },
+  get legacyStyleRows() { return legacyStyleRows; },
+  set legacyStyleRows(value) { legacyStyleRows = value; },
+  get renderLegacyStyleMappingTable() { return renderLegacyStyleMappingTable; },
+  get refreshLegacyStyleRows() { return refreshLegacyStyleRows; },
+  get libraryWorkflowGuidance() { return libraryWorkflowGuidance; },
+  get libraryWorkflowDetail() { return libraryWorkflowDetail; },
+  get libraryWorkflowSteps() { return libraryWorkflowSteps; },
+  get libraryWorkflowRoots() { return libraryWorkflowRoots; },
+  set libraryWorkflowRoots(value) { libraryWorkflowRoots = value; },
+  get libraryWorkflowAnalysisCompleted() { return libraryWorkflowAnalysisCompleted; },
+  set libraryWorkflowAnalysisCompleted(value) { libraryWorkflowAnalysisCompleted = value; },
+  get libraryWorkflowLegacyImported() { return libraryWorkflowLegacyImported; },
+  set libraryWorkflowLegacyImported(value) { libraryWorkflowLegacyImported = value; },
+  get libraryWorkflowLegacyStylesReviewed() { return libraryWorkflowLegacyStylesReviewed; },
+  set libraryWorkflowLegacyStylesReviewed(value) { libraryWorkflowLegacyStylesReviewed = value; },
+  get libraryWorkflowReadiness() { return libraryWorkflowReadiness; },
+  set libraryWorkflowReadiness(value) { libraryWorkflowReadiness = value; },
+  get libraryWorkflowExpandedStep() { return libraryWorkflowExpandedStep; },
+  set libraryWorkflowExpandedStep(value) { libraryWorkflowExpandedStep = value; },
+  get libraryWorkflowInitialExpansionApplied() { return libraryWorkflowInitialExpansionApplied; },
+  set libraryWorkflowInitialExpansionApplied(value) { libraryWorkflowInitialExpansionApplied = value; },
+  get libraryWorkflowStepToggles() { return libraryWorkflowStepToggles; },
+  get libraryWorkflowEmptyDetail() { return libraryWorkflowEmptyDetail; },
+  get legacyStyleReviewDoneButton() { return legacyStyleReviewDoneButton; },
+  get settingsContent() { return settingsContent; },
+  get libraryWorkflowShell() { return libraryWorkflowShell; },
+  get setStatus() { return setStatus; },
+  get appMode() { return appMode; },
+  get isMainPlaybackActive() { return isMainPlaybackActive; },
+  get hasMainPlaybackRequest() { return hasMainPlaybackRequest; },
+  get playlistPlayback() { return playlistPlayback; },
+  get modeSelect() { return modeSelect; },
+  get rootList() { return rootList; },
+  get rootBanner() { return rootBanner; },
+  get rootBannerText() { return rootBannerText; },
+  get relocateMusicRootsBtn() { return relocateMusicRootsBtn; },
+  get copyMusicRootsBtn() { return copyMusicRootsBtn; },
+  get showConfirmModal() { return showConfirmModal; },
+  get trackCache() { return trackCache; },
+  get tandaCache() { return tandaCache; },
+  get loadStyles() { return loadStyles; },
+  get loadTandaDrafts() { return loadTandaDrafts; },
+  get loadCortinaSets() { return loadCortinaSets; },
+  get refreshNewCollectionTracks() { return refreshNewCollectionTracks; },
+  get refreshSearch() { return refreshSearch; },
+  get renderDiagnosticsDataReadiness() { return renderDiagnosticsDataReadiness; },
+  get renderClipboard() { return renderClipboard; },
+  get renderPlaylist() { return renderPlaylist; },
+  get renderAllLists() { return renderAllLists; },
+  get undeleteTracksList() { return undeleteTracksList; },
+  get undeleteTracksButton() { return undeleteTracksButton; },
+  get dataLocationPathInput() { return dataLocationPathInput; },
+  get legacyImportSection() { return legacyImportSection; },
+  get legacyImportDescription() { return legacyImportDescription; },
+  get legacyImportResult() { return legacyImportResult; },
+  get legacyReadinessResult() { return legacyReadinessResult; },
+  get legacyStyleTools() { return legacyStyleTools; },
+});
 
 const stopMainForSimilarityAudition = async () => {
   if (!playback.main.active || playback.main.active.paused) return;
@@ -13857,7 +6824,7 @@ const initDuplicateFocusInteractions = () => {
   document.addEventListener("pointerup", cancelPlaylistDuplicateFocusTimer);
   document.addEventListener("pointercancel", () => {
     cancelPlaylistDuplicateFocusTimer();
-    suppressDuplicateJumpClick = false;
+    duplicateNavigation.suppressDuplicateJumpClick = false;
   });
   window.addEventListener("blur", cancelPlaylistDuplicateFocusTimer);
   playlistDuplicateFocusClear?.addEventListener("click", (event) => {
@@ -13879,2052 +6846,9 @@ const initDuplicateFocusInteractions = () => {
   });
 };
 
-const init = async () => {
-  if (!window.tanda) {
-    setStatus(t("statusNoApi"));
-    return;
-  }
-  initAudioSimilarityInteractions();
-  initDuplicateFocusInteractions();
-
-  try {
-    const version = await window.tanda.getAppVersion();
-    if (version.trim()) {
-      appVersion = version.trim();
-    }
-  } catch {
-    appVersion = "—";
-  }
-
-  const settingsLibraryController = createSettingsLibraryController({
-    translate: t,
-    basenameForDisplay: (filePath) => basenameForDisplay(filePath ?? ""),
-    api: {
-      scanKind: (kind) => window.tanda!.scanKind(kind),
-      runStartupFlow: (params) => window.tanda!.runStartupFlow(params),
-      precomputeCompressedTracks: (params) => window.tanda!.precomputeCompressedTracks(params),
-      refreshStoredMetadata: () => window.tanda!.refreshStoredMetadata(),
-      verifyCachedFiles: () => window.tanda!.verifyCachedFiles(),
-      clearCachedFiles: () => window.tanda!.clearCachedFiles(),
-      exportSystemData: () => window.tanda!.exportSystemData(),
-      importSystemData: () => window.tanda!.importSystemData(),
-    },
-    elements: {
-      errorList,
-      progressEl,
-      progressLabel,
-      progressElSettings,
-      progressLabelSettings,
-      precomputeProgressElSettings,
-      precomputeProgressLabelSettings,
-      precomputeCompressedResult,
-      precomputeCompressedBtn,
-      precomputeCompressedShortcutBtn,
-      refreshStoredMetadataResult,
-      refreshStoredMetadataBtn,
-      startupFlowBtn,
-      startupFlowResult,
-      startupFlowPhaseItems,
-      startupFlowPhaseDetail,
-      startupFlowProgressLabel,
-      startupFlowEta,
-      startupFlowProgressEl,
-      scanMusicBtn,
-      scanCortinasBtn,
-      exportSystemBtn,
-      importSystemBtn,
-      systemTransferResult,
-      systemTransferProgress,
-      cacheVerifyResult,
-    },
-    setStatus,
-    clearAlert,
-    getCompressionConfig: getAudioDynamicsConfig,
-    scheduleCompressionPrefetch,
-    onScanCompleted: async (kind) => {
-      if (kind === "music" || kind === "cortina") {
-        libraryWorkflowAnalysisCompleted = true;
-        libraryWorkflowReadiness = "idle";
-        renderLibraryWorkflow();
-      }
-      await loadStyles();
-      await loadCortinaSets();
-      if (kind === "music") {
-        await refreshNewCollectionTracks();
-      }
-      await refreshSearch();
-      await renderDiagnosticsDataReadiness();
-      renderAllLists();
-    },
-    onStoredMetadataRefreshed: async () => {
-      const cachedTrackIds = Array.from(trackCache.keys());
-      if (cachedTrackIds.length > 0) {
-        const refreshedTracks = await window.tanda!.getTracksByIds(cachedTrackIds);
-        refreshedTracks.forEach((track) => trackCache.set(track.id, track));
-      }
-      await refreshNewCollectionTracks();
-      await refreshSearch();
-      renderAllLists();
-      updateNowPlayingDisplay();
-    },
-    onCachedFilesCleared: async () => {
-      await renderDiagnosticsPaths();
-      await renderDiagnosticsDataReadiness();
-      updateNowPlayingDisplay();
-    },
-    onStartupFlowCompleted: async () => {
-      libraryWorkflowAnalysisCompleted = true;
-      libraryWorkflowReadiness = "idle";
-      renderLibraryWorkflow();
-      await loadTandaDrafts();
-      await loadStyles();
-      await loadCortinaSets();
-      await refreshNewCollectionTracks();
-      await refreshSearch();
-      await updateLegacyImport();
-      await renderDiagnosticsDataReadiness();
-      renderAllLists();
-      updateNowPlayingDisplay();
-    },
-    onSystemImported: async () => {
-      trackCache.clear();
-      tandaCache.clear();
-      clipboardTracks = [];
-      clipboardTandas = [];
-      playlistItems = [null];
-      playlistPlayback.status = "idle";
-      playlistPlayback.resume = null;
-      playlistPlayback.currentIndex = 0;
-      playlistPlayback.currentTrackIndex = 0;
-      playlistPlayback.playedThroughIndex = -1;
-      cortinaDisplayPhase = "none";
-      isMarkedLastFinalCortinaActive = false;
-      isPerformanceStopFinalCortinaActive = false;
-      isPausedForPerformanceStop = false;
-      lastPausedPerformanceStopCortinaLabel = null;
-      holdPerformanceStopDisplayBlankWhenIdle = false;
-      playlistPlayback.activeTrackId = null;
-      playlistPlayback.activeTandaId = null;
-      playlistPlayback.liveBaseStartMs = null;
-      clearPlaylistTarget();
-      resetCortinaPlans();
-      localStorage.removeItem(PLAYLIST_STORAGE_KEY);
-      await renderRoots();
-      await renderDataLocation();
-      await loadStyles();
-      await loadTandaDrafts();
-      await loadCortinaSets();
-      await updateLegacyImport();
-      await renderDiagnosticsPaths();
-      await renderFfmpegToolsDir();
-      await renderDiagnosticsDataReadiness();
-      await refreshSearch();
-      renderClipboard();
-      renderPlaylist();
-      renderAllLists();
-      updateNowPlayingDisplay();
-    },
-  });
-  systemBackupStatus = await window.tanda.getSystemBackupStatus();
-  settingsLibraryController.handleSystemBackupStatus(systemBackupStatus);
-  window.tanda.onSystemBackupStatus((status) => {
-    systemBackupStatus = status;
-    settingsLibraryController.handleSystemBackupStatus(status);
-  });
-  const settingsPlaylistController = createSettingsPlaylistController({
-    storage: localStorage,
-    elements: {
-      playlistLastTandaToggle,
-      playlistLastTandaCountInput,
-      playlistPerformanceStopToggle,
-      playlistCortinaSetSelect,
-      playlistCortinaDurationInput,
-      displayBackgroundIntervalInput,
-      displayLagInput,
-      displayLagValue,
-      displayUseImagesInput,
-      displayImageDimInput,
-      displayBaseFontSizeInput,
-      displayAutoFitTextInput,
-      displayCortinaFontSizeInput,
-      displayEdgePaddingInput,
-      playlistStartTimeInput,
-      playlistEndTimeInput,
-      playlistArtistRepeatGapInput,
-    },
-    keys: {
-      playlistLastTanda: PLAYLIST_LAST_TANDA_KEY,
-      playlistLastTandaCount: PLAYLIST_LAST_TANDA_COUNT_KEY,
-      playlistPerformanceStop: PLAYLIST_PERFORMANCE_STOP_KEY,
-      cortinaSet: CORTINA_SET_KEY,
-      cortinaDuration: CORTINA_DURATION_KEY,
-      displayBackgroundInterval: DISPLAY_BACKGROUND_INTERVAL_KEY,
-      displayLag: DISPLAY_AV_LAG_KEY,
-      displayUseImages: DISPLAY_USE_IMAGES_KEY,
-      displayImageDim: DISPLAY_IMAGE_DIM_KEY,
-      displayFontScale: DISPLAY_FONT_SCALE_KEY,
-      displayAutoFitText: DISPLAY_AUTO_FIT_TEXT_KEY,
-      displayCortinaFontScale: DISPLAY_CORTINA_FONT_SCALE_KEY,
-      displayEdgePadding: DISPLAY_EDGE_PADDING_KEY,
-      playlistStartTime: "tanda-playlist-start-time",
-      playlistEndTime: PLAYLIST_END_TIME_KEY,
-      playlistArtistRepeatGapMinutes: PLAYLIST_ARTIST_REPEAT_GAP_MIN_KEY,
-    },
-    readers: {
-      getPlaylistLastTandaCount,
-      getCortinaSet,
-      getCortinaDuration,
-      getDisplayBackgroundIntervalSec,
-      getDisplayLagSeconds,
-      getDisplayUseBackgroundImages,
-      getDisplayImageDimOpacity,
-      getDisplayFontScale,
-      getDisplayAutoFitText,
-      getDisplayCortinaFontScale,
-      getDisplayEdgePaddingVmin,
-      getPlaylistStartTimeInput,
-      getPlaylistEndTimeInput,
-      getPlaylistArtistRepeatGapMinutes,
-    },
-    actions: {
-      resetPlaylistLastTandaState: () =>
-        resetPlaylistLastTandaState(localStorage, PLAYLIST_LAST_TANDA_KEY),
-      resetPlaylistPerformanceStopState: () =>
-        resetPlaylistToggleState(localStorage, PLAYLIST_PERFORMANCE_STOP_KEY),
-      onPlaylistLastTandaChanged: () => {
-        syncMarkedLastTandaRemainingCount();
-        renderPlaylist();
-      },
-      updateExternalDisplay,
-      onDisplayLagChanged: (seconds) => {
-        displayLagScheduler.setDelaySeconds(seconds);
-        lastDisplayPayloadSignature = "";
-        clearCalibrationFlashTimers();
-        if (displayLagModalInput) {
-          displayLagModalInput.value = seconds.toFixed(3);
-        }
-        if (displayLagModalValue) {
-          displayLagModalValue.value = seconds.toFixed(3);
-          displayLagModalValue.textContent = seconds.toFixed(3);
-        }
-      },
-      onCortinaSetChanged: async (next) => {
-        cortinaQueue = [];
-        lastCortinaId = null;
-        cortinaTracksBySet.clear();
-        prefetchedCortinaTrackIds.clear();
-        cortinaOverrideByIndex.clear();
-        resetCortinaPlans();
-        await resetCortinaQueue();
-        await ensureCortinaPlans(getCortinaRowIndices(playlistItems));
-        renderPlaylist();
-        scheduleCompressionPrefetch();
-        cortinaPickerController.setSelectedSet(next);
-        await cortinaPickerController.renderResults();
-      },
-      onCortinaDurationChanged: () => {},
-      onPlaylistStartTimeChanged: () => {
-        renderPlaylist();
-      },
-    },
-  });
-  const settingsSearchAudioController = createSettingsSearchAudioController({
-    storage: localStorage,
-    elements: {
-      tandaSizeInput,
-      clipboardNewLimitInput,
-      searchMinScoreInput,
-      searchTandaSizeInput,
-      searchBpmRangeInput,
-      trimPaddingInput,
-      gapBetweenTracksInput,
-      gapBeforeTandaInput,
-      gapBeforeCortinaInput,
-      stopFadeInput,
-      cortinaFadeInput,
-      cortinaLevelPercentInput,
-      audioDynamicsEnabledInput,
-      audioDynamicsLiftThresholdInput,
-      audioDynamicsMaxLiftInput,
-      audioDynamicsRatioInput,
-      audioDynamicsAttackInput,
-      audioDynamicsReleaseInput,
-      audioDynamicsGateThresholdInput,
-      audioDynamicsLimiterCeilingInput,
-      audioDynamicsLimiterReleaseInput,
-      audioDynamicsRampInput,
-    },
-    keys: {
-      tandaDefaultSize: "tanda-default-size",
-      clipboardNewLimit: CLIPBOARD_NEW_LIMIT_KEY,
-      searchMinScore: SEARCH_MIN_SCORE_KEY,
-      tandaSearchSize: TANDA_SEARCH_SIZE_KEY,
-      searchBpmRange: SEARCH_BPM_RANGE_KEY,
-      trimPadding: TRIM_PADDING_KEY,
-      gapBetweenTracks: "tanda-gap-between-tracks",
-      gapBeforeTanda: "tanda-gap-before-tanda",
-      gapBeforeCortina: "tanda-gap-before-cortina",
-      stopFade: "tanda-track-stop-fade",
-      cortinaFade: "tanda-stop-fade",
-      cortinaLevelPercent: CORTINA_LEVEL_PERCENT_KEY,
-      dynamicsEnabled: AUDIO_DYNAMICS_ENABLED_KEY,
-      dynamicsLiftThreshold: AUDIO_DYNAMICS_LIFT_THRESHOLD_KEY,
-      dynamicsMaxLift: AUDIO_DYNAMICS_MAX_LIFT_KEY,
-      dynamicsRatio: AUDIO_DYNAMICS_RATIO_KEY,
-      dynamicsAttack: AUDIO_DYNAMICS_ATTACK_KEY,
-      dynamicsRelease: AUDIO_DYNAMICS_RELEASE_KEY,
-      dynamicsGateThreshold: AUDIO_DYNAMICS_GATE_THRESHOLD_KEY,
-      dynamicsLimiterCeiling: AUDIO_DYNAMICS_LIMITER_CEILING_KEY,
-      dynamicsLimiterRelease: AUDIO_DYNAMICS_LIMITER_RELEASE_KEY,
-      dynamicsRamp: AUDIO_DYNAMICS_RAMP_KEY,
-    },
-    readers: {
-      getDefaultTandaSize,
-      getNewCollectionLimit,
-      getSearchMinScore,
-      getSearchBpmRange,
-      getTrimPaddingSeconds,
-      getGapBetweenTracks,
-      getGapBeforeTanda,
-      getGapBeforeCortina,
-      getStopFadeSeconds,
-      getCortinaFadeSeconds,
-      getCortinaLevelPercent,
-      getAudioDynamicsConfig,
-    },
-    actions: {
-      refreshSearch: () => {
-        void refreshSearch();
-      },
-      renderClipboard: () => renderClipboard(),
-      refreshNewCollectionTracks: () => refreshNewCollectionTracks(),
-      renderTandaSearchResults,
-      renderPlaylist,
-      updateNowPlayingDisplay,
-      setMainCompressionDepthPercent,
-      scheduleCompressionPrefetch,
-      syncDynamicsRuntimeForActivePlayback,
-      normalizeTandaSearchSizeInput,
-    },
-  });
-  const settingsGeneralController = createSettingsGeneralController({
-    storage: localStorage,
-    elements: {
-      languageSelect,
-      modeSelect,
-      mainOutputSelect,
-      headphoneOutputSelect,
-    },
-    keys: {
-      language: "tanda-language",
-      mode: "tanda-mode",
-      headphoneOutput: "tanda-headphone-output",
-      headphoneOutputLabel: "tanda-headphone-output-label",
-      headphoneOutputGroup: "tanda-headphone-output-group",
-    },
-    readers: {
-      getLanguage,
-      getAppMode: () => appMode,
-      getMainOutputValue: () => mainOutputSelect?.value ?? null,
-    },
-    actions: {
-      applyLanguageChange: async (language) => {
-        applyTranslations();
-        bpmController?.refreshLanguage();
-        const review = clipboardCollections.find(collection=>collection.id===CLIPBOARD_STYLE_REVIEW_ID);
-        if(review) review.name=t("styleEngineReview");
-        ensureDefaultCollection();
-        ensureNewCollection();
-        ensureTopCollection();
-        ensureLeastCollection();
-        ensureAvailableCollection();
-        saveClipboardCollections();
-        renderClipboardCollections();
-        renderOrchestraRegistry();
-        await renderDiagnosticsPaths();
-        await ensureDefaultStyles("language");
-        await loadStyles();
-        renderAllLists();
-        updateExternalDisplay();
-        setStatus(t("statusLanguageSet", { language }));
-      },
-      applyModeChange: (nextMode, previousMode) => {
-        const next = resolveOutputModeValue(nextMode);
-        if (next === "live" && blockPlaybackForLibraryMaintenance()) {
-          if (modeSelect) modeSelect.value = previousMode;
-          localStorage.setItem("tanda-mode", previousMode);
-          return;
-        }
-        setAppModeState(next);
-        bpmController?.permissionChanged();
-        document.body.classList.toggle("mode-live", appMode === "live");
-        if (previousMode !== "live" && appMode === "live") {
-          attachActivePlaylistTrackToRun();
-        }
-        if (appMode === "edit") {
-          setTrackEditorOpen(false);
-          trackEditorDraft.track = null;
-          setCortinaModalVisible(false);
-        }
-        updateTrackEditorPresentation();
-        renderPlaylist();
-        renderTandaDesigner();
-        updatePlaylistControls();
-      },
-      verifyOutputSelection,
-      ensureAudioOutputs,
-      renderAllLists,
-    },
-  });
-  const settingsCatalogController = createSettingsCatalogController({
-    elements: {
-      orchestraAddBtn,
-      orchestraResetBtn,
-      orchestraSaveBtn,
-      orchestraFilterInput,
-      styleFamilyAddBtn,
-      styleFamilyCodeInput,
-      styleFamilyBaseInput,
-      styleFamilyVariantsInput,
-    },
-    actions: {
-      addOrchestraEntry: () => {
-        orchestraRegistry.push(
-          normalizeRegistryEntry({
-            canonical: "",
-            aliases: [],
-            related: [],
-          }),
-        );
-        renderOrchestraRegistry();
-      },
-      resetOrchestraRegistry: async () => {
-        const confirmed = await showConfirmModal(t("confirmOrchestraRegistryReset"));
-        if (!confirmed) {
-          return;
-        }
-        orchestraRegistry = convertSeedToRegistry(ORCHESTRA_SEED_DATA);
-        saveOrchestraRegistry();
-        renderOrchestraRegistry();
-        setStatus(t("statusOrchestraRegistryReset"));
-      },
-      saveOrchestraRegistry: () => {
-        const hasInvalid = orchestraRegistry.some((entry) => !entry.canonical.trim());
-        if (hasInvalid) {
-          setStatus(t("statusOrchestraRegistryInvalid"));
-          return;
-        }
-        orchestraRegistry = orchestraRegistry.map((entry) =>
-          normalizeRegistryEntry(entry),
-        );
-        saveOrchestraRegistry();
-        renderOrchestraRegistry();
-        setStatus(t("statusOrchestraRegistrySaved"));
-      },
-      setOrchestraFilter: (value) => {
-        orchestraFilterText = value;
-        renderOrchestraRegistry();
-      },
-      addStyleFamily: async () => {
-        const code = styleFamilyCodeInput?.value?.trim().toUpperCase() ?? "";
-        const base = styleFamilyBaseInput?.value?.trim() ?? "";
-        const variants = (styleFamilyVariantsInput?.value ?? "")
-          .split(/[;,/]+/)
-          .map((value) => value.trim())
-          .filter(Boolean);
-        if (!code || !base) {
-          return false;
-        }
-        const next = styleFamilies.filter((family) => family.code !== code);
-        next.push({ code, base, variants });
-        await setStyleFamilies(next);
-        if (styleFamilyCodeInput) {
-          styleFamilyCodeInput.value = "";
-        }
-        if (styleFamilyBaseInput) {
-          styleFamilyBaseInput.value = "";
-        }
-        if (styleFamilyVariantsInput) {
-          styleFamilyVariantsInput.value = "";
-        }
-        recomputePlaylistMismatches();
-        renderPlaylist();
-        updateExternalDisplay();
-        setStatus(t("statusStyleAdded", { style: base }));
-        return true;
-      },
-    },
-  });
-  const libraryListInteractionsController = createLibraryListInteractionsController({
-    elements: {
-      clipTandasEl,
-      searchTracksEl,
-      searchTandasEl,
-      clipTracksEl,
-    },
-    readers: {
-      getClipboardTandas: () => clipboardTandas,
-      getClipboardTracks: () => clipboardTracks,
-      getActiveCollectionId: () => getActiveCollection()?.id ?? null,
-      getAppMode: () => appMode,
-      shouldEditClipboardTrack: (id) => appMode === "edit" &&
-        activeClipboardCollectionId === CLIPBOARD_STYLE_REVIEW_ID && styleReviewTrackIds.includes(id),
-      isHeadphoneAvailable: () => headphoneAvailable,
-      isTrackEditorOpen,
-      getTrackDataFromRow,
-      getTrackById: resolveTrackById,
-      getTrackFromCache: (id) => trackCache.get(id) ?? null,
-      resolveTandaForSearch,
-      getClipboardMoveTargets,
-    },
-    actions: {
-      handleDuplicateJump,
-      toggleTandaRow,
-      closeDetailMenus,
-      closeRowMenus,
-      toggleRowMenu,
-      openTrackEditor,
-      runSearchForTrack,
-      runFindTandasForTrack,
-      runSearchForTanda,
-      playOnChannel,
-      previewSearchTrackOnHeadphones,
-      playTrackForMode,
-      updateHeadphoneButtonIndicators,
-      addTrackToClipboard,
-      addTandaToClipboard,
-      openTandaInDesigner,
-      addTrackToActiveTanda,
-      appendTrackToPlaylist: sendTrackToPlaylistTanda,
-      addTandaToPlaylist,
-      moveTrackBetweenClipboardCollections,
-      moveTandaBetweenClipboardCollections,
-      openTrackMoveTargetMenu,
-      openTandaMoveTargetMenu,
-      removeClipboardTrack,
-      removeClipboardTanda,
-      activateClipboardTab: (tabId) => activatePanelTab(clipPanel, tabId),
-      setSelectedClipboardTrackId: (trackId) => {
-        selectedClipboardTrackId = trackId;
-      },
-      setSelectedClipboardTandaId: (tandaId) => {
-        selectedClipboardTandaId = tandaId;
-      },
-      renderClipboard,
-      setStatusNoTandaSelected: () => {
-        setStatus(t("statusNoTandaSelected"));
-      },
-    },
-  });
-  const panelInteractionsController = createPanelInteractionsController({
-    elements: {
-      tandaListEl,
-      playlistTandaEditorEl,
-      panelTabButtons,
-      documentBody: document,
-    },
-    readers: {
-      getTrackFromCache: (trackId) => trackCache.get(trackId) ?? null,
-    },
-    actions: {
-      handleTandaAction,
-      playTrackForMode,
-      handleDropToTanda,
-      closeRowMenus,
-      closeDetailMenus,
-      closeStyleVariantMenu,
-      closeCollectionTargetMenu,
-      setActiveSearchTab: (tabId) => {
-        setActiveSearchTabState(tabId as SearchTab);
-        void refreshSearch();
-      },
-      updateSearchTabVisibility,
-      setActiveRightTab: (tabId) => {
-        const nextTab = tabId as RightPanelTab;
-        setActiveRightTabState(nextTab);
-        if (nextTab !== "tanda-designer-tab") return;
-        if (preserveDesignerSourceStylesOnNextTabActivation) {
-          preserveDesignerSourceStylesOnNextTabActivation = false;
-          return;
-        }
-        const markedTargetIndex = getPlaylistTargetIndex();
-        if (markedTargetIndex !== null) {
-          selectedStyles = toBaseStyleFilters(
-            getDefaultPlaylistStyles(markedTargetIndex),
-          );
-          loadStyles();
-          updateSearchTabVisibility();
-          refreshSearch();
-        }
-      },
-      renderTandaDesigner,
-    },
-  });
-  const playlistInteractionsController = createPlaylistInteractionsController({
-    elements: {
-      playlistPanel: playlistPanel as HTMLElement | null,
-      playlistListEl,
-      addTandaBtn,
-      generateTandaBtn,
-    },
-    readers: {
-      getHeadphoneAvailable: () => headphoneAvailable,
-      getTrackDataFromRow,
-      getTrackFromCache: (trackId) => trackCache.get(trackId) ?? null,
-      getTrackById: resolveTrackById,
-      resolveTandaForSearch,
-      resolvePlaylistRowIndex,
-      resolveSearchStylesForPlaylistIndex,
-      isCortinaIndexEditable,
-      isPlaylistIndexLocked,
-      isCurrentPlaylistIndex: (index) =>
-        playlistPlayback.status === "playing" && playlistPlayback.currentIndex === index,
-      isPlaylistTandaSlotLocked,
-      getPlaylistTargetIndex,
-      getPlaylistTrackTargetIndex,
-      getPlaylistItems: () => playlistItems,
-      getPlaylistOpenTandaIndex: () => playlistOpenTandaIndex,
-      getRuleForSlot,
-      getPlaylistStyleMap,
-      getSelectedTandaId: () => selectedTandaId,
-      getSelectedClipboardTandaId: () => selectedClipboardTandaId,
-      getSelectedClipboardTrackId: () => selectedClipboardTrackId,
-      getClipboardTandas: () => clipboardTandas,
-      getClipboardTracks: () => clipboardTracks,
-      getActiveCollection,
-      getAppMode: () => appMode,
-      isMainPlaying: () => !!playback.main.active && !playback.main.active.paused,
-      shouldStartPlaylistFromClick: (mode, isMainPlaying) =>
-        shouldStartPlaylistFromClick(
-          mode as "prep" | "live" | "edit",
-          isMainPlaying,
-        ),
-      resolveTandaDraft,
-    },
-    actions: {
-      handleDropToPlaylist,
-      createEmptyTanda,
-      appendTandaDraft: (draft) => {
-        tandaEditorReturnTab = null;
-        tandaEditorHostTab = "tanda-designer-tab";
-        const existingEmpty = tandaDrafts.find(
-          (item) => item.origin !== "playlist" && isTandaEmpty(item),
-        );
-        if (existingEmpty) return existingEmpty;
-        tandaDrafts = [...tandaDrafts, draft];
-        return draft;
-      },
-      generateDesignerTanda,
-      setActiveTanda,
-      openCortinaModal,
-      toggleTandaRow,
-      closeDetailMenus,
-      closeRowMenus,
-      openTrackEditor,
-      playOnChannel,
-      runSearchForTanda,
-      runSearchForTrack,
-      runFindTandasForTrack,
-      confirmPlaylistTandaRemoval: showPlaylistTandaRemoveModal,
-      toggleRowMenu,
-      clearPlaylistTarget,
-      retainPlaylistTargetAtIndex,
-      retainPlaylistTrackTargetAtIndex,
-      applyPlaylistTargetStyles,
-      setPlaylistTargetIndex: (index) => {
-        playlistTargetIndex = index;
-      },
-      setCenterPlaylistTargetOnNextRender: (value) => {
-        centerPlaylistTargetOnNextRender = value;
-      },
-      renderPlaylist,
-      setStatusPlaylistLocked: () => {
-        setStatus(t("statusPlaylistLocked"));
-      },
-      confirmLiveTandaEdit: async () => {
-        const { currentIndex, runId } = playlistPlayback;
-        const confirmed = await showConfirmModal(t("confirmLiveTandaEdit"));
-        if (!confirmed || !isPlaylistRunActive(runId) ||
-            currentIndex !== playlistPlayback.currentIndex) {
-          return false;
-        }
-        confirmedLiveTandaEditIndex = currentIndex;
-        return true;
-      },
-      setStatusPlaylistSwapInvalid: () => {
-        setStatus(t("statusPlaylistSwapInvalid"));
-      },
-      setStatusClipboardReadonlyRemove: () => {
-        setStatus(t("statusClipboardReadonlyRemove"));
-      },
-      setStatusCortinaLocked: () => {
-        setStatus(t("statusCortinaLocked"));
-      },
-      markPlaylistPulse,
-      validateTandaForSlot,
-      confirmPlaylistCountOverride: (ruleLabel, expected, count, onConfirm) => {
-        showAlertAction(
-          t("confirmPlaylistSequenceOverride", {
-            rule: ruleLabel,
-            expected,
-            count,
-          }),
-          t("allowOverride"),
-          onConfirm,
-        );
-      },
-      confirmPlaylistStyleOverride: (ruleLabel, tandaLabel, onConfirm) => {
-        showAlertAction(
-          t("confirmPlaylistSequenceStyleOverride", {
-            rule: ruleLabel,
-            tanda: tandaLabel,
-          }),
-          t("allowOverride"),
-          onConfirm,
-        );
-      },
-      setPlaylistItem: (index, item) => {
-        playlistItems[index] = item;
-      },
-      setPlaylistOpenTandaIndex: (index) => {
-        playlistOpenTandaIndex = index;
-      },
-      ensurePlaylistEditableTanda: (id, index) => {
-        const draft = ensurePlaylistEditableTanda(id, index);
-        if (draft && index === confirmedLiveTandaEditIndex &&
-            liveTandaEdit?.original.id !== draft.id) {
-          liveTandaEdit = {
-            original: cloneTanda(draft),
-            startedThrough: playlistPlayback.currentTrackIndex,
-          };
-        }
-        return draft;
-      },
-      createPlaceholderTanda,
-      openTandaInDesigner,
-      addTandaToActiveCollection,
-      addTrackToActiveCollection,
-      normalizePlaylist,
-      renderClipboard,
-      setSelectedStylesFromRule: (styles) => {
-        selectedStyles = toBaseStyleFilters(styles);
-        loadStyles();
-        updateSearchTabVisibility();
-        refreshSearch();
-        activatePanelTab(getSearchPanel(), "search-tracks");
-        setActiveSearchTabState("search-tracks");
-      },
-      createPlaylistTandaForSlot,
-      ensureTandaDraft,
-      startPlaylistFrom,
-      setSelectedClipboardTandaId: (tandaId) => {
-        selectedClipboardTandaId = tandaId;
-      },
-      setSelectedClipboardTrackId: (trackId) => {
-        selectedClipboardTrackId = trackId;
-      },
-      saveClipboardCollections,
-      placeTandaInPlaylistSlot,
-      playTrackForMode,
-      refreshPlaylistTandaStyles: (tanda) => {
-        const tracks = tanda.trackSlots.map((id: string | null) =>
-          id ? trackCache.get(id) ?? null : null,
-        );
-        const derivedStyles = collectStylesFromTracks(tracks, availableStyles);
-        const normalizedExisting = tanda.styles
-          .map((style: string) => normalizeStyleName(style))
-          .map((normalized: string) =>
-            availableStyles.find(
-              (style) => normalizeStyleName(style) === normalized,
-            ),
-          )
-          .filter(Boolean) as string[];
-        tanda.styles = Array.from(new Set([...normalizedExisting, ...derivedStyles]));
-        if (selectedTandaId === tanda.id) {
-          selectedStyles = toBaseStyleFilters(tanda.styles);
-          loadStyles();
-          updateSearchTabVisibility();
-          refreshSearch();
-        }
-      },
-      setTrackInCache: (track) => {
-        trackCache.set(track.id, track);
-      },
-      updateHeadphoneButtonIndicators,
-      getSequenceLabel,
-      getTandaSequenceLabel,
-    },
-  });
-  const appRuntimeController = createAppRuntimeController({
-    elements: {
-      searchInput,
-      searchButton,
-      searchSortButtons,
-      searchListBody,
-      clipPanel: clipPanel as HTMLElement | null,
-      playlistListEl,
-      documentBody: document,
-      windowObject: window,
-      mediaDevices: navigator.mediaDevices,
-    },
-    readers: {
-      getSearchState: () => searchState,
-      shouldBlockBeforeUnload: () => {
-        if (allowAppClose) {
-          return false;
-        }
-        const isHeadphonePlaying =
-          playback.headphone.active && !playback.headphone.active.paused;
-        const isMainPlaying = playback.main.active && !playback.main.active.paused;
-        return (
-          !!isHeadphonePlaying ||
-          !!isMainPlaying ||
-          systemBackupStatus.state === "running" ||
-          getVolatileUnsavedTandaSummary().total > 0
-        );
-      },
-    },
-    actions: {
-      scheduleSearch,
-      refreshSearch,
-      patchSearchState: (patch) => {
-        patchSearchState(patch);
-      },
-      updateSortButtons,
-      handleSearchScroll,
-      handleDropToClipboard,
-      ensureAudioOutputs,
-      renderAllLists,
-      markUserInteraction,
-    },
-  });
-  const settingsShellController = createSettingsShellController({
-    storage: localStorage,
-    body: document.body,
-    elements: {
-      themeToggle,
-      closeSettingsBtn,
-      openSettingsBtn,
-      fullscreenToggle,
-      openDisplayBtn,
-      openDiagnosticsSettings,
-      openDiagnosticsPrecompute,
-      tabButtons,
-      tabPanels,
-    },
-    actions: {
-      setSettingsOpen,
-      activateSettingsTab: (tab) => activateSettingsTab(tabButtons, tabPanels, tab),
-      toggleFullscreen: async () => {
-        if (!window.tanda?.toggleFullscreen) {
-          throw new Error(t("statusFullscreenUnavailable"));
-        }
-        await window.tanda.toggleFullscreen();
-      },
-      openDisplay: async () => {
-        if (!window.tanda?.openDisplay) {
-          throw new Error(t("statusNoApi"));
-        }
-        await window.tanda.openDisplay();
-      },
-      updateExternalDisplay,
-      setStatus,
-    },
-    labels: {
-      fullscreenUnavailable: t("statusFullscreenUnavailable"),
-      fullscreenFailed: t("statusFullscreenFailed"),
-      fullscreenFailedDetail: (message) =>
-        t("statusFullscreenFailedDetail", { message }),
-      noApi: t("statusNoApi"),
-    },
-  });
-  openLibrarySetupMain?.addEventListener("click", async () => {
-    await setSettingsOpen(true);
-    activateSettingsTab(tabButtons, tabPanels, "library");
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        scrollSettingsContentTo(settingsContent, libraryRootsSection);
-        pulseSettingsSection(libraryRootsSection);
-      });
-    });
-  });
-  const savedMode = (localStorage.getItem("tanda-mode") ?? "prep") as OutputMode;
-  setAppModeState(resolveOutputModeValue(savedMode));
-  document.body.classList.toggle("mode-live", appMode === "live");
-
-  window.addEventListener("error", (event) => {
-    const message =
-      event.error?.message ?? event.message ?? t("statusUnknownError");
-    showAlert(
-      t("statusRendererErrorDetail", {
-        message: formatAlertErrorMessage(message),
-      }),
-    );
-    window.tanda?.logClientError({
-      message,
-      stack: event.error?.stack,
-    });
-  });
-
-  window.addEventListener("unhandledrejection", (event) => {
-    const reason = event.reason as Error | string;
-    const message =
-      typeof reason === "string"
-        ? reason
-        : reason?.message ?? t("statusUnknownError");
-    showAlert(
-      t("statusRendererErrorDetail", {
-        message: formatAlertErrorMessage(message),
-      }),
-    );
-    window.tanda?.logClientError({
-      message,
-      stack: typeof reason === "string" ? undefined : reason?.stack,
-    });
-  });
-
-  const message = await window.tanda.ping();
-  setStatus(t("statusMainProcess", { message }));
-  await ensureAudioOutputs();
-  await loadTandaDrafts();
-  loadPlayCounts();
-  loadOrchestraRegistry();
-  loadClipboardCollections();
-  invalidateSmartCollectionsCache();
-  await refreshNewCollectionTracks();
-  renderClipboardCollections();
-  await renderClipboard();
-
-  const confirmAppClose = async () => {
-    const isHeadphonePlaying = Boolean(
-      playback.headphone.active && !playback.headphone.active.paused,
-    );
-    const isMainPlaying = Boolean(
-      playback.main.active && !playback.main.active.paused,
-    );
-    const backupRunning = systemBackupStatus.state === "running";
-    if (isHeadphonePlaying || isMainPlaying || backupRunning) {
-      const message = isHeadphonePlaying || isMainPlaying
-        ? backupRunning
-          ? t("confirmCloseWhilePlayingAndBackupRunning")
-          : t("confirmCloseWhilePlaying")
-        : t("confirmCloseWhileBackupRunning");
-      if (!(await showConfirmModal(message, t("closeApp")))) return false;
-    }
-    const unsaved = getVolatileUnsavedTandaSummary();
-    if (unsaved.total > 0) {
-      const message = unsaved.clipboardCount > 0 && unsaved.designerCount > 0
-        ? t("confirmCloseWithClipboardAndDesignerTandas", {
-          clipboardCount: unsaved.clipboardCount,
-          designerCount: unsaved.designerCount,
-        })
-        : unsaved.clipboardCount > 0
-          ? t("confirmCloseWithClipboardTandas", { count: unsaved.clipboardCount })
-          : t("confirmCloseWithDesignerTandas", { count: unsaved.designerCount });
-      return showConfirmModal(
-        message,
-        t("closeApp"),
-      );
-    }
-    return true;
-  };
-
-  if (closeAppBtn) {
-    closeAppBtn.addEventListener("click", async () => {
-      if (!(await confirmAppClose())) return;
-      allowAppClose = true;
-      await window.tanda?.closeApp();
-    });
-  }
-
-  clipboardClearBtn?.addEventListener("click", async () => {
-    const result = await showClipboardClearModal(
-      clipboardCollections, activeClipboardCollectionId, isReadOnlyCollectionId,
-    );
-    if (!result) {
-      return;
-    }
-    const { collections: updated, removedIds } = applyClipboardClear(
-      clipboardCollections,
-      {
-        selectedIds: result.selectedIds,
-        removeEmpty: result.removeEmpty,
-        protectedIds: [
-          "general",
-          CLIPBOARD_NEW_ID,
-          CLIPBOARD_TOP_ID,
-          CLIPBOARD_LEAST_ID,
-          CLIPBOARD_AVAILABLE_ID,
-          CLIPBOARD_UNSTYLED_ID,
-          CLIPBOARD_STYLE_REVIEW_ID,
-        ],
-      },
-    );
-    clipboardCollections = updated;
-    const selection = resolveClipboardSelectionAfterClear(
-      updated, result.selectedIds, activeClipboardCollectionId, includedClipboardCollectionIds,
-    );
-    includedClipboardCollectionIds = selection.includedCollectionIds;
-    activeClipboardCollectionId = selection.activeCollectionId;
-    if (selection.clearRowSelection) {
-      selectedClipboardTrackId = null;
-      selectedClipboardTandaId = null;
-    }
-    saveClipboardCollections();
-    renderClipboardCollections();
-    renderClipboard();
-    if (removedIds.length > 0 || result.selectedIds.length > 0) {
-      setStatus(t("statusClipboardCleared"));
-    }
-  });
-
-  document.querySelector<HTMLSelectElement>("#rating-filter-mode")?.addEventListener("change", (event) => {
-    setRatingFilter({ mode: (event.target as HTMLSelectElement).value as RatingFilter["mode"], stars: ratingFilter.stars });
-  });
-  document.querySelector("#rating-filter-clear")?.addEventListener("click", () => {
-    setRatingFilter({ mode: "any", stars: 1 });
-    const details = document.querySelector<HTMLDetailsElement>("#rating-filter");
-    if (details) details.open = false;
-  });
-  if (clipboardFilterInput) {
-    clipboardFilterInput.value = clipboardFilterText;
-    clipboardFilterInput.addEventListener("input", () => {
-      setClipboardFilterTextState(clipboardFilterInput.value);
-      void renderClipboard();
-    });
-  }
-
-  if (playlistFilterInput) {
-    playlistFilterInput.value = playlistFilterText;
-    playlistFilterInput.addEventListener("input", () => {
-      markUserInteraction();
-      playlistFilterOrchestra = null;
-      playlistFilterTandaIds = null;
-      setPlaylistFilterTextState(playlistFilterInput.value);
-      schedulePlaylistFilterAutoClear();
-      if (getPlaylistTargetIndex() !== null) {
-        centerPlaylistTargetOnNextRender = true;
-      }
-      renderPlaylist();
-    });
-    playlistFilterInput.addEventListener("keydown", () => {
-      markUserInteraction();
-      schedulePlaylistFilterAutoClear();
-    });
-    playlistFilterInput.addEventListener("search", () => {
-      markUserInteraction();
-      playlistFilterOrchestra = null;
-      playlistFilterTandaIds = null;
-      setPlaylistFilterTextState(playlistFilterInput.value);
-      if (!playlistFilterText) {
-        clearPlaylistFilterTimer();
-      } else {
-        schedulePlaylistFilterAutoClear();
-      }
-      if (getPlaylistTargetIndex() !== null) {
-        centerPlaylistTargetOnNextRender = true;
-      }
-      renderPlaylist();
-    });
-  }
-
-  playlistClearBtn?.addEventListener("click", async () => {
-    if (activeRightTab === "tanda-designer-tab") {
-      await clearTandaDesignerDrafts();
-      return;
-    }
-    const selection = await showPlaylistClearModal();
-    if (!selection) {
-      return;
-    }
-    if (selection === "autofill") {
-      await clearAndAutofillPlaylist();
-      return;
-    }
-    if (selection === "generate") {
-      await clearAndAutofillPlaylist({ generateOnly: true });
-      return;
-    }
-    await clearPlaylist();
-  });
-
-  playlistStatsBtn?.addEventListener("click", () => {
-    renderPlaylistStats();
-    setPlaylistStatsModalVisible(true);
-  });
-  playlistStatsCloseBtn?.addEventListener("click", () => {
-    setPlaylistStatsModalVisible(false);
-  });
-  playlistStatsModal?.addEventListener("click", (event) => {
-    if (event.target === playlistStatsModal) {
-      setPlaylistStatsModalVisible(false);
-    }
-  });
-  searchDiversityBtn?.addEventListener("click", () => {
-    if (searchDiversityRenderInFlight) {
-      return;
-    }
-    searchDiversityRenderInFlight = true;
-    searchDiversityBtn.disabled = true;
-    setSearchDiversityModalVisible(true);
-    void renderSearchDiversityStats()
-      .catch((error) => {
-        setStatus(
-          t("statusPrecomputeCompressionFailed", {
-            message: error instanceof Error ? error.message : t("statusUnknownError"),
-          }),
-        );
-      })
-      .finally(() => {
-        searchDiversityRenderInFlight = false;
-        searchDiversityBtn.disabled = false;
-      });
-  });
-  searchDiversityCloseBtn?.addEventListener("click", () => {
-    setSearchDiversityModalVisible(false);
-  });
-  searchDiversityModal?.addEventListener("click", (event) => {
-    if (event.target === searchDiversityModal) {
-      setSearchDiversityModalVisible(false);
-    }
-  });
-
-  window.tanda?.onAppCloseRequest(() => {
-    void confirmAppClose().then((confirmClose) => {
-      if (!confirmClose) {
-        void window.tanda?.respondToCloseRequest(false);
-        return;
-      }
-      allowAppClose = true;
-      void window.tanda?.respondToCloseRequest(true);
-    });
-  });
-
-  settingsGeneralController.initialize();
-  settingsCatalogController.initialize();
-  libraryListInteractionsController.initialize();
-  panelInteractionsController.initialize();
-  playlistInteractionsController.initialize();
-  appRuntimeController.initialize();
-  settingsShellController.initialize();
-
-  settingsSearchAudioController.initialize();
-  renderNowPlayingDynamicsControl();
-  if (nowPlayingDynamicsControl) {
-    const stopNowPlayingPropagation = (event: Event) => {
-      event.stopPropagation();
-    };
-    nowPlayingDynamicsControl.addEventListener("pointerdown", stopNowPlayingPropagation);
-    nowPlayingDynamicsControl.addEventListener("mousedown", stopNowPlayingPropagation);
-    nowPlayingDynamicsControl.addEventListener("touchstart", stopNowPlayingPropagation);
-    nowPlayingDynamicsControl.addEventListener("click", stopNowPlayingPropagation);
-  }
-  if (nowPlayingDynamicsMixInput) {
-    nowPlayingDynamicsMixInput.value = getAudioDynamicsDepthPercent().toString();
-    nowPlayingDynamicsMixInput.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-    });
-    nowPlayingDynamicsMixInput.addEventListener("mousedown", (event) => {
-      event.stopPropagation();
-    });
-    nowPlayingDynamicsMixInput.addEventListener("touchstart", (event) => {
-      event.stopPropagation();
-    });
-    nowPlayingDynamicsMixInput.addEventListener("click", (event) => {
-      event.stopPropagation();
-    });
-    nowPlayingDynamicsMixInput.addEventListener("input", () => {
-      const next = Number.parseInt(nowPlayingDynamicsMixInput.value, 10);
-      const clamped = Number.isFinite(next) ? Math.min(100, Math.max(0, next)) : 0;
-      setMainCompressionDepthPercent(clamped);
-    });
-  }
-  settingsPlaylistController.initialize();
-  const remoteEnabled = document.querySelector<HTMLInputElement>("#display-remote-enabled");
-  const remoteConnection = document.getElementById("display-remote-connection");
-  const remoteUrls = document.getElementById("display-remote-urls");
-  const remoteToken = document.querySelector<HTMLInputElement>("#display-remote-token");
-  const remoteStatus = document.getElementById("display-remote-status");
-  if (remoteEnabled && remoteConnection && remoteUrls && remoteToken && remoteStatus) {
-    const storageKey = "tanda-display-remote-enabled";
-    const applyRemoteSetting = async () => {
-      remoteEnabled.disabled = true;
-      remoteStatus.textContent = "";
-      try {
-        const requested = remoteEnabled.checked;
-        const status = await window.tanda?.setRemoteDisplayEnabled(requested);
-        if (!status || status.running !== requested) throw new Error("Remote display service did not start");
-        localStorage.setItem(storageKey, requested ? "1" : "0");
-        remoteConnection.hidden = !status.running;
-        remoteUrls.textContent = status.running ? [status.url, ...status.addresses].join(" · ") : "";
-        remoteToken.value = status.running ? status.token : "";
-        if (status.running && status.discoveryWarning) remoteStatus.textContent = t("displayRemoteDiscoveryError");
-      } catch (error) {
-        remoteEnabled.checked = false;
-        remoteConnection.hidden = true;
-        remoteToken.value = "";
-        remoteStatus.textContent = t("displayRemoteError");
-        console.warn("Could not apply remote display setting", error);
-      } finally {
-        remoteEnabled.disabled = false;
-      }
-    };
-    remoteEnabled.checked = localStorage.getItem(storageKey) === "1";
-    remoteEnabled.addEventListener("change", () => void applyRemoteSetting());
-    if (remoteEnabled.checked) void applyRemoteSetting();
-  }
-
-  displayLagCalibrateBtn?.addEventListener("click", openAvLagCalibration);
-  displayLagModalClose?.addEventListener("click", closeAvLagCalibration);
-  displayLagModal?.addEventListener("click", (event) => {
-    if (event.target === displayLagModal) {
-      closeAvLagCalibration();
-    }
-  });
-  displayLagToggle?.addEventListener("click", async () => {
-    displayLagToggle.disabled = true;
-    try {
-      if (avLagCalibrationLoop.isRunning()) {
-        stopAvLagCalibration();
-      } else {
-        await startAvLagCalibration();
-      }
-    } finally {
-      displayLagToggle.disabled = false;
-    }
-  });
-  displayLagModalInput?.addEventListener("input", () => {
-    const value = Math.min(4, Math.max(0, Number.parseFloat(displayLagModalInput.value) || 0));
-    const formatted = value.toFixed(3);
-    localStorage.setItem(DISPLAY_AV_LAG_KEY, formatted);
-    displayLagScheduler.setDelaySeconds(value);
-    lastDisplayPayloadSignature = "";
-    clearCalibrationFlashTimers();
-    if (displayLagModalValue) {
-      displayLagModalValue.value = formatted;
-      displayLagModalValue.textContent = formatted;
-    }
-    if (displayLagInput) {
-      displayLagInput.value = value.toString();
-    }
-    if (displayLagValue) {
-      displayLagValue.value = formatted;
-      displayLagValue.textContent = formatted;
-    }
-    updateExternalDisplay();
-  });
-
-  clearPlayCountsBtn?.addEventListener("click", async () => {
-    const confirmed = await showConfirmModal(t("confirmClearPlayCounts"));
-    if (!confirmed) {
-      return;
-    }
-    clearPlayCounts();
-  });
-
-  libraryListInteractionsController.initializeClipboardCollectionForm(
-    clipboardCollectionNameInput,
-    clipboardCollectionAddBtn,
-    (name) => {
-      const id = crypto.randomUUID();
-      clipboardCollections.push({ id, name, trackIds: [], tandaIds: [] });
-      activeClipboardCollectionId = id;
-      includedClipboardCollectionIds = includedClipboardCollectionIds.filter(
-        (value) => value !== id,
-      );
-      saveClipboardCollections();
-      renderClipboardCollections();
-      renderClipboard();
-    },
-  );
-
-  if (playlistSequenceInput) {
-    playlistSequenceInput.value = getPlaylistSequenceInput();
-    const applySequenceValidationState = () => {
-      const validation = validateSequenceSyntax(playlistSequenceInput.value);
-      if (!validation.ok) {
-        const message = validation.message ?? t("playlistSequenceInvalidSyntax");
-        playlistSequenceInput.dataset.invalid = "1";
-        playlistSequenceInput.title = message;
-        setStatus(t("statusPlaylistSequenceInvalid", { message }));
-        return false;
-      }
-      const parsed = parseSequence(playlistSequenceInput.value);
-      const codeValidation = validateSequenceCodes(
-        parsed,
-        Object.keys(getPlaylistStyleMap()),
-      );
-      if (!codeValidation.ok) {
-        const message = t("playlistSequenceUnknownCodes", {
-          codes: codeValidation.unknownCodes.join(", "),
-        });
-        playlistSequenceInput.dataset.invalid = "1";
-        playlistSequenceInput.title = message;
-        setStatus(t("statusPlaylistSequenceInvalid", { message }));
-        return false;
-      }
-      delete playlistSequenceInput.dataset.invalid;
-      playlistSequenceInput.title = "";
-      return true;
-    };
-    playlistSequenceInput.addEventListener("input", () => {
-      void applySequenceValidationState();
-    });
-    playlistSequenceInput.addEventListener("change", () => {
-      if (!applySequenceValidationState()) {
-        return;
-      }
-      localStorage.setItem("tanda-playlist-sequence", playlistSequenceInput.value);
-      recomputePlaylistMismatches();
-      renderPlaylist();
-    });
-    void applySequenceValidationState();
-  }
-
-  cortinaStopBtn?.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!cortinaPlaying) {
-      return;
-    }
-    cortinaStopRequested = true;
-    void requestImmediateCortinaStop();
-    setCortinaControlsVisible(false);
-    updateNowPlayingDisplay();
-  });
-  cortinaPlayBtn?.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!cortinaPlaying) {
-      return;
-    }
-    cortinaStopRequested = false;
-    cortinaAllowFull = true;
-    cortinaAutoStopRevision += 1;
-    applyDynamicLevelToChannel("main");
-    setCortinaControlsVisible(true);
-    updateNowPlayingDisplay();
-  });
-  cortinaPickerController.initialize();
-
-  trackEditorDraft.initialize();
-  trackEditor?.addEventListener("click", (event) => {
-    const target = event.target as HTMLElement | null;
-    const button = target?.closest<HTMLButtonElement>(
-      "button.track-editor-search-field[data-track-editor-search-field]",
-    );
-    if (!button || !searchInput) {
-      return;
-    }
-    const field = button.dataset.trackEditorSearchField;
-    if (!field) {
-      return;
-    }
-    const search = resolveTrackEditorFieldSearch(
-      field, trackEditorDraft.getTrackEditorFieldQueryValue(field), searchInput.value,
-    );
-    if (!search) return;
-    if (search.kind === "style") {
-      selectedStyles = resolveTrackSearchStyles({
-        trackStyle: search.style,
-        availableStyles,
-      });
-      loadStyles();
-      runSearchQuery(searchInput.value, true, "search-tracks");
-      return;
-    }
-    if (search.forceTracks) {
-      runSearchQuery(search.query, true, "search-tracks");
-    } else {
-      runSearchQuery(search.query, true);
-    }
-  });
-  trackEditorDeleteBtn?.addEventListener("click", async () => {
-    const track = trackEditorDraft.track;
-    if (!window.tanda || !track) return;
-    const removeFile = await showDeleteTrackModal();
-    if (removeFile === null) return;
-    try {
-      const result = await window.tanda.deleteTrack({ id: track.id, removeFile });
-      if (!result.ok) {
-        setStatus(t("statusTrackDeleteFailed"));
-        return;
-      }
-      setTrackEditorOpen(false);
-      clearTrackEditorState();
-      setStatus(result.fileRemovalError
-        ? t("statusTrackDeletedFileFailed", { message: result.fileRemovalError })
-        : result.fileRemoved ? t("statusTrackDeletedWithFile") : t("statusTrackDeleted"));
-      await refreshSearch();
-      await renderDeletedTracks();
-      await refreshUnstyledCollection();
-      renderClipboardCollections();
-      renderAllLists();
-    } catch {
-      setStatus(t("statusTrackDeleteFailed"));
-    }
-  });
-  trackEditorCloseBtn?.addEventListener("click", async () => {
-    if (!(await confirmTrackEditorDiscardIfDirty())) {
-      return;
-    }
-    setTrackEditorOpen(false);
-    clearTrackEditorState();
-  });
-  trackEditorSaveBtn?.addEventListener("click", async () => {
-    if (!window.tanda || !trackEditorDraft.track || trackEditorSaveBtn.disabled) {
-      return;
-    }
-    const payload = getTrackEditorDraftPayload();
-    if (!payload) {
-      return;
-    }
-    trackEditorSaveBtn.disabled = true;
-    try {
-      const editedBpm = trackEditorDraft.getEditedBpm(payload.bpm);
-      const correction = await bpmController?.correction(editedBpm);
-      if (correction?.cancelled) return;
-      const updated = await window.tanda.updateTrack({ ...payload, bpm: editedBpm,
-        genre: bpmController ? bpmController.editedStyle() : payload.genre,
-        ...(correction && "derivedBpm" in correction ? { derivedBpm: correction.derivedBpm } : {}),
-      });
-      if (!updated) {
-        setStatus(t("statusTrackUpdateFailed"));
-        return;
-      }
-      updateTrackCaches(updated);
-      setStatus(t("statusTrackUpdated"));
-      if (appMode === "edit") {
-        await bpmController?.load(updated.id);
-        trackEditorDraft.track = { ...updated };
-        fillTrackEditorFields(updated);
-      } else {
-        setTrackEditorOpen(false);
-        clearTrackEditorState();
-      }
-      await loadStyles();
-      await refreshSearch();
-      await refreshUnstyledCollection();
-      renderClipboardCollections();
-      renderAllLists();
-      if (audioSimilarityPage?.classList.contains("open")) {
-        await loadAudioSimilarityReport();
-        refreshOpenSimilarityMetadataOverlay();
-      }
-    } catch {
-      setStatus(t("statusTrackUpdateFailed"));
-    } finally {
-      trackEditorSaveBtn.disabled = false;
-    }
-  });
-
-  attachModalDrag(trackEditor);
-  attachModalDrag(cortinaModal);
-
-  window.tanda.onScanProgress((progress) => {
-    settingsLibraryController.handleScanProgress(progress);
-  });
-
-  window.tanda.onRootRelocationProgress((progress) => {
-    rootRelocationProgress?.classList.remove("hidden");
-    if (rootRelocationProgressLabel) {
-      rootRelocationProgressLabel.textContent =
-        progress.stage === "copying"
-          ? t("rootRelocationProgressCopying", {
-              completed: progress.completed,
-              total: progress.total,
-              percent: progress.total > 0
-                ? Math.round((progress.completed / progress.total) * 100)
-                : 0,
-            })
-          : t(`rootRelocationProgress${progress.stage[0].toUpperCase()}${progress.stage.slice(1)}`);
-    }
-    if (rootRelocationProgressBar) {
-      if (progress.total > 0) {
-        rootRelocationProgressBar.max = progress.total;
-        rootRelocationProgressBar.value = progress.completed;
-      } else {
-        rootRelocationProgressBar.removeAttribute("value");
-      }
-    }
-    if (rootRelocationProgressPath) {
-      rootRelocationProgressPath.textContent = progress.currentPath;
-      rootRelocationProgressPath.title = progress.currentPath;
-    }
-  });
-
-  window.tanda.onStartupFlowProgress((progress) => {
-    settingsLibraryController.handleStartupFlowProgress(progress);
-  });
-
-  window.tanda.onPrecomputeCompressedProgress((progress) => {
-    settingsLibraryController.handlePrecomputeProgress(progress);
-  });
-
-  nowPlayingSection?.addEventListener("click", async (event) => {
-    if (shouldIgnoreNowPlayingSectionClick(event.target)) {
-      return;
-    }
-    if (appMode !== "prep" && appMode !== "edit") {
-      return;
-    }
-    const isHeadphonePlaying =
-      playback.headphone.active && !playback.headphone.active.paused;
-    const isMainPlaying = playback.main.active && !playback.main.active.paused;
-    if (!isHeadphonePlaying && !isMainPlaying) {
-      return;
-    }
-    const fadeMs = getStopFadeSeconds() * 1000;
-    const active = resolveNowPlayingState();
-    if (active?.channel === "headphone") {
-      await stopChannelPlayback("headphone", fadeMs);
-      return;
-    }
-    await stopChannelPlayback("main", fadeMs);
-  });
-  waveformContainer?.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    seekToWaveformPosition(event, waveformContainer);
-  });
-  trackEditorWaveformContainer?.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    seekToWaveformPosition(event, trackEditorWaveformContainer);
-  });
-  diagnosticsWaveformBtn?.addEventListener("click", async () => {
-    if (!diagnosticsWaveformResult) {
-      return;
-    }
-    const active = resolveNowPlayingState();
-    const trackId = active?.state.track?.id ?? null;
-    if (!trackId) {
-      diagnosticsWaveformResult.textContent = t("diagnosticsWaveformNoTrack");
-      return;
-    }
-    diagnosticsWaveformResult.textContent = t("statusWaveformLoading");
-    const result = await window.tanda?.generateWaveform(trackId);
-    if (result?.ok) {
-      diagnosticsWaveformResult.textContent = t("diagnosticsWaveformSuccess", {
-        path: result.path ?? "",
-      });
-      void updateWaveformSource(trackId);
-      return;
-    }
-    diagnosticsWaveformResult.textContent = t("diagnosticsWaveformFailed", {
-      message: result?.error ?? t("statusUnknownError"),
-    });
-  });
-  diagnosticsPlaybackLogBtn?.addEventListener("click", () => {
-    void renderPlaybackDiagnosticsLog();
-  });
-  diagnosticsFfmpegToolsPickBtn?.addEventListener("click", () => {
-    if (!diagnosticsFfmpegToolsResult) {
-      return;
-    }
-    const controller = getSettingsDiagnosticsController();
-    if (!controller) {
-      return;
-    }
-    void controller.chooseFfmpegToolsDir(diagnosticsFfmpegToolsResult, renderDiagnosticsPaths);
-  });
-  diagnosticsFfmpegToolsClearBtn?.addEventListener("click", () => {
-    if (!diagnosticsFfmpegToolsResult) {
-      return;
-    }
-    const controller = getSettingsDiagnosticsController();
-    if (!controller) {
-      return;
-    }
-    void controller.clearFfmpegToolsDir(diagnosticsFfmpegToolsResult, renderDiagnosticsPaths);
-  });
-  diagnosticsClearLogsBtn?.addEventListener("click", () => {
-    void clearDiagnosticsLogs();
-  });
-  diagnosticsOutputProbeBtn?.addEventListener("click", () => {
-    void runAudioOutputProbe();
-  });
-
-  playlistStartBtn?.addEventListener("click", () => {
-    if (playlistPlayback.status === "paused" && playlistPlayback.resume) {
-      resumePlaylistPlayback();
-      return;
-    }
-    startPlaylistPlayback();
-  });
-  playlistStopBtn?.addEventListener("click", () => {
-    void stopPlaybackFromPlaylistControls();
-  });
-
-  addMusicBtn?.addEventListener("click", async () => {
-    const selected = await window.tanda?.pickRoot("music");
-    if (!selected) {
-      return;
-    }
-    await window.tanda?.addRoot("music", selected);
-    setStatus(t("statusAddedMusic", { path: selected }));
-    await renderRoots();
-    await updateLegacyImport(selected);
-  });
-
-  const runMusicRootRelocation = async (mode: "copy" | "move") => {
-    if (!window.tanda) return;
-    const isHeadphonePlaying = Boolean(
-      playback.headphone.active && !playback.headphone.active.paused,
-    );
-    const isMainPlaying = Boolean(
-      playback.main.active && !playback.main.active.paused,
-    );
-    if (isHeadphonePlaying || isMainPlaying) {
-      setStatus(t("relocateMusicPlaybackBlocked"));
-      return;
-    }
-    const selected = await window.tanda.pickRoot("music");
-    if (!selected) return;
-    const selectedKinds = await showRootRelocationOptionsModal(mode, selected, libraryWorkflowRoots);
-    if (!selectedKinds) return;
-    if (relocateMusicRootsBtn) relocateMusicRootsBtn.disabled = true;
-    if (copyMusicRootsBtn) copyMusicRootsBtn.disabled = true;
-    rootRelocationProgress?.classList.remove("hidden");
-    if (rootRelocationProgressLabel) {
-      rootRelocationProgressLabel.textContent = t("rootRelocationProgressPreparing");
-    }
-    rootRelocationProgressBar?.removeAttribute("value");
-    if (rootRelocationProgressPath) rootRelocationProgressPath.textContent = "";
-    setStatus(t(mode === "copy" ? "copyMusicRunning" : "relocateMusicRunning"));
-    try {
-      const result = await window.tanda.relocateMusicRoots(selected, mode, selectedKinds);
-      if (!result.ok) {
-        const message = result.error ?? t("statusUnknownError");
-        if (rootRelocationProgressLabel) {
-          rootRelocationProgressLabel.textContent = t("relocateMusicFailed", {
-            message,
-          });
-        }
-        if (rootRelocationProgressBar) {
-          rootRelocationProgressBar.max = 1;
-          rootRelocationProgressBar.value = 0;
-        }
-        if (rootRelocationProgressPath) {
-          rootRelocationProgressPath.textContent = message;
-          rootRelocationProgressPath.title = message;
-        }
-        setStatus(
-          t("relocateMusicFailed", {
-            message,
-          }),
-        );
-        return;
-      }
-      trackCache.clear();
-      tandaCache.clear();
-      await renderRoots();
-      await refreshSearch();
-      await loadTandaDrafts();
-      if (selectedKinds.includes("cortina")) await loadCortinaSets();
-      renderPlaylist();
-      renderAllLists();
-      if (rootRelocationProgressLabel) {
-        rootRelocationProgressLabel.textContent = t("rootRelocationProgressComplete");
-      }
-      if (rootRelocationProgressBar) {
-        rootRelocationProgressBar.value = rootRelocationProgressBar.max;
-      }
-      if (rootRelocationProgressPath) rootRelocationProgressPath.textContent = "";
-      setStatus(
-        result.warnings.length > 0
-          ? t("relocateMusicCompleteWarning", {
-              roots: result.rootsMoved,
-              tracks: result.tracksMoved,
-              message: result.warnings.join(" "),
-            })
-          : t(mode === "copy" ? "copyMusicComplete" : "relocateMusicComplete", {
-              roots: result.rootsMoved,
-              tracks: result.tracksMoved,
-              path: result.destination,
-            }),
-      );
-    } finally {
-      if (relocateMusicRootsBtn) relocateMusicRootsBtn.disabled = false;
-      if (copyMusicRootsBtn) copyMusicRootsBtn.disabled = false;
-    }
-  };
-
-  copyMusicRootsBtn?.addEventListener("click", () => {
-    void runMusicRootRelocation("copy");
-  });
-  relocateMusicRootsBtn?.addEventListener("click", () => {
-    void runMusicRootRelocation("move");
-  });
-
-  addCortinaBtn?.addEventListener("click", async () => {
-    const selected = await window.tanda?.pickRoot("cortina");
-    if (!selected) {
-      return;
-    }
-    await window.tanda?.addRoot("cortina", selected);
-    setStatus(t("statusAddedCortina", { path: selected }));
-    await renderRoots();
-    await updateLegacyImport(selected);
-  });
-
-  addBackgroundsBtn?.addEventListener("click", async () => {
-    const selected = await window.tanda?.pickRoot("background");
-    if (!selected) {
-      return;
-    }
-    await window.tanda?.addRoot("background", selected);
-    setStatus(t("statusAddedBackground", { path: selected }));
-    await renderRoots();
-  });
-
-  dataLocationChooseBtn?.addEventListener("click", async () => {
-    if (!window.tanda) {
-      return;
-    }
-    if (playlistPlayback.status !== "idle") {
-      setStatus(t("statusDataLocationDuringPlayback"));
-      return;
-    }
-    const selected = await window.tanda.pickDataLocation();
-    if (!selected) {
-      return;
-    }
-    const confirmed = await showConfirmModal(
-      t("confirmDataLocationChange", { path: selected }),
-    );
-    if (!confirmed) {
-      return;
-    }
-    const result = await window.tanda.setDataLocation(selected);
-    setStatus(t("statusDataLocationChanged", { path: result.path }));
-    trackCache.clear();
-    tandaCache.clear();
-    clipboardTracks = [];
-    clipboardTandas = [];
-    playlistItems = [null];
-    playlistPlayback.status = "idle";
-    playlistPlayback.resume = null;
-    playlistPlayback.currentIndex = 0;
-    playlistPlayback.currentTrackIndex = 0;
-    playlistPlayback.playedThroughIndex = -1;
-    cortinaDisplayPhase = "none";
-    isMarkedLastFinalCortinaActive = false;
-    isPerformanceStopFinalCortinaActive = false;
-    isPausedForPerformanceStop = false;
-    lastPausedPerformanceStopCortinaLabel = null;
-    holdPerformanceStopDisplayBlankWhenIdle = false;
-    playlistPlayback.activeTrackId = null;
-    playlistPlayback.activeTandaId = null;
-    playlistPlayback.liveBaseStartMs = null;
-    clearPlaylistTarget();
-    resetCortinaPlans();
-    localStorage.removeItem(PLAYLIST_STORAGE_KEY);
-    await renderRoots();
-    await renderDataLocation();
-    await updateLegacyImport(result.path);
-    await renderDiagnosticsPaths();
-    await renderFfmpegToolsDir();
-    await renderDiagnosticsDataReadiness();
-    renderClipboard();
-    renderPlaylist();
-    refreshSearch();
-  });
-
-  legacyImportButton?.addEventListener("click", async () => {
-    if (!window.tanda || !legacyImportRootPath) {
-      return;
-    }
-    const api = window.tanda;
-    const importRootPath = legacyImportRootPath;
-    await withLibraryMaintenanceProgress(legacyImportButton!, "import", async () => {
-      const confirmed = await showConfirmModal(
-        t("confirmLegacyImport", { path: importRootPath }),
-      );
-      if (!confirmed) {
-        return;
-      }
-      await applyStoredLegacyStyleMappingsForImport();
-      const result = await api.importLegacy(importRootPath);
-      libraryWorkflowLegacyStylesReviewed = true;
-      libraryWorkflowLegacyImported = result.tracksAdded + result.tracksUpdated + result.tandasImported > 0;
-      libraryWorkflowAnalysisCompleted = false;
-      libraryWorkflowReadiness = "idle";
-      const importMessage = t("statusLegacyImportDone", {
-        tandas: result.tandasImported,
-        added: result.tracksAdded,
-        updated: result.tracksUpdated,
-        missing: result.missingTracks,
-      });
-      if (legacyImportResult) {
-        legacyImportResult.textContent = importMessage;
-      }
-      renderLibraryWorkflow();
-      setStatus(importMessage);
-      if (result.missingFiles) {
-        settingsLibraryController.updateScanIssues(result.missingFiles);
-      }
-      await loadTandaDrafts();
-      await refreshNewCollectionTracks();
-      await loadCortinaSets();
-      await updateLegacyImport(result.rootPath);
-      await refreshSearch();
-      await renderDiagnosticsDataReadiness();
-      renderAllLists();
-    });
-  });
-  legacyReadinessButton?.addEventListener("click", () => {
-    void verifyLegacyReadiness();
-  });
-  libraryWorkflowStepToggles.forEach((toggle) => {
-    toggle.addEventListener("click", () => {
-      const stepKey = (toggle.dataset.stepToggle ?? "") as LibraryWorkflowStepKey;
-      libraryWorkflowExpandedStepTouched = true;
-      libraryWorkflowExpandedStep =
-        libraryWorkflowExpandedStep === stepKey ? null : stepKey;
-      renderLibraryWorkflow();
-    });
-  });
-  libraryWorkflowStepMarkers.forEach((marker) => {
-    marker.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const stepKey = (marker.dataset.stepExpand ?? "") as LibraryWorkflowStepKey;
-      if (!stepKey) {
-        return;
-      }
-      libraryWorkflowExpandedStepTouched = true;
-      libraryWorkflowExpandedStep = stepKey;
-      renderLibraryWorkflow();
-    });
-  });
-  document.querySelector("#library-styles-done")?.addEventListener("click", () => {
-    localStorage.setItem("tanda-styles-defined", "1");
-    libraryWorkflowExpandedStep = legacyImportRootPath ? "legacy-styles" : "analysis";
-    renderLibraryWorkflow();
-  });
-  libraryRootsDoneButton?.addEventListener("click", () => {
-    libraryWorkflowExpandedStepTouched = true;
-    libraryWorkflowExpandedStep = "styles";
-    renderLibraryWorkflow();
-  });
-  legacyStyleReviewDoneButton?.addEventListener("click", () => {
-    libraryWorkflowLegacyStylesReviewed = true;
-    renderLibraryWorkflow();
-    scrollLibraryWorkflowToTop();
-  });
-  legacyStylesButton?.addEventListener("click", async () => {
-    await loadLegacyStylesForDisplay();
-  });
-
-  exportTandasBtn?.addEventListener("click", async () => {
-    if (!window.tanda || !tandaExportResult) {
-      return;
-    }
-    tandaExportResult.textContent = t("tandaExportRunning");
-    const result = await window.tanda.exportTandasData();
-    if (result.cancelled) {
-      tandaExportResult.textContent = t("playlistTransferCancelled");
-      return;
-    }
-    if (!result.ok) {
-      tandaExportResult.textContent = t("tandaExportFailed", {
-        message: result.error ?? t("statusUnknownError"),
-      });
-      return;
-    }
-    tandaExportResult.textContent = t("tandaExportDone", { path: result.path });
-  });
-
-  scanMusicBtn?.addEventListener("click", () => {
-    void settingsLibraryController.runScan("music");
-  });
-  scanCortinasBtn?.addEventListener("click", () => {
-    void settingsLibraryController.runScan("cortina");
-  });
-  refreshStoredMetadataBtn?.addEventListener("click", () => {
-    void settingsLibraryController.runRefreshStoredMetadata();
-  });
-  startupFlowBtn?.addEventListener("click", async () => {
-    await settingsLibraryController.runStartupFlow();
-  });
-
-  precomputeCompressedBtn?.addEventListener("click", async () => {
-    await settingsLibraryController.runPrecomputeCompressedTracks();
-  });
-
-  precomputeCompressedShortcutBtn?.addEventListener("click", async () => {
-    await setSettingsOpen(true);
-    activateSettingsTab(tabButtons, tabPanels, "library");
-    await new Promise<void>((resolve) => {
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          scrollSettingsContentTo(settingsContent, derivedCachesSection, "auto");
-          pulseSettingsSection(derivedCachesSection);
-          resolve();
-        });
-      });
-    });
-    await settingsLibraryController.runPrecomputeCompressedTracks();
-  });
-
-  verifyCachedFilesBtn?.addEventListener("click", async () => {
-    await settingsLibraryController.runVerifyCachedFiles();
-  });
-
-  clearCachedFilesBtn?.addEventListener("click", async () => {
-    if (!window.tanda) {
-      return;
-    }
-    await settingsLibraryController.runClearCachedFiles(async () =>
-      showConfirmModal(t("confirmEraseCachedFiles"), t("eraseCachedFiles")),
-    );
-  });
-
-  exportSystemBtn?.addEventListener("click", async () => {
-    await settingsLibraryController.runExportSystemData();
-  });
-
-  importSystemBtn?.addEventListener("click", async () => {
-    await settingsLibraryController.runImportSystemData(async () =>
-      showConfirmModal(t("confirmSystemImport"), t("systemImport")),
-    );
-  });
-
-  playlistSaveBtn?.addEventListener("click", async () => {
-    if (!window.tanda || !playlistTransferResult) {
-      return;
-    }
-    playlistTransferResult.textContent = t("playlistExportRunning");
-    const result = await window.tanda.exportPlaylistData(
-      buildPlaylistExportManifest(playlistSaveCortinasInput?.checked !== false),
-    );
-    if (result.cancelled) {
-      playlistTransferResult.textContent = t("playlistTransferCancelled");
-      return;
-    }
-    if (!result.ok) {
-      playlistTransferResult.textContent = t("playlistExportFailed", {
-        message: result.error ?? t("statusUnknownError"),
-      });
-      return;
-    }
-    playlistTransferResult.textContent = t("playlistExportDone", { path: result.path });
-  });
-
-  playlistImportBtn?.addEventListener("click", async () => {
-    if (!window.tanda || !playlistTransferResult) {
-      return;
-    }
-    if (playlistPlayback.status !== "idle") {
-      setStatus(t("statusPlaylistImportDuringPlayback"));
-      return;
-    }
-    playlistTransferResult.textContent = t("playlistImportRunning");
-    const result = await window.tanda.importPlaylistData();
-    if (result.cancelled) {
-      playlistTransferResult.textContent = t("playlistTransferCancelled");
-      return;
-    }
-    if (!result.ok || !result.state) {
-      playlistTransferResult.textContent = t("playlistImportFailed", {
-        message: result.error ?? t("statusUnknownError"),
-      });
-      return;
-    }
-    resetPlaylistRuntimeStateForImport();
-    const applied = await applyStoredPlaylistState(result.state);
-    playlistSaveSnapshot = "";
-    savePlaylistToStorage();
-    renderPlaylist();
-    renderAllLists();
-    updateNowPlayingDisplay();
-    const warnings = [...(result.warnings ?? [])];
-    if (applied.missingCount > 0) {
-      warnings.push(t("playlistImportMissingItems", { count: applied.missingCount }));
-    }
-    const formatLabel =
-      result.format === "m3u" ? t("playlistImportFormatM3u") : t("playlistImportFormatJson");
-    playlistTransferResult.textContent = t("playlistImportDone", {
-      path: result.path,
-      format: formatLabel,
-      count: applied.resolvedCount,
-      warnings: warnings.length,
-    });
-    if (warnings.length > 0) {
-      playlistTransferResult.textContent += `\n${warnings.join("\n")}`;
-    }
-    setStatus(playlistTransferResult.textContent);
-    activateRightTab("playlist-tab");
-    await setSettingsOpen(false);
-  });
-
-  resetDbBtn?.addEventListener("click", async () => {
-    const confirmed = await showConfirmModal(
-      t("confirmEraseDatabase"),
-      t("eraseDatabase"),
-    );
-    if (!confirmed) {
-      return;
-    }
-    const result = await window.tanda?.resetDatabase();
-    if (result?.ok) {
-      setStatus(t("statusDatabaseErased"));
-      await renderRoots();
-      await renderDeletedTracks();
-      await loadStyles();
-      await refreshSearch();
-      renderAllLists();
-    }
-  });
-  undeleteTracksButton?.addEventListener("click", async () => {
-    if (!window.tanda || !undeleteTracksList) return;
-    const ids = Array.from(
-      undeleteTracksList.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked'),
-    ).map((input) => input.value);
-    if (ids.length === 0) return;
-    const result = await window.tanda.restoreDeletedTracks(ids);
-    if (undeleteTracksResult) {
-      undeleteTracksResult.textContent = t("undeleteTracksRestored", { count: result.restored });
-    }
-    trackCache.clear();
-    tandaCache.clear();
-    await renderDeletedTracks();
-    await loadTandaDrafts();
-    await refreshNewCollectionTracks();
-    await refreshSearch();
-    renderAllLists();
-  });
-
-  applyTranslations();
-  if (orchestraFilterInput) {
-    orchestraFilterInput.value = orchestraFilterText;
-  }
-  renderOrchestraRegistry();
-  ensureCortinaDurationDefault();
-  await renderDiagnosticsPaths();
-  await renderFfmpegToolsDir();
-  await renderPlaybackDiagnosticsLog();
-  await renderDiagnosticsDataReadiness();
-  updateSearchTabVisibility();
-  await renderRoots();
-  await renderDeletedTracks();
-  await renderDataLocation();
-  await updateLegacyImport();
-  await ensureDefaultStyles("init");
-  await loadStyles();
-  await loadCortinaSets();
-  const analysisRefreshVersion = await window.tanda?.getAnalysisRefreshVersion?.().catch((error) => {
-    console.warn("Could not check the library analysis version", error);
-    return null;
-  });
-  await refreshSearch();
-  await loadPlaylistFromStorage();
-  renderAllLists();
-  window.setTimeout(() => {
-    void maybeShowAnalysisRefreshPopup(analysisRefreshVersion ?? null).then(maybeShowReleaseUpdatePopup);
-  }, 300);
+const initializeBpm = (api: NonNullable<typeof window.tanda>) => {
   bpmController = createBpmController({
-    api: window.tanda, t, confirm: showConfirmModal,
+    api, t, confirm: showConfirmModal,
     permitted: () => appMode !== "live" && !isMainPlaybackActive(),
     error: setStatus,
     styleBaselineChanged: (style) => {
@@ -15941,23 +6865,469 @@ const init = async () => {
       renderAllLists();
     },
   });
-  document.querySelector("#style-open-review")?.addEventListener("click", async () => {
-    await refreshUnstyledCollection();
-    renderClipboardCollections();
-    const review = clipboardCollectionsTabs?.querySelector<HTMLButtonElement>('[data-collection-id="style-review"]');
-    if (!review || !modeSelect || modeSelect.disabled) return;
-    closeSettingsBtn?.click();
-    if (appMode !== "edit") {
-      modeSelect.value = "edit";
-      modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    activatePanelTab(clipPanel, "clip-tracks");
-    review.click();
-  });
-  await bpmController.start();
-  window.setInterval(updateNowPlayingDisplay, 200);
-  window.setInterval(maybeAutoCenterPlaylist, 5000);
 };
+
+const refreshTrackEditorLists = async (afterSearch?: () => Promise<void>) => {
+  await refreshSearch();
+  if (afterSearch) await afterSearch();
+  await refreshUnstyledCollection();
+  renderClipboardCollections();
+  renderAllLists();
+};
+
+const { init } = createRendererStartup({
+  elements: rendererElements,
+  initializeDiagnostics: () => initializeDiagnosticsActions({
+    elements: rendererElements,
+    getActiveTrackId: () => resolveNowPlayingState()?.state.track?.id ?? null,
+    updateWaveformSource,
+    t,
+    renderPlaybackDiagnosticsLog,
+    getSettingsDiagnosticsController,
+    renderDiagnosticsPaths,
+    clearDiagnosticsLogs,
+    runAudioOutputProbe,
+  }),
+  initializeBpm,
+  startBpm: () => bpmController?.start(),
+  refreshBpmLanguage: () => bpmController?.refreshLanguage(),
+  updateBpmPermission: () => bpmController?.permissionChanged(),
+  clearOpenTrackDraft: () => {
+    trackEditorDraft.track = null;
+  },
+  initializeTrackEditor: () => initializeTrackEditorActions({
+    elements: rendererElements,
+    trackEditorDraft,
+    getBpmController: () => bpmController,
+    getMode: () => appMode,
+    t,
+    setStatus,
+    searchByStyle: (style, query) => {
+      selectedStyles = resolveTrackSearchStyles({ trackStyle: style, availableStyles });
+      void loadStyles();
+      runSearchQuery(query, true, "search-tracks");
+    },
+    runSearchQuery,
+    showDeleteTrackModal,
+    closeEditor: () => {
+      setTrackEditorOpen(false);
+      clearTrackEditorState();
+    },
+    updateTrackCaches,
+    refreshAfterDelete: () => refreshTrackEditorLists(renderDeletedTracks),
+    refreshAfterSave: async () => {
+      await loadStyles();
+      await refreshTrackEditorLists();
+      if (audioSimilarityPage?.classList.contains("open")) {
+        await loadAudioSimilarityReport();
+        refreshOpenSimilarityMetadataOverlay();
+      }
+    },
+  }),
+  get setStatus() { return setStatus; },
+  get t() { return t; },
+  get initAudioSimilarityInteractions() { return initAudioSimilarityInteractions; },
+  get initDuplicateFocusInteractions() { return initDuplicateFocusInteractions; },
+  get appVersion() { return appVersion; },
+  set appVersion(value) { appVersion = value; },
+  get startupFlowPhaseItems() { return startupFlowPhaseItems; },
+  get clearAlert() { return clearAlert; },
+  get getAudioDynamicsConfig() { return getAudioDynamicsConfig; },
+  get scheduleCompressionPrefetch() { return scheduleCompressionPrefetch; },
+  get libraryWorkflowAnalysisCompleted() { return libraryWorkflowAnalysisCompleted; },
+  set libraryWorkflowAnalysisCompleted(value) { libraryWorkflowAnalysisCompleted = value; },
+  get libraryWorkflowReadiness() { return libraryWorkflowReadiness; },
+  set libraryWorkflowReadiness(value) { libraryWorkflowReadiness = value; },
+  get renderLibraryWorkflow() { return renderLibraryWorkflow; },
+  get loadStyles() { return loadStyles; },
+  get loadCortinaSets() { return loadCortinaSets; },
+  get refreshNewCollectionTracks() { return refreshNewCollectionTracks; },
+  get refreshSearch() { return refreshSearch; },
+  get renderDiagnosticsDataReadiness() { return renderDiagnosticsDataReadiness; },
+  get renderAllLists() { return renderAllLists; },
+  get trackCache() { return trackCache; },
+  get updateNowPlayingDisplay() { return updateNowPlayingDisplay; },
+  get renderDiagnosticsPaths() { return renderDiagnosticsPaths; },
+  get loadTandaDrafts() { return loadTandaDrafts; },
+  get updateLegacyImport() { return updateLegacyImport; },
+  get tandaCache() { return tandaCache; },
+  get clipboardTracks() { return clipboardTracks; },
+  set clipboardTracks(value) { clipboardTracks = value; },
+  get clipboardTandas() { return clipboardTandas; },
+  set clipboardTandas(value) { clipboardTandas = value; },
+  get playlistItems() { return playlistItems; },
+  set playlistItems(value) { playlistItems = value; },
+  get playlistPlayback() { return playlistPlayback; },
+  get cortinaDisplayPhase() { return cortinaDisplayPhase; },
+  set cortinaDisplayPhase(value) { cortinaDisplayPhase = value; },
+  get isMarkedLastFinalCortinaActive() { return isMarkedLastFinalCortinaActive; },
+  set isMarkedLastFinalCortinaActive(value) { isMarkedLastFinalCortinaActive = value; },
+  get isPerformanceStopFinalCortinaActive() { return isPerformanceStopFinalCortinaActive; },
+  set isPerformanceStopFinalCortinaActive(value) { isPerformanceStopFinalCortinaActive = value; },
+  get isPausedForPerformanceStop() { return isPausedForPerformanceStop; },
+  set isPausedForPerformanceStop(value) { isPausedForPerformanceStop = value; },
+  get lastPausedPerformanceStopCortinaLabel() { return lastPausedPerformanceStopCortinaLabel; },
+  set lastPausedPerformanceStopCortinaLabel(value) { lastPausedPerformanceStopCortinaLabel = value; },
+  get holdPerformanceStopDisplayBlankWhenIdle() { return holdPerformanceStopDisplayBlankWhenIdle; },
+  set holdPerformanceStopDisplayBlankWhenIdle(value) { holdPerformanceStopDisplayBlankWhenIdle = value; },
+  get clearPlaylistTarget() { return clearPlaylistTarget; },
+  get resetCortinaPlans() { return resetCortinaPlans; },
+  get PLAYLIST_STORAGE_KEY() { return PLAYLIST_STORAGE_KEY; },
+  get renderRoots() { return renderRoots; },
+  get renderDataLocation() { return renderDataLocation; },
+  get renderFfmpegToolsDir() { return renderFfmpegToolsDir; },
+  get renderClipboard() { return renderClipboard; },
+  get renderPlaylist() { return renderPlaylist; },
+  get systemBackupStatus() { return systemBackupStatus; },
+  set systemBackupStatus(value) { systemBackupStatus = value; },
+  get PLAYLIST_LAST_TANDA_KEY() { return PLAYLIST_LAST_TANDA_KEY; },
+  get PLAYLIST_LAST_TANDA_COUNT_KEY() { return PLAYLIST_LAST_TANDA_COUNT_KEY; },
+  get PLAYLIST_PERFORMANCE_STOP_KEY() { return PLAYLIST_PERFORMANCE_STOP_KEY; },
+  get CORTINA_SET_KEY() { return CORTINA_SET_KEY; },
+  get CORTINA_DURATION_KEY() { return CORTINA_DURATION_KEY; },
+  get DISPLAY_BACKGROUND_INTERVAL_KEY() { return DISPLAY_BACKGROUND_INTERVAL_KEY; },
+  get DISPLAY_AV_LAG_KEY() { return DISPLAY_AV_LAG_KEY; },
+  get DISPLAY_USE_IMAGES_KEY() { return DISPLAY_USE_IMAGES_KEY; },
+  get DISPLAY_IMAGE_DIM_KEY() { return DISPLAY_IMAGE_DIM_KEY; },
+  get DISPLAY_FONT_SCALE_KEY() { return DISPLAY_FONT_SCALE_KEY; },
+  get DISPLAY_AUTO_FIT_TEXT_KEY() { return DISPLAY_AUTO_FIT_TEXT_KEY; },
+  get DISPLAY_CORTINA_FONT_SCALE_KEY() { return DISPLAY_CORTINA_FONT_SCALE_KEY; },
+  get DISPLAY_EDGE_PADDING_KEY() { return DISPLAY_EDGE_PADDING_KEY; },
+  get PLAYLIST_END_TIME_KEY() { return PLAYLIST_END_TIME_KEY; },
+  get PLAYLIST_ARTIST_REPEAT_GAP_MIN_KEY() { return PLAYLIST_ARTIST_REPEAT_GAP_MIN_KEY; },
+  get getPlaylistLastTandaCount() { return getPlaylistLastTandaCount; },
+  get getCortinaSet() { return getCortinaSet; },
+  get getCortinaDuration() { return getCortinaDuration; },
+  get getDisplayBackgroundIntervalSec() { return getDisplayBackgroundIntervalSec; },
+  get getDisplayLagSeconds() { return getDisplayLagSeconds; },
+  get getDisplayUseBackgroundImages() { return getDisplayUseBackgroundImages; },
+  get getDisplayImageDimOpacity() { return getDisplayImageDimOpacity; },
+  get getDisplayFontScale() { return getDisplayFontScale; },
+  get getDisplayAutoFitText() { return getDisplayAutoFitText; },
+  get getDisplayCortinaFontScale() { return getDisplayCortinaFontScale; },
+  get getDisplayEdgePaddingVmin() { return getDisplayEdgePaddingVmin; },
+  get getPlaylistStartTimeInput() { return getPlaylistStartTimeInput; },
+  get getPlaylistEndTimeInput() { return getPlaylistEndTimeInput; },
+  get getPlaylistArtistRepeatGapMinutes() { return getPlaylistArtistRepeatGapMinutes; },
+  get syncMarkedLastTandaRemainingCount() { return syncMarkedLastTandaRemainingCount; },
+  get updateExternalDisplay() { return updateExternalDisplay; },
+  get displayLagScheduler() { return displayLagScheduler; },
+  get lastDisplayPayloadSignature() { return lastDisplayPayloadSignature; },
+  set lastDisplayPayloadSignature(value) { lastDisplayPayloadSignature = value; },
+  get clearCalibrationFlashTimers() { return clearCalibrationFlashTimers; },
+  get cortinaQueue() { return cortinaQueue; },
+  set cortinaQueue(value) { cortinaQueue = value; },
+  get lastCortinaId() { return lastCortinaId; },
+  set lastCortinaId(value) { lastCortinaId = value; },
+  get cortinaTracksBySet() { return cortinaTracksBySet; },
+  get prefetchedCortinaTrackIds() { return prefetchedCortinaTrackIds; },
+  get cortinaOverrideByIndex() { return cortinaOverrideByIndex; },
+  get resetCortinaQueue() { return resetCortinaQueue; },
+  get ensureCortinaPlans() { return ensureCortinaPlans; },
+  get cortinaPickerController() { return cortinaPickerController; },
+  get CLIPBOARD_NEW_LIMIT_KEY() { return CLIPBOARD_NEW_LIMIT_KEY; },
+  get SEARCH_MIN_SCORE_KEY() { return SEARCH_MIN_SCORE_KEY; },
+  get TANDA_SEARCH_SIZE_KEY() { return TANDA_SEARCH_SIZE_KEY; },
+  get SEARCH_BPM_RANGE_KEY() { return SEARCH_BPM_RANGE_KEY; },
+  get TRIM_PADDING_KEY() { return TRIM_PADDING_KEY; },
+  get CORTINA_LEVEL_PERCENT_KEY() { return CORTINA_LEVEL_PERCENT_KEY; },
+  get AUDIO_DYNAMICS_ENABLED_KEY() { return AUDIO_DYNAMICS_ENABLED_KEY; },
+  get AUDIO_DYNAMICS_LIFT_THRESHOLD_KEY() { return AUDIO_DYNAMICS_LIFT_THRESHOLD_KEY; },
+  get AUDIO_DYNAMICS_MAX_LIFT_KEY() { return AUDIO_DYNAMICS_MAX_LIFT_KEY; },
+  get AUDIO_DYNAMICS_RATIO_KEY() { return AUDIO_DYNAMICS_RATIO_KEY; },
+  get AUDIO_DYNAMICS_ATTACK_KEY() { return AUDIO_DYNAMICS_ATTACK_KEY; },
+  get AUDIO_DYNAMICS_RELEASE_KEY() { return AUDIO_DYNAMICS_RELEASE_KEY; },
+  get AUDIO_DYNAMICS_GATE_THRESHOLD_KEY() { return AUDIO_DYNAMICS_GATE_THRESHOLD_KEY; },
+  get AUDIO_DYNAMICS_LIMITER_CEILING_KEY() { return AUDIO_DYNAMICS_LIMITER_CEILING_KEY; },
+  get AUDIO_DYNAMICS_LIMITER_RELEASE_KEY() { return AUDIO_DYNAMICS_LIMITER_RELEASE_KEY; },
+  get AUDIO_DYNAMICS_RAMP_KEY() { return AUDIO_DYNAMICS_RAMP_KEY; },
+  get getDefaultTandaSize() { return getDefaultTandaSize; },
+  get getNewCollectionLimit() { return getNewCollectionLimit; },
+  get getSearchMinScore() { return getSearchMinScore; },
+  get getSearchBpmRange() { return getSearchBpmRange; },
+  get getTrimPaddingSeconds() { return getTrimPaddingSeconds; },
+  get getGapBetweenTracks() { return getGapBetweenTracks; },
+  get getGapBeforeTanda() { return getGapBeforeTanda; },
+  get getGapBeforeCortina() { return getGapBeforeCortina; },
+  get getStopFadeSeconds() { return getStopFadeSeconds; },
+  get getCortinaFadeSeconds() { return getCortinaFadeSeconds; },
+  get getCortinaLevelPercent() { return getCortinaLevelPercent; },
+  get renderTandaSearchResults() { return renderTandaSearchResults; },
+  get setMainCompressionDepthPercent() { return setMainCompressionDepthPercent; },
+  get syncDynamicsRuntimeForActivePlayback() { return syncDynamicsRuntimeForActivePlayback; },
+  get normalizeTandaSearchSizeInput() { return normalizeTandaSearchSizeInput; },
+  get getLanguage() { return getLanguage; },
+  get appMode() { return appMode; },
+  get applyTranslations() { return applyTranslations; },
+  get clipboardCollections() { return clipboardCollections; },
+  set clipboardCollections(value) { clipboardCollections = value; },
+  get ensureDefaultCollection() { return ensureDefaultCollection; },
+  get ensureNewCollection() { return ensureNewCollection; },
+  get ensureTopCollection() { return ensureTopCollection; },
+  get ensureLeastCollection() { return ensureLeastCollection; },
+  get ensureAvailableCollection() { return ensureAvailableCollection; },
+  get saveClipboardCollections() { return saveClipboardCollections; },
+  get renderClipboardCollections() { return renderClipboardCollections; },
+  get renderOrchestraRegistry() { return renderOrchestraRegistry; },
+  get ensureDefaultStyles() { return ensureDefaultStyles; },
+  get blockPlaybackForLibraryMaintenance() { return blockPlaybackForLibraryMaintenance; },
+  get setAppModeState() { return setAppModeState; },
+  get attachActivePlaylistTrackToRun() { return attachActivePlaylistTrackToRun; },
+  get setTrackEditorOpen() { return setTrackEditorOpen; },
+  get setCortinaModalVisible() { return setCortinaModalVisible; },
+  get updateTrackEditorPresentation() { return updateTrackEditorPresentation; },
+  get renderTandaDesigner() { return renderTandaDesigner; },
+  get updatePlaylistControls() { return updatePlaylistControls; },
+  get verifyOutputSelection() { return verifyOutputSelection; },
+  get ensureAudioOutputs() { return ensureAudioOutputs; },
+  get orchestraRegistry() { return orchestraRegistry; },
+  set orchestraRegistry(value) { orchestraRegistry = value; },
+  get showConfirmModal() { return showConfirmModal; },
+  get saveOrchestraRegistry() { return saveOrchestraRegistry; },
+  get orchestraFilterText() { return orchestraFilterText; },
+  set orchestraFilterText(value) { orchestraFilterText = value; },
+  get styleFamilies() { return styleFamilies; },
+  get setStyleFamilies() { return setStyleFamilies; },
+  get recomputePlaylistMismatches() { return recomputePlaylistMismatches; },
+  get getActiveCollection() { return getActiveCollection; },
+  get activeClipboardCollectionId() { return activeClipboardCollectionId; },
+  set activeClipboardCollectionId(value) { activeClipboardCollectionId = value; },
+  get styleReviewTrackIds() { return styleReviewTrackIds; },
+  get headphoneAvailable() { return headphoneAvailable; },
+  get isTrackEditorOpen() { return isTrackEditorOpen; },
+  get getTrackDataFromRow() { return getTrackDataFromRow; },
+  get resolveTrackById() { return resolveTrackById; },
+  get resolveTandaForSearch() { return resolveTandaForSearch; },
+  get getClipboardMoveTargets() { return getClipboardMoveTargets; },
+  get handleDuplicateJump() { return handleDuplicateJump; },
+  get toggleTandaRow() { return toggleTandaRow; },
+  get closeDetailMenus() { return closeDetailMenus; },
+  get closeRowMenus() { return closeRowMenus; },
+  get toggleRowMenu() { return toggleRowMenu; },
+  get openTrackEditor() { return openTrackEditor; },
+  get runSearchForTrack() { return runSearchForTrack; },
+  get runFindTandasForTrack() { return runFindTandasForTrack; },
+  get runSearchForTanda() { return runSearchForTanda; },
+  get playOnChannel() { return playOnChannel; },
+  get previewSearchTrackOnHeadphones() { return previewSearchTrackOnHeadphones; },
+  get playTrackForMode() { return playTrackForMode; },
+  get updateHeadphoneButtonIndicators() { return updateHeadphoneButtonIndicators; },
+  get addTrackToClipboard() { return addTrackToClipboard; },
+  get addTandaToClipboard() { return addTandaToClipboard; },
+  get openTandaInDesigner() { return openTandaInDesigner; },
+  get addTrackToActiveTanda() { return addTrackToActiveTanda; },
+  get sendTrackToPlaylistTanda() { return sendTrackToPlaylistTanda; },
+  get addTandaToPlaylist() { return addTandaToPlaylist; },
+  get moveTrackBetweenClipboardCollections() { return moveTrackBetweenClipboardCollections; },
+  get moveTandaBetweenClipboardCollections() { return moveTandaBetweenClipboardCollections; },
+  get openTrackMoveTargetMenu() { return openTrackMoveTargetMenu; },
+  get openTandaMoveTargetMenu() { return openTandaMoveTargetMenu; },
+  get removeClipboardTrack() { return removeClipboardTrack; },
+  get removeClipboardTanda() { return removeClipboardTanda; },
+  get activatePanelTab() { return activatePanelTab; },
+  get clipPanel() { return clipPanel; },
+  get selectedClipboardTrackId() { return selectedClipboardTrackId; },
+  set selectedClipboardTrackId(value) { selectedClipboardTrackId = value; },
+  get selectedClipboardTandaId() { return selectedClipboardTandaId; },
+  set selectedClipboardTandaId(value) { selectedClipboardTandaId = value; },
+  get panelTabButtons() { return panelTabButtons; },
+  get handleTandaAction() { return handleTandaAction; },
+  get handleDropToTanda() { return handleDropToTanda; },
+  get closeStyleVariantMenu() { return closeStyleVariantMenu; },
+  get closeCollectionTargetMenu() { return closeCollectionTargetMenu; },
+  get setActiveSearchTabState() { return setActiveSearchTabState; },
+  get updateSearchTabVisibility() { return updateSearchTabVisibility; },
+  get setActiveRightTabState() { return setActiveRightTabState; },
+  get preserveDesignerSourceStylesOnNextTabActivation() { return preserveDesignerSourceStylesOnNextTabActivation; },
+  set preserveDesignerSourceStylesOnNextTabActivation(value) { preserveDesignerSourceStylesOnNextTabActivation = value; },
+  get getPlaylistTargetIndex() { return getPlaylistTargetIndex; },
+  get selectedStyles() { return selectedStyles; },
+  set selectedStyles(value) { selectedStyles = value; },
+  get toBaseStyleFilters() { return toBaseStyleFilters; },
+  get getDefaultPlaylistStyles() { return getDefaultPlaylistStyles; },
+  get playlistPanel() { return playlistPanel; },
+  get resolvePlaylistRowIndex() { return resolvePlaylistRowIndex; },
+  get resolveSearchStylesForPlaylistIndex() { return resolveSearchStylesForPlaylistIndex; },
+  get isCortinaIndexEditable() { return isCortinaIndexEditable; },
+  get isPlaylistIndexLocked() { return isPlaylistIndexLocked; },
+  get isPlaylistTandaSlotLocked() { return isPlaylistTandaSlotLocked; },
+  get getPlaylistTrackTargetIndex() { return getPlaylistTrackTargetIndex; },
+  get playlistOpenTandaIndex() { return playlistOpenTandaIndex; },
+  set playlistOpenTandaIndex(value) { playlistOpenTandaIndex = value; },
+  get getRuleForSlot() { return getRuleForSlot; },
+  get getPlaylistStyleMap() { return getPlaylistStyleMap; },
+  get selectedTandaId() { return selectedTandaId; },
+  get playback() { return playback; },
+  get resolveTandaDraft() { return resolveTandaDraft; },
+  get handleDropToPlaylist() { return handleDropToPlaylist; },
+  get createEmptyTanda() { return createEmptyTanda; },
+  get tandaEditorReturnTab() { return tandaEditorReturnTab; },
+  set tandaEditorReturnTab(value) { tandaEditorReturnTab = value; },
+  get tandaEditorHostTab() { return tandaEditorHostTab; },
+  set tandaEditorHostTab(value) { tandaEditorHostTab = value; },
+  get tandaDrafts() { return tandaDrafts; },
+  set tandaDrafts(value) { tandaDrafts = value; },
+  get generateDesignerTanda() { return generateDesignerTanda; },
+  get setActiveTanda() { return setActiveTanda; },
+  get openCortinaModal() { return openCortinaModal; },
+  get showPlaylistTandaRemoveModal() { return showPlaylistTandaRemoveModal; },
+  get retainPlaylistTargetAtIndex() { return retainPlaylistTargetAtIndex; },
+  get retainPlaylistTrackTargetAtIndex() { return retainPlaylistTrackTargetAtIndex; },
+  get applyPlaylistTargetStyles() { return applyPlaylistTargetStyles; },
+  get playlistTargetIndex() { return playlistTargetIndex; },
+  set playlistTargetIndex(value) { playlistTargetIndex = value; },
+  get centerPlaylistTargetOnNextRender() { return centerPlaylistTargetOnNextRender; },
+  set centerPlaylistTargetOnNextRender(value) { centerPlaylistTargetOnNextRender = value; },
+  get isPlaylistRunActive() { return isPlaylistRunActive; },
+  get confirmedLiveTandaEditIndex() { return confirmedLiveTandaEditIndex; },
+  set confirmedLiveTandaEditIndex(value) { confirmedLiveTandaEditIndex = value; },
+  get markPlaylistPulse() { return markPlaylistPulse; },
+  get validateTandaForSlot() { return validateTandaForSlot; },
+  get showAlertAction() { return showAlertAction; },
+  get ensurePlaylistEditableTanda() { return ensurePlaylistEditableTanda; },
+  get liveTandaEdit() { return liveTandaEdit; },
+  set liveTandaEdit(value) { liveTandaEdit = value; },
+  get createPlaceholderTanda() { return createPlaceholderTanda; },
+  get addTandaToActiveCollection() { return addTandaToActiveCollection; },
+  get addTrackToActiveCollection() { return addTrackToActiveCollection; },
+  get normalizePlaylist() { return normalizePlaylist; },
+  get getSearchPanel() { return getSearchPanel; },
+  get createPlaylistTandaForSlot() { return createPlaylistTandaForSlot; },
+  get ensureTandaDraft() { return ensureTandaDraft; },
+  get startPlaylistFrom() { return startPlaylistFrom; },
+  get placeTandaInPlaylistSlot() { return placeTandaInPlaylistSlot; },
+  get availableStyles() { return availableStyles; },
+  get getSequenceLabel() { return getSequenceLabel; },
+  get getTandaSequenceLabel() { return getTandaSequenceLabel; },
+  get searchSortButtons() { return searchSortButtons; },
+  get searchState() { return searchState; },
+  get allowAppClose() { return allowAppClose; },
+  set allowAppClose(value) { allowAppClose = value; },
+  get getVolatileUnsavedTandaSummary() { return getVolatileUnsavedTandaSummary; },
+  get scheduleSearch() { return scheduleSearch; },
+  get patchSearchState() { return patchSearchState; },
+  get updateSortButtons() { return updateSortButtons; },
+  get handleSearchScroll() { return handleSearchScroll; },
+  get handleDropToClipboard() { return handleDropToClipboard; },
+  get markUserInteraction() { return markUserInteraction; },
+  get tabButtons() { return tabButtons; },
+  get tabPanels() { return tabPanels; },
+  get setSettingsOpen() { return setSettingsOpen; },
+  get showAlert() { return showAlert; },
+  get formatAlertErrorMessage() { return formatAlertErrorMessage; },
+  get loadPlayCounts() { return loadPlayCounts; },
+  get loadOrchestraRegistry() { return loadOrchestraRegistry; },
+  get loadClipboardCollections() { return loadClipboardCollections; },
+  get invalidateSmartCollectionsCache() { return invalidateSmartCollectionsCache; },
+  get showClipboardClearModal() { return showClipboardClearModal; },
+  get isReadOnlyCollectionId() { return isReadOnlyCollectionId; },
+  get includedClipboardCollectionIds() { return includedClipboardCollectionIds; },
+  set includedClipboardCollectionIds(value) { includedClipboardCollectionIds = value; },
+  get setRatingFilter() { return setRatingFilter; },
+  get ratingFilter() { return ratingFilter; },
+  get clipboardFilterText() { return clipboardFilterText; },
+  get setClipboardFilterTextState() { return setClipboardFilterTextState; },
+  get playlistFilterText() { return playlistFilterText; },
+  get playlistFilterOrchestra() { return playlistFilterOrchestra; },
+  set playlistFilterOrchestra(value) { playlistFilterOrchestra = value; },
+  get playlistFilterTandaIds() { return playlistFilterTandaIds; },
+  set playlistFilterTandaIds(value) { playlistFilterTandaIds = value; },
+  get setPlaylistFilterTextState() { return setPlaylistFilterTextState; },
+  get schedulePlaylistFilterAutoClear() { return schedulePlaylistFilterAutoClear; },
+  get clearPlaylistFilterTimer() { return clearPlaylistFilterTimer; },
+  get activeRightTab() { return activeRightTab; },
+  get clearTandaDesignerDrafts() { return clearTandaDesignerDrafts; },
+  get showPlaylistClearModal() { return showPlaylistClearModal; },
+  get clearAndAutofillPlaylist() { return clearAndAutofillPlaylist; },
+  get clearPlaylist() { return clearPlaylist; },
+  get renderPlaylistStats() { return renderPlaylistStats; },
+  get setPlaylistStatsModalVisible() { return setPlaylistStatsModalVisible; },
+  get searchDiversityRenderInFlight() { return searchDiversityRenderInFlight; },
+  set searchDiversityRenderInFlight(value) { searchDiversityRenderInFlight = value; },
+  get setSearchDiversityModalVisible() { return setSearchDiversityModalVisible; },
+  get renderSearchDiversityStats() { return renderSearchDiversityStats; },
+  get renderNowPlayingDynamicsControl() { return renderNowPlayingDynamicsControl; },
+  get getAudioDynamicsDepthPercent() { return getAudioDynamicsDepthPercent; },
+  get openAvLagCalibration() { return openAvLagCalibration; },
+  get closeAvLagCalibration() { return closeAvLagCalibration; },
+  get avLagCalibrationLoop() { return avLagCalibrationLoop; },
+  get stopAvLagCalibration() { return stopAvLagCalibration; },
+  get startAvLagCalibration() { return startAvLagCalibration; },
+  get clearPlayCounts() { return clearPlayCounts; },
+  get getPlaylistSequenceInput() { return getPlaylistSequenceInput; },
+  get cortinaPlaying() { return cortinaPlaying; },
+  get cortinaStopRequested() { return cortinaStopRequested; },
+  set cortinaStopRequested(value) { cortinaStopRequested = value; },
+  get requestImmediateCortinaStop() { return requestImmediateCortinaStop; },
+  get setCortinaControlsVisible() { return setCortinaControlsVisible; },
+  get cortinaAllowFull() { return cortinaAllowFull; },
+  set cortinaAllowFull(value) { cortinaAllowFull = value; },
+  get cortinaAutoStopRevision() { return cortinaAutoStopRevision; },
+  set cortinaAutoStopRevision(value) { cortinaAutoStopRevision = value; },
+  get applyDynamicLevelToChannel() { return applyDynamicLevelToChannel; },
+  get runSearchQuery() { return runSearchQuery; },
+  get clearTrackEditorState() { return clearTrackEditorState; },
+  get renderDeletedTracks() { return renderDeletedTracks; },
+  get refreshUnstyledCollection() { return refreshUnstyledCollection; },
+  get loadAudioSimilarityReport() { return loadAudioSimilarityReport; },
+  get resolveNowPlayingState() { return resolveNowPlayingState; },
+  get stopChannelPlayback() { return stopChannelPlayback; },
+  get seekToWaveformPosition() { return seekToWaveformPosition; },
+  get renderPlaybackDiagnosticsLog() { return renderPlaybackDiagnosticsLog; },
+  get resumePlaylistPlayback() { return resumePlaylistPlayback; },
+  get startPlaylistPlayback() { return startPlaylistPlayback; },
+  get stopPlaybackFromPlaylistControls() { return stopPlaybackFromPlaylistControls; },
+  get showRootRelocationOptionsModal() { return showRootRelocationOptionsModal; },
+  get libraryWorkflowRoots() { return libraryWorkflowRoots; },
+  get legacyImportRootPath() { return legacyImportRootPath; },
+  get withLibraryMaintenanceProgress() { return withLibraryMaintenanceProgress; },
+  get applyStoredLegacyStyleMappingsForImport() { return applyStoredLegacyStyleMappingsForImport; },
+  get libraryWorkflowLegacyStylesReviewed() { return libraryWorkflowLegacyStylesReviewed; },
+  set libraryWorkflowLegacyStylesReviewed(value) { libraryWorkflowLegacyStylesReviewed = value; },
+  get libraryWorkflowLegacyImported() { return libraryWorkflowLegacyImported; },
+  set libraryWorkflowLegacyImported(value) { libraryWorkflowLegacyImported = value; },
+  get verifyLegacyReadiness() { return verifyLegacyReadiness; },
+  get libraryWorkflowStepToggles() { return libraryWorkflowStepToggles; },
+  get libraryWorkflowExpandedStepTouched() { return libraryWorkflowExpandedStepTouched; },
+  set libraryWorkflowExpandedStepTouched(value) { libraryWorkflowExpandedStepTouched = value; },
+  get libraryWorkflowExpandedStep() { return libraryWorkflowExpandedStep; },
+  set libraryWorkflowExpandedStep(value) { libraryWorkflowExpandedStep = value; },
+  get libraryWorkflowStepMarkers() { return libraryWorkflowStepMarkers; },
+  get libraryRootsDoneButton() { return libraryRootsDoneButton; },
+  get legacyStyleReviewDoneButton() { return legacyStyleReviewDoneButton; },
+  get scrollLibraryWorkflowToTop() { return scrollLibraryWorkflowToTop; },
+  get legacyStylesButton() { return legacyStylesButton; },
+  get loadLegacyStylesForDisplay() { return loadLegacyStylesForDisplay; },
+  get exportTandasBtn() { return exportTandasBtn; },
+  get tandaExportResult() { return tandaExportResult; },
+  get derivedCachesSection() { return derivedCachesSection; },
+  get verifyCachedFilesBtn() { return verifyCachedFilesBtn; },
+  get clearCachedFilesBtn() { return clearCachedFilesBtn; },
+  initializePlaylistTransfer: () => initializeTransferActions(rendererElements, {
+    t,
+    setStatus,
+    refreshViews: () => {
+      renderPlaylist();
+      renderAllLists();
+      updateNowPlayingDisplay();
+    },
+    showPlaylist: async () => {
+      activateRightTab("playlist-tab");
+      await setSettingsOpen(false);
+    },
+  }),
+  get resetDbBtn() { return resetDbBtn; },
+  get undeleteTracksButton() { return undeleteTracksButton; },
+  get undeleteTracksList() { return undeleteTracksList; },
+  get undeleteTracksResult() { return undeleteTracksResult; },
+  get ensureCortinaDurationDefault() { return ensureCortinaDurationDefault; },
+  get loadPlaylistFromStorage() { return loadPlaylistFromStorage; },
+  get maybeShowAnalysisRefreshPopup() { return maybeShowAnalysisRefreshPopup; },
+  get maybeShowReleaseUpdatePopup() { return maybeShowReleaseUpdatePopup; },
+  get isMainPlaybackActive() { return isMainPlaybackActive; },
+  get clipboardCollectionsTabs() { return clipboardCollectionsTabs; },
+  get maybeAutoCenterPlaylist() { return maybeAutoCenterPlaylist; },
+});
 
 const audioSimilarityController = createAudioSimilarityController({
   t,
@@ -16088,7 +7458,7 @@ const styleSettingsController = createStyleSettingsController({
   styleFamilyVariantsInput,
   renameFamily: async (family, base, code) => {
     if (!window.tanda || appMode === "live" || playlistPlayback.status !== "idle" ||
-      isMainPlaybackActive() || mainPlaybackRequestsInFlight > 0 ||
+      isMainPlaybackActive() || hasMainPlaybackRequest() ||
       !base || !/^[A-Z]{1,3}$/.test(code) || !styleFamilies.includes(family) ||
       styleFamilies.some((other) => other !== family &&
         (other.code === code || other.base.toLowerCase() === base.toLowerCase()))) {
@@ -16156,6 +7526,23 @@ const {
   setStyleFamilies,
   applyStoredLegacyStyleMappingsForImport,
 } = styleSettingsController;
+
+const { pickAutofillTandaForSlot, pickGeneratedTandaForSlot } = createTandaCandidateSelector({
+  getTandaTracks,
+  artistKey,
+  yearValue,
+  isAutofillTrackUsed,
+  validateTandaForSlot,
+  getDefaultTandaSize,
+  getDefaultPlaylistTandaSize,
+  getDefaultPlaylistStyles,
+  styleMatchesFilter,
+  normalizeTrackTitleForAutofill,
+  canonicalizeStyleForMatching,
+  cacheTrack: (track) => trackCache.set(track.id, track),
+  getAvailableStyles: () => availableStyles,
+  ensureTandaDraft,
+});
 
 init().catch((error) => {
   setStatus(error instanceof Error ? error.message : t("statusUnknownError"));

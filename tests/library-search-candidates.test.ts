@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchSearchCandidates } from "../app/src/main/library/search";
+import { countFuzzyTracks, fetchSearchCandidates, fuzzySearchTracks } from "../app/src/main/library/search";
 
 type MockTrack = {
   id: string;
@@ -36,6 +36,40 @@ const makeMockDb = (tracks: MockTrack[]) => {
 };
 
 describe("search candidate source filtering", () => {
+  it("ranks lightweight rows and hydrates only page IDs in ranked order", () => {
+    const candidates = [
+      { id: "a", title: "A", album: "Tango" },
+      { id: "b", title: "B", album: "Tango" },
+      { id: "c", title: "C", album: "Tango" },
+    ];
+    const reads: Array<{ sql: string; params: unknown[] }> = [];
+    const db = {
+      prepare: (sql: string) => ({
+        pluck: () => ({ get: () => 1 }),
+        all: (...params: unknown[]) => {
+          reads.push({ sql, params });
+          if (!sql.includes("t.analysis_json")) return candidates;
+          const ids = JSON.parse(String(params[0])) as string[];
+          return candidates.filter(({ id }) => ids.includes(id)).reverse()
+            .map((row) => ({ ...row, analysis_json: "{}" }));
+        },
+      }),
+    } as unknown as Parameters<typeof fuzzySearchTracks>[0];
+    const filters = { query: 'album:"Tango"', styles: [], minScore: 0.19, bpmRange: 5 };
+
+    const result = fuzzySearchTracks(db, filters, 2, 1, "title", "asc");
+    expect(result.total).toBe(3);
+    expect(result.page.map(({ id, analysis_json }) => [id, analysis_json]))
+      .toEqual([["b", "{}"], ["c", "{}"]]);
+    expect(reads).toHaveLength(2);
+    expect(reads[0].sql).not.toContain("t.analysis_json");
+    expect(reads[0].sql).not.toContain("t.full_path");
+    expect(reads[1].params).toEqual(['["b","c"]']);
+    expect(countFuzzyTracks(db, filters, "title", "asc")).toBe(3);
+    expect(fuzzySearchTracks(db, filters, 2, 3, "title", "asc").page).toEqual([]);
+    expect(reads).toHaveLength(2);
+  });
+
   it("includes only music-root tracks and applies optional style filter", () => {
     const db = makeMockDb([
       { id: "music-tango", rootKind: "music", genre: "Tango" },

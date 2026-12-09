@@ -164,6 +164,10 @@ Victoria`, while a one-token result represents only half of that two-token query
   renormalized per-query.
 - FR-091.4.R8: Year and tempo intent use proximity scoring curves and configurable
   missing-metadata fallback scores.
+- FR-091.4.R8a: For relevance queries whose only metadata intent is recording
+  year, compare year proximity after text match strength and before secondary
+  lexical tie-breakers such as field length. This applies to bare and scoped
+  year tokens.
 - FR-091.4.R9: Style chip selection remains the only hard style filter gate; style
   words typed into the query box still participate in normal text ranking.
 - FR-091.4.R10: Quoted phrases in the query are treated as explicit phrase intent

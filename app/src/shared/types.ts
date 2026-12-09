@@ -723,6 +723,8 @@ export type AppApi = {
     setName?: string;
   }) => Promise<CortinaTrackRow[]>;
   listBackgroundImages: (group?: "images" | "cortina_images") => Promise<string[]>;
+  listDisplayBackgrounds: (group: "images" | "cortina_images") => Promise<Array<{ id: string; url: string }>>;
+  selectDisplayBackground: (id: string | null) => Promise<void>;
   openDisplay: () => Promise<{ ok: boolean }>;
   getDisplayStatus: () => Promise<{
     open: boolean;

@@ -2,7 +2,7 @@ import type { RatingFilter } from "../../shared/rating-filter";
 import { buildRatingWhere, trackRatingSql } from "./rating-filter";
 import Database from "better-sqlite3";
 import { TrackRow } from "../../shared/types";
-import { filterAndScoreTracks, parseScopedSearchQuery } from "./fuzzy-search";
+import { filterAndScoreTracks, parseScopedSearchQuery, type SearchTrackRow } from "./fuzzy-search";
 import { buildSearchVisibilityWhere } from "../search-config";
 import { findIndexedTrackCandidateIds } from "./search-index";
 
@@ -44,7 +44,15 @@ const buildSearchCacheKey = (
   sortDir,
 });
 
-const selectTrackSql = `select t.id, t.full_path, t.relative_path, t.title, t.artist, t.artist_summary, t.singer, t.album,\n  t.album_artist, t.year, t.genre, t.bpm, t.notes, t.instrumental, t.duration_ms, t.start_offset_ms, t.end_trim_ms,\n  t.analysis_json, t.loudness_db, t.gain_db, t.tag_error, t.analysis_error\nfrom tracks t\njoin library_roots r on r.id = t.root_id\nwhere r.kind = 'music' and t.deleted_at is null${buildSearchVisibilityWhere()}`;
+const searchColumns = `t.id, t.title, t.artist, t.artist_summary, t.singer, t.album,
+  t.album_artist, t.year, t.genre, t.bpm, t.notes, t.instrumental`;
+const trackSource = `from tracks t
+join library_roots r on r.id = t.root_id
+where r.kind = 'music' and t.deleted_at is null${buildSearchVisibilityWhere()}`;
+const selectTrackSql = `select ${searchColumns}, t.full_path, t.relative_path,
+  t.duration_ms, t.start_offset_ms, t.end_trim_ms, t.analysis_json,
+  t.loudness_db, t.gain_db, t.tag_error, t.analysis_error
+${trackSource}`;
 
 export const findSearchCandidateIds = (
   db: Database.Database,
@@ -81,12 +89,12 @@ export const fetchSearchCandidates = (
   const candidateSql = candidateIds
     ? " and t.id in (select value from json_each(?))"
     : "";
-  return db.prepare(`${selectTrackSql}${styleSql}${ratingSql}${candidateSql}`)
+  return db.prepare(`select ${searchColumns} ${trackSource}${styleSql}${ratingSql}${candidateSql}`)
     .all(
       ...styles,
       ...condition.values,
       ...(candidateIds ? [JSON.stringify(candidateIds)] : []),
-    ) as TrackRow[];
+    ) as SearchTrackRow[];
 };
 
 export const getScoredSearchTracks = (
@@ -141,7 +149,15 @@ export const fuzzySearchTracks = (
 ) => {
   const scored = getScoredSearchTracks(db, filters, sortBy, sortDir);
   const total = scored.length;
-  const page = scored.slice(offset, offset + limit).map((entry) => entry.track);
+  const ids = scored.slice(offset, offset + limit).map(({ track }) => track.id);
+  if (ids.length === 0) return { total, page: [] as TrackRow[] };
+  const rows = db.prepare(`${selectTrackSql} and t.id in (select value from json_each(?))`)
+    .all(JSON.stringify(ids)) as TrackRow[];
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const page = ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
   return { total, page };
 };
 

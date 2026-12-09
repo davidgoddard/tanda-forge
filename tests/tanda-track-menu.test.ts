@@ -8,20 +8,24 @@ describe("tanda editor track menu", () => {
     "utf8",
   );
 
+  const designer = fs.readFileSync("app/src/renderer/controllers/tanda-designer-view.ts", "utf8");
+  const editActions = fs.readFileSync("app/src/renderer/controllers/tanda-edit-actions.ts", "utf8");
+  const menus = fs.readFileSync("app/src/renderer/controllers/renderer-row-menus.ts", "utf8");
+
   it("keeps preview and move actions outside the shared overflow menu", () => {
-    expect(renderer).toContain('menu.className = "tanda-track-menu"');
-    expect(renderer).toContain('menuButton.dataset.action = "tanda-track-menu"');
-    expect(renderer).toContain("actions.append(upButton, downButton)");
+    expect(designer).toContain('menu.className = "tanda-track-menu"');
+    expect(designer).toContain('menuButton.dataset.action = "tanda-track-menu"');
+    expect(designer).toContain("actions.append(upButton, downButton)");
   });
 
   it("offers edit, search, conditional find, clipboard, and discard actions", () => {
-    expect(renderer).toContain('"tanda-edit-track"');
-    expect(renderer).toContain('"tanda-search-track"');
-    expect(renderer).toContain('"tanda-find-track-tandas"');
-    expect(renderer).toContain('"tanda-remove"');
-    expect(renderer).toContain('"tanda-discard-track"');
-    expect(renderer).toContain(
-      "isTrackUsedInOtherTanda(trackTandaUsageCache.get(trackId), tanda)",
+    expect(designer).toContain('"tanda-edit-track"');
+    expect(designer).toContain('"tanda-search-track"');
+    expect(designer).toContain('"tanda-find-track-tandas"');
+    expect(designer).toContain('"tanda-remove"');
+    expect(designer).toContain('"tanda-discard-track"');
+    expect(designer).toContain(
+      "isTrackUsedInOtherTanda(deps.trackTandaUsageCache.get(trackId), tanda)",
     );
     expect(renderer).toContain(
       "usage.tandaIds.some((id) => !editedSavedIds.has(id))",
@@ -29,10 +33,10 @@ describe("tanda editor track menu", () => {
   });
 
   it("only sends the track to the clipboard for the clipboard action", () => {
-    expect(renderer).toContain(
+    expect(editActions).toContain(
       'if (trackId && action === "tanda-remove")',
     );
-    expect(renderer).toContain(
+    expect(editActions).toContain(
       'if (action === "tanda-remove" || action === "tanda-discard-track")',
     );
   });
@@ -45,9 +49,9 @@ describe("tanda editor track menu", () => {
   });
 
   it("keeps tanda variant menus mounted until the selection click completes", () => {
-    const start = renderer.indexOf("const openTandaStyleVariantMenu =");
-    const end = renderer.indexOf("const getClipboardMoveTargets =", start);
-    const implementation = renderer.slice(start, end);
+    const start = menus.indexOf("const openTandaStyleVariantMenu =");
+    const end = menus.indexOf("const getClipboardMoveTargets =", start);
+    const implementation = menus.slice(start, end);
 
     expect(implementation).toContain('item.addEventListener("click"');
     expect(implementation).not.toContain('item.addEventListener("pointerdown"');

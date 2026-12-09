@@ -1,15 +1,12 @@
 import fs from "fs";
-import path from "path";
 import { describe, expect, it } from "vitest";
 
 describe("tanda designer playlist action", () => {
   it("always renders an add-to-playlist action using an independent playlist copy", () => {
-    const renderer = fs.readFileSync(
-      path.join(process.cwd(), "app/src/renderer/renderer.ts"),
-      "utf8",
-    );
-    expect(renderer).toContain('playlistButton.dataset.action = "tanda-playlist"');
-    expect(renderer).toContain('cloneTandaWithNewId(tanda, "playlist")');
-    expect(renderer).toContain("playlistCopy.playlistUnsaved = true");
+    const actions = fs.readFileSync("app/src/renderer/controllers/tanda-edit-actions.ts", "utf8");
+    const designer = fs.readFileSync("app/src/renderer/controllers/tanda-designer-view.ts", "utf8");
+    expect(designer).toContain('playlistButton.dataset.action = "tanda-playlist"');
+    expect(actions).toContain('cloneTandaWithNewId(tanda, "playlist")');
+    expect(actions).toContain("playlistCopy.playlistUnsaved = true");
   });
 });

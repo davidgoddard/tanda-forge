@@ -772,6 +772,17 @@ describe("fuzzy search helpers", () => {
     expect(bare.map(({ track }) => track.id)).toEqual(["exact", "near", "far"]);
   });
 
+  it.each(["1945 arienzo", "arienzo year:1945"])("ranks the exact recording year for %s", (query) => {
+    const artist = "Juan D'Arienzo";
+    const tracks = [
+      buildTrack({ id: "near", title: "Color Cielo", artist, year: "1944", album: "1944 DTOTY" }),
+      buildTrack({ id: "exact", title: "Don Alfonso", artist, artist_summary: artist, year: "1945", album: "Corrientes Y Esmeralda" }),
+      buildTrack({ id: "far", title: "Consejos", artist, year: "1942", album: "1942 DTOTY" }),
+    ];
+    expect(filterAndScoreTracks(tracks, { query, minScore: 0.19, bpmRange: 5 })
+      .map(({ track }) => track.id)).toEqual(["exact", "near", "far"]);
+  });
+
   it("uses similarity mode when numeric tokens are present and favors close year/tempo", () => {
     const close = buildTrack({
       id: "close",

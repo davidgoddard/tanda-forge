@@ -80,3 +80,34 @@ app/
 - ARCH-004.R3: Locale source maps remain separate and explicit. Runtime English
   fallback is permitted, but source-map inheritance must not conceal missing
   locale keys from completeness tests.
+
+
+## Remote Display Service
+
+- ARCH-RD-001.R1: Main owns the optional LAN HTTP service (`remote-display.ts`),
+  bearer authentication, DNS-SD discovery, approved background catalog and
+  display snapshots. Only authenticated GET requests expose state/events/assets;
+  unauthenticated `/info` exposes discovery capabilities only. HTTP is intended
+  for trusted LANs and does not encrypt tokens or display content.
+- ARCH-RD-001.R2: Only the main application renderer may enable the service.
+  Only the display renderer may report selected image IDs. Main resolves IDs
+  from its own catalog, never arbitrary renderer-supplied paths. File identity is
+  checked before serving assets; changed/removed files invalidate their IDs.
+- ARCH-RD-001.R3: The service consumes display payloads after the existing AV-lag
+  scheduler. Local image selections use a single-image timeline; closing the
+  display window restores the server schedule. Explicit background group and
+  opacity preserve normal/cortina presentation.
+- ARCH-RD-001.R4: Device-sized JPEGs are produced by the resolved FFmpeg binary
+  outside the Electron main process, using one conversion and one decoder/filter
+  thread at a time. Inputs are opened/validated by main; the child inherits the
+  descriptor. Limit conversion time to 20 seconds, source files to 64 MiB,
+  output to 20 MiB, dimensions to 3840×2160, and the cache to 16 entries/32 MiB.
+  Busy clients retry; failures do not stop the state service or playback.
+- ARCH-RD-001.R5: The Pi viewer polls authenticated state, estimates server time,
+  caches images and requests its canvas resolution. Original-image fallback
+  supports older servers. The installer waits for the DRM device, uses a software
+  framebuffer, and restores an identity HDMI colour matrix. It must not switch
+  the installation connection; the enabled network selector acts after boot.
+
+See [remote display setup and API](../docs/remote-display-guide.md) and
+[decision record](../docs/decisions/2026-12-09-remote-display-boards.md).

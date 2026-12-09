@@ -79,7 +79,7 @@ export const shouldStartPlaylistFromClick = (
 
 export const resolveTandaPlaylistDestination = (
   explicitTargetIndex: number | null,
-  items: unknown[],
+  items: readonly unknown[],
 ) => {
   if (
     explicitTargetIndex !== null &&

@@ -18,6 +18,10 @@ const ambientOrbs = [orbA, orbB, orbC].filter(Boolean);
 
 let normalImages = [];
 let cortinaImages = [];
+let lastNormalBackground = null;
+const reportBackground = (id) => {
+  window.tanda?.selectDisplayBackground?.(id).catch((error) => console.warn("Could not sync display background", error));
+};
 let normalQueue = [];
 let cortinaQueue = [];
 let activeNormalLayer = "a";
@@ -300,7 +304,9 @@ const advanceBackground = async () => {
     : activeNormalLayer === "a"
       ? imageA
       : imageB;
-  nextLayer.style.backgroundImage = `url("${next}")`;
+  nextLayer.style.backgroundImage = `url("${next.url}")`;
+  reportBackground(next.id);
+  if (!isCortina) lastNormalBackground = next.id;
   setLayerVisible(nextLayer, true);
   setLayerVisible(prevLayer, false);
   if (isCortina) {
@@ -347,6 +353,7 @@ const applyBackgroundMode = async () => {
     return;
   }
   if (anyImagesEnabled) {
+    reportBackground(lastNormalBackground);
     // Keep static image layers (if any) and avoid gradient animation when image mode is enabled.
     if (mode === "cortina") {
       setLayerVisible(cortinaImageA, false);
@@ -354,6 +361,7 @@ const applyBackgroundMode = async () => {
     }
     return;
   }
+  reportBackground(null);
   setLayerVisible(imageA, false);
   setLayerVisible(imageB, false);
   setLayerVisible(cortinaImageA, false);
@@ -374,13 +382,13 @@ const applyBackgroundMode = async () => {
 };
 
 const refreshImages = async () => {
-  if (!window.tanda?.listBackgroundImages) {
+  if (!window.tanda?.listDisplayBackgrounds) {
     normalImages = [];
     cortinaImages = [];
   } else {
     [normalImages, cortinaImages] = await Promise.all([
-      window.tanda.listBackgroundImages("images"),
-      window.tanda.listBackgroundImages("cortina_images"),
+      window.tanda.listDisplayBackgrounds("images"),
+      window.tanda.listDisplayBackgrounds("cortina_images"),
     ]);
   }
   normalQueue = shuffle(normalImages);

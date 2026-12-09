@@ -1,6 +1,6 @@
 # Tanda Forge — current handoff
 
-Updated 2026-11-27. Read this briefing first, then only the feature files needed
+Updated 2026-12-09. Read this briefing first, then only the feature files needed
 for the request. It replaces the accumulated chronological handoff; its exact
 previous contents are preserved in [the handoff archive](archive/handoff-through-2026-11-26.md).
 Search that archive only when historical context is needed; do not read it in full.
@@ -8,7 +8,7 @@ Search that archive only when historical context is needed; do not read it in fu
 ## Current state
 
 - Electron/TypeScript desktop application for library preparation, tanda design,
-  playlists and live Argentine tango events. Package version is 0.5.6.
+  playlists and live Argentine tango events. Package version is 0.5.19.
 - Main owns SQLite, local files, scanning, analysis, caches and diagnostics.
   Preload exposes the typed API; renderer owns UI and live sequencing/playback.
 - `app/src/main/main.ts`, `app/src/preload/preload.ts` and
@@ -24,7 +24,12 @@ Search that archive only when historical context is needed; do not read it in fu
   fallback, and transactional library maintenance/root operations.
 - Separate style-analysis integration was last recorded on
   `feature/style-analysis-integration`; do not assume it is part of main.
-- No new user-visible behavior is intended by the current refactoring batch.
+- `feature/remote-display-boards` integrates current main and adds authenticated
+  LAN display support, desktop image mirroring and bounded device-sized JPEGs.
+  The Pi Zero W setup was exercised on real hardware; see
+  `docs/remote-display-guide.md` and `docs/decisions/2026-12-09-remote-display-boards.md`.
+- Pi Wi-Fi selection prefers saved profiles, then joins or creates the display
+  hotspot. Never replace an already-established connection to test fallback.
 
 ## Working constraints
 
@@ -34,9 +39,9 @@ Search that archive only when historical context is needed; do not read it in fu
 - Preserve unrelated working-tree changes. Do not commit/push without a request.
 - Incremental fixes use focused tests/builds; documentation reconciliation and
   full preflight belong at a commit/push/release checkpoint (see `AGENTS.md`).
-- The current environment could not launch Electron. The user ran all 81
-  end-to-end tests successfully after the latest cortina picker extraction; ask
-  the user to rerun E2E at later significant milestones instead of retrying here.
+- Electron E2E works in this environment. Ordinary `npm run test:e2e` excludes
+  LAN-listening integration checks; run `npm run test:e2e:network` explicitly
+  when prepared to accept operating-system incoming-connection prompts.
 - Do not change FFmpeg pins or perform unrelated release verification.
 
 ## Find the code for a fix
@@ -61,12 +66,12 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 | Search/query/tab behavior | `controllers/search-controller.ts`, `modules/search-view.ts`, `app/src/main/library/search.ts` | search controller and search tests |
 | Playlist interactions/rendering | `controllers/playlist-interactions-controller.ts`, `playlist-runtime-controller.ts`, `modules/playlist-view.ts` | corresponding controller tests, `playlist-view.test.ts` |
 | Clipboard/list interactions | `controllers/library-list-interactions-controller.ts`, `modules/clipboard-view.ts` | corresponding controller tests, clipboard tests |
-| Track editor | `modules/track-editor-view.ts`, `track-editor-path.ts`; remaining coordination in `renderer.ts` | track-editor tests |
-| Tanda rows/designer | `modules/tanda-track-view.ts`; remaining designer logic in `renderer.ts` | `tanda-track-menu.test.ts`, `tanda-designer-playlist-action.test.ts` |
-| Cortina picker | `controllers/cortina-picker-controller.ts`; planning/playback remains in `renderer.ts` | `cortina-picker.test.ts`, `cortina-picker-style.test.ts` |
+| Track editor | `controllers/track-editor-actions.ts`, `track-editor-draft-controller.ts`, `modules/track-editor-view.ts` | track-editor tests |
+| Tanda rows/designer | `controllers/tanda-designer-view.ts`, `tanda-edit-actions.ts`, `modules/tanda-track-view.ts` | `tanda-track-menu.test.ts`, `tanda-designer-playlist-action.test.ts` |
+| Cortina picker | `controllers/cortina-picker-controller.ts`, `cortina-plan-controller.ts`, `playlist-playback-sequence.ts` | `cortina-picker.test.ts`, `cortina-picker-style.test.ts` |
 | BPM | `controllers/bpm-controller.ts`, `app/src/main/bpm/`, `app/src/shared/bpm.ts` | BPM tests; `docs/bpm-measurement.md` |
 | Display board | `modules/display-view.ts`, `display.js`, `display.css` | display/now-playing tests |
-| Compression/output routing | `controllers/playback-compression-controller.ts`, `modules/playback-view.ts`; audio runtime in `renderer.ts` | compression/output/normalization tests |
+| Compression/output routing | `controllers/playback-compression-controller.ts`, `channel-playback-controller.ts`, `audio-output-routing.ts`, `modules/web-audio-runtime.ts` | compression/output/normalization tests |
 | General/library/playlist settings | `controllers/settings-*-controller.ts` | corresponding settings controller tests |
 | Library maintenance, imports, root moves | `app/src/main/library/`, `app/src/main/legacy-import.ts`, `modules/library-workflow.ts` | matching library/legacy tests |
 | UI state and domain types | `state/feature-store.ts`, `domain.ts`, `app/src/shared/state/renderer-ui-store.ts` | `renderer-ui-store.test.ts`, feature-store tests |
@@ -88,11 +93,11 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 - Statistics charts are separated from report queries and playlist-filter actions.
 - Feature factories are composed before `init()`; they do not start report loads
   or background polls just by being constructed.
-- The cortina picker owns modal state, results, selection and autofill wiring;
-  renderer retains cortina planning, live edit locks and playback.
-- `renderer.ts` still owns substantial playback, designer, cortina planning, clipboard and
-  startup coordination. Continue extracting bounded features, not arbitrary line
-  ranges or an untyped shared context object. Keep each fix local where possible.
+- The cortina picker owns modal state and selection. Planning and sequencing are
+  in `cortina-plan-controller.ts` and `playlist-playback-sequence.ts`.
+- `renderer.ts` wires shared state to feature controllers. Startup order is in
+  `renderer-startup.ts`; playlist track and tanda insertion use explicit slot
+  commands. Use the code map to find each feature and its tests.
 
 ## Requirements and history
 
@@ -111,25 +116,21 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 
 ## Verification and remaining work
 
-- The user confirmed E2E passed after the designer Generate/Complete and Web
-  Audio runtime extractions, and reported audio working in a manual check.
-- Tanda summaries, sorting and expanded track details now live in
-  `modules/tanda-presentation.ts`. The user confirmed all 81 E2E tests passed
-  after this extraction.
-
-- Latest milestone: 136 unit files / 798 tests passed (1 file / 8 tests skipped)
-  and the production build passed after the cortina picker extraction. The
-  focused picker tests also passed. The concise runner reported only Vite's
-  existing CJS deprecation warning.
-- The user ran all 81 E2E tests successfully after this extraction. Electron
-  still cannot launch in the agent environment, so this is user-supplied evidence.
-- Compared 39 extracted function bodies with the baseline: 37 preserve syntax
-  apart from dependency access; the two intentional structural changes delegate
-  index building and separate duplicate-focus event registration.
-- Last recorded release verification: 130 unit files / 779 tests and production
-  build passed using Electron's matching SQLite runtime with two workers.
-- Known environment issue: plain host-Node preflight can SIGSEGV in search-index
-  tests when the SQLite native module targets Electron. Use the matching runtime
-  when required; do not treat a crash as passing or change tests to hide it.
-- This batch does not constitute a release checkpoint. Relevant end-to-end
-  workflows, packaging and FFmpeg integrity checks remain necessary for release.
+- Merge checkpoint: current main integrated; preflight passed with Electron's
+  Node runtime (152 unit files / 889 tests plus production build). Five focused
+  Electron workflows passed, including service enable/disable, real resized JPEG
+  dimensions/image mirroring, farewell, lead-in cortina and performance stop.
+- Exact installer viewer: 10 Python checks passed on the Pi. Eight mocked network
+  scenarios, installer Bash/Python syntax and whitespace checks passed. Network
+  E2E cases were subsequently moved unchanged into the opt-in network suite.
+- Real Pi Zero W: user confirmed visible display, layout and image behaviour.
+  Viewer Python tests cover text/cortina/farewell fitting, ambient rendering,
+  dimming and resolution requests. Network tests mock eight priority/failure
+  cases; the enabled service preserved the live home connection. Physical
+  away-from-home fallback has not been tested to avoid stranding the Pi.
+- Plain host-Node preflight can SIGSEGV in `search-index.test.ts` because the
+  installed SQLite module targets Electron. Use Electron's matching Node runtime.
+- Dependency audit at this checkpoint reports ten moderate legacy-glob packaging flags;
+  no high/critical or production dependency findings after the targeted fixes.
+- Cross-platform packaging is not established by the Pi hardware checks. FFmpeg
+  pins were not changed; release publishing still requires release integrity checks.

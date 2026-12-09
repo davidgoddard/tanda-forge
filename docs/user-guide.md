@@ -29,7 +29,7 @@ The app is organized into three main columns plus a settings area:
 - **Playlist (right column)**: Your running order. Add tandas/tracks, see predicted start times, and control playback.
 - **Settings (top-right gear)**: Configure audio outputs, library folders, language, styles, playlists, and diagnostics.
 
-![DJ workspace showing Search, Clipboard and Playlist](../images/user-guide-v2/01-workspace.png)
+![DJ workspace showing Search, Clipboard and Playlist](../images/user-guide/01-workspace.png)
 
 ## Overview
 
@@ -65,7 +65,7 @@ In the same Playlist settings tab there is now a **Playlist Files** section.  Th
 
 For a backup laptop, save a JSON playlist, import it on the second machine, and review missing-file warnings before the event. Use **Include cortinas** to carry over your cortina choices.
 
-![Playlist Files controls](../images/user-guide-v2/playlist-files.png)
+![Playlist Files controls](../images/user-guide/playlist-files.png)
 
 - **Save Playlist** opens a normal file-save dialog.
 - The filename extension controls the format:
@@ -197,7 +197,7 @@ Click the graph button beside **Playlist** before going live. Start with
 timeline** for shifts in tempo, vocal mix, and style. Use **Orchestra seconds** for artists that dominate
 the running order. The year and tempo distributions show the overall spread.
 
-![Playlist diversity pop-up showing tandas to review and a shared timeline for tempo, vocal mix, and dance styles](../images/user-guide-v2/playlist-diversity.png)
+![Playlist diversity pop-up showing tandas to review and a shared timeline for tempo, vocal mix, and dance styles](../images/user-guide/playlist-diversity.png)
 
 **Tandas to review** counts consistency
 issues separately: a mix of instrumental and sung tracks, multiple orchestras,
@@ -240,7 +240,7 @@ to show its position within the effective audio after saved start and end trims.
 
 ### Multiple cortinas and the cortina picker
 
-![Cortina picker opened from a playlist boundary, with search, set selection and replacement controls](../images/user-guide-v2/cortina-picker.png)
+![Cortina picker opened from a playlist boundary, with search, set selection and replacement controls](../images/user-guide/cortina-picker.png)
 
 Enable cortinas by choosing a **Cortina set** in Playlist settings. The playlist
 then provides cortina positions before its tandas and after the last tanda.
@@ -325,7 +325,7 @@ the click track and move the slider until each red circle flash coincides with
 the click heard through the selected main output; clicks occur every five
 seconds and each adjustment is saved immediately.
 
-![Audio/video lag calibration popup with slider and click-track control](../images/user-guide-v2/display-calibration.png)
+![Audio/video lag calibration popup with slider and click-track control](../images/user-guide/display-calibration.png)
 
 The audience sees the separate Display Board window. Open it using the monitor button in the main toolbar.
 
@@ -345,7 +345,7 @@ orchestra-by-style table shows existing coverage, and the year, tempo and style
 charts help you spot gaps. Use an orchestra’s search button to bring its music
 into Search and start building a tanda.
 
-![Collection diversity report showing orchestra and style coverage](../images/user-guide-v2/diversity.png)
+![Collection diversity report showing orchestra and style coverage](../images/user-guide/diversity.png)
 
 ### Music Styles
 
@@ -623,7 +623,7 @@ Tandas and tracks can be moved from one collection to another and to General by 
 
 On short notice, use Rating to surface familiar favourites while keeping the running order intact.
 
-![Search panel with Rating expanded](../images/user-guide-v2/search-rating.png)
+![Search panel with Rating expanded](../images/user-guide/search-rating.png)
 
 Open **Rating** beside **Tanda size**, below the search styles, choose **At least**, **Exactly**, or **At most**, and click a star position from 1 to 5. The filter applies to tracks and tandas in **Search and Clipboard**, including collections. The Playlist stays unchanged.
 
@@ -635,7 +635,7 @@ Close the Rating disclosure to save space; its summary still shows the active co
 
 To share tonight’s running order, save a playlist. To share reusable sets, export tandas. For recovery after disk loss, use **System Export** and keep a separate backup of your source audio.
 
-![System Export and Import controls](../images/user-guide-v2/system-transfer.png)
+![System Export and Import controls](../images/user-guide/system-transfer.png)
 
 There are three different import/export areas in the app and they serve different purposes:
 
@@ -746,7 +746,7 @@ If in doubt, use **System Export** for backup and **JSON playlist export** for s
 
 For a dancer’s request, send the recording to Designer with **T** and choose **Complete Tanda** to keep it as an anchor. Audition the suggested companions, then add the tanda to the intended playlist slot.
 
-![Tanda Designer and its draft controls](../images/user-guide-v2/designer.png)
+![Tanda Designer and its draft controls](../images/user-guide/designer.png)
 
 There are several ways a tanda can be created or filled:
 
@@ -929,14 +929,14 @@ the DJ can return the dynamic range by reducing the compression level back to ze
 
 Review the running order from top to bottom before the event. Use the filter to check how far apart two appearances by the same orchestra are, then clear the filter to restore the full running order.
 
-![Playlist panel showing the imported running order and playback controls](../images/user-guide-v2/playlist.png)
+![Playlist panel showing the imported running order and playback controls](../images/user-guide/playlist.png)
 
 ### Playlist tanda badges
 
 Read the badges before starting a tanda or replacing it. The example shows an
 auto-generated tanda above a playlist-only variation that exceeds the slot size.
 
-![Playlist rows with the blue A, amber pencil and red exclamation badges](../images/user-guide-v2/playlist-badges.png)
+![Playlist rows with the blue A, amber pencil and red exclamation badges](../images/user-guide/playlist-badges.png)
 
 | What you see | What it means and what to do |
 |---|---|
@@ -954,7 +954,7 @@ A playlist can be built up as required and then cleared using the **Clear** butt
 
 Before replacing the running order, save it so you can return to it. Choose **Clear and auto-fill** to draw on established tandas, or **Clear and auto-generate** to build from individual tracks. Review the result before going live.
 
-![Playlist Clear options and Cancel](../images/user-guide-v2/clear-options.png)
+![Playlist Clear options and Cancel](../images/user-guide/clear-options.png)
 
 - Click **Clear** in the playlist header to open playlist clear options.
 - Choose **Clear playlist** to empty the list without changing configuration.
@@ -1018,7 +1018,7 @@ their title and artist, then choose **Restore selected tracks**. Referencing
 tandas and playlists become usable again only when none of their tracks remain
 deleted or missing. This cannot recover an audio file that was deleted from disk.
 
-![Edit track popup for Taconeando, showing imported and derived style and BPM, the values in use, and the Derived BPM / correction field](../images/user-guide-v2/track-editor-analysis.png)
+![Edit track popup for Taconeando, showing imported and derived style and BPM, the values in use, and the Derived BPM / correction field](../images/user-guide/track-editor-analysis.png)
 
 In this example, the imported values are **Tango - Traditional** and **64 BPM**.
 Analysis produced **Tango** and **63 BPM**. The **Using** text shows which
@@ -1035,7 +1035,7 @@ is needed. Cortinas are excluded from the automatic BPM queue.
 
 If your imported tempos are already curated, choose **Default only** so analysis can supply missing values. Check an unexpected estimate against the music before correcting it.
 
-![System BPM controls and analysis queue](../images/user-guide-v2/bpm-settings.png)
+![System BPM controls and analysis queue](../images/user-guide/bpm-settings.png)
 
 Open **Settings → System**, find the **BPM** panel, and enable automatic
 analysis for future imports. Use **Analyse all tracks** to process or reanalyse
@@ -1121,7 +1121,7 @@ when a build is available. This integration supports Tango Audio Engine 0.52.0.
 
 For an imported folder with blank styles, configure the engine, select **Default only**, and analyse unstyled tracks. Use **Review** to listen and confirm the dance style where a decision is still needed.
 
-![System Style engine and review controls](../images/user-guide-v2/style-analysis.png)
+![System Style engine and review controls](../images/user-guide/style-analysis.png)
 
 1. In **Settings → System → Style**, select **Choose executable…**. The app checks
    the selected executable version and the FFmpeg installation used by Tanda Forge.
@@ -1195,7 +1195,7 @@ appropriate subtype in the track editor.
 
 Follow the Library setup flow from adding roots to checking readiness. If you are migrating an old Tanda Player collection, expand the optional legacy steps before scanning.
 
-![Library setup flow with configuration, migration, analysis and readiness steps](../images/user-guide-v2/library-setup.png)
+![Library setup flow with configuration, migration, analysis and readiness steps](../images/user-guide/library-setup.png)
 
 ### 1) Choose Library Root Folders
 
@@ -1281,7 +1281,7 @@ If your goal is to move the whole application state rather than just the playlis
 
 Before dancers arrive, verify the main speakers and headphones separately at a safe level. Two device labels can point to the same physical output.
 
-![Main and headphones output controls](../images/user-guide-v2/audio-routing.png)
+![Main and headphones output controls](../images/user-guide/audio-routing.png)
 
 1. In **System**, choose **Main Output** and **Headphones Output**.
 2. Headphone output enables previewing tracks without sending them to the main speakers.
@@ -1321,7 +1321,7 @@ overrides during playback can change the actual finish.
 
 For a repeating programme, enter a sequence such as `4T 4T 3W 4T 4T 3M`. The sequence gives each playlist slot a target style and length, while the default size gives a new draft a starting point.
 
-![Tanda sequence field and syntax hint](../images/user-guide-v2/playlist-settings.png)
+![Tanda sequence field and syntax hint](../images/user-guide/playlist-settings.png)
 
 1. In **Settings → Playlist**, set **Default tanda size** beside **Tanda sequence**,
    and set your start time in **Schedule**.
@@ -1516,7 +1516,7 @@ now-playing panel shows a **Compression** slider.
 
 If a track ends unexpectedly early, open **Suspicious track lengths** and compare its measured duration and trims. Audition the proposed trim before saving an override.
 
-![Diagnostics controls for reviewing short and heavily trimmed tracks](../images/user-guide-v2/diagnostics.png)
+![Diagnostics controls for reviewing short and heavily trimmed tracks](../images/user-guide/diagnostics.png)
 
 Check **Settings → Diagnostics** for:
 
