@@ -2554,7 +2554,10 @@ const updateExternalDisplay = () => {
       ? t("displayNowTanda", { style: nextStyle, artist: nextArtist })
       : "";
   const active = resolveDisplayBoardPlayingState();
-  if (!active) {
+  const showCortinaDisplay = cortinaDisplayPhase !== "none" ||
+    (!active && holdCortinaDisplayWhenIdle &&
+      (showFinalCortinaMessage || holdPerformanceStopDisplayBlankWhenIdle));
+  if (!active && !showCortinaDisplay) {
     const payload: DisplayUpdatePayload = {
       title: "",
       artist: "",
@@ -2580,7 +2583,7 @@ const updateExternalDisplay = () => {
     displayLagScheduler.schedule(payload);
     return;
   }
-  if (cortinaDisplayPhase !== "none") {
+  if (showCortinaDisplay) {
     holdCortinaDisplayWhenIdle = true;
     const payload: DisplayUpdatePayload = {
       title: cortinaHeadline,
@@ -8975,7 +8978,7 @@ const stopPlaybackFromPlaylistControls = async () => {
   cortinaActiveIndex = null;
   isMarkedLastFinalCortinaActive = false;
   isPerformanceStopFinalCortinaActive = false;
-  holdCortinaDisplayWhenIdle = preservePausedPerformanceResume;
+  holdCortinaDisplayWhenIdle = false;
   holdPerformanceStopDisplayBlankWhenIdle = preservePausedPerformanceResume;
   setCortinaControlsVisible(false);
   await Promise.all([
