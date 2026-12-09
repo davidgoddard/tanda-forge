@@ -329,3 +329,14 @@ Or download a release build for your platform (see above).
 ## Contributing
 
 Ideas, feedback, and pull requests are welcome.
+
+## Development runtime
+
+Use Node **22.22.2 or later in the 22.x line**, **24.15.0 or later in the 24.x
+line**, or **26+**. CI uses Node 22.23.5. Older Node 22 releases do not satisfy the
+native build toolchain requirements. This is a development/build requirement;
+packaged users do not need to install Node.
+
+The patched tar 8 dependency must be paired with node-gyp 13.2 or newer: older
+node-gyp versions use the removed stream-returning extraction API and fail on a
+fresh header download even when a cached local install appears to work.

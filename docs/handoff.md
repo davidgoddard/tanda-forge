@@ -31,6 +31,12 @@ Search that archive only when historical context is needed; do not read it in fu
 - Pi Wi-Fi selection prefers saved profiles, then joins or creates the display
   hotspot. Never replace an already-established connection to test fallback.
 
+- CI install compatibility follow-up: tar 8 requires node-gyp 13.2. Development
+  Node must be ^22.22.2, ^24.15.0 or >=26; CI uses 22.23.5. Clean installation
+  under Node 22.23.5 and an uncached header download both passed locally.
+  The quality job rebuilds SQLite for host Node after Electron postinstall;
+  packaging jobs retain their Electron-native dependencies.
+
 ## Working constraints
 
 - Preserve live playback, audio routing, source files and stored track/tanda IDs.

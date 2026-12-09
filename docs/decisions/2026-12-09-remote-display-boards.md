@@ -24,6 +24,12 @@
 - **Verification workflow:** Keep LAN-listening Electron tests in a separate
   `test:e2e:network` suite, excluded by the default Playwright configuration.
   The user requested this to avoid repeated firewall prompts during ordinary E2E.
+- **CI compatibility follow-up:** Clean Linux installation exposed node-gyp 12
+  using tar’s removed streaming extraction API. The user approved raising the
+  development Node requirement to keep patched tar 8 and pair it with node-gyp
+  13.2. CI pins Node 22.23.5; cached local builds alone are insufficient evidence
+  for native dependency upgrades. This supersedes the earlier assumption that
+  the tar override was compatible with node-gyp 12.
 - **Dependencies:** Preserve the user's audit updates and pin compatible security
   overrides for tar/minimatch. Do not force the legacy glob chain to a modern
   incompatible API or downgrade electron-builder solely to clear audit counts.
