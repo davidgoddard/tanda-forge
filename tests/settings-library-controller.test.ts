@@ -35,6 +35,7 @@ class FakeClassList {
 }
 
 class FakeElement {
+  addEventListener = vi.fn();
   textContent = "";
   innerHTML = "";
   dataset: Record<string, string> = {};
@@ -86,6 +87,27 @@ const createElements = () => ({
   systemTransferResult: new FakeElement(),
   systemTransferProgress: new FakeElement(),
   cacheVerifyResult: new FakeElement(),
+});
+
+it("routes the clear-cache button through the confirmation action", async () => {
+  const controller = createController();
+  const clearButton = new FakeElement();
+  const confirmClearCache = vi.fn().mockResolvedValue(false);
+  const hasApi = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+
+  controller.initializeActions({
+    verifyCachedFilesBtn: null,
+    clearCachedFilesBtn: clearButton as unknown as HTMLButtonElement,
+    revealCompressionSettings: vi.fn(),
+    hasApi,
+    confirmClearCache,
+    confirmSystemImport: vi.fn(),
+  });
+  const onClick = clearButton.addEventListener.mock.calls[0][1];
+  await onClick();
+  expect(confirmClearCache).not.toHaveBeenCalled();
+  await onClick();
+  expect(confirmClearCache).toHaveBeenCalledOnce();
 });
 
 const createController = (elements = createElements()) =>

@@ -61,12 +61,12 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 | Search/query/tab behavior | `controllers/search-controller.ts`, `modules/search-view.ts`, `app/src/main/library/search.ts` | search controller and search tests |
 | Playlist interactions/rendering | `controllers/playlist-interactions-controller.ts`, `playlist-runtime-controller.ts`, `modules/playlist-view.ts` | corresponding controller tests, `playlist-view.test.ts` |
 | Clipboard/list interactions | `controllers/library-list-interactions-controller.ts`, `modules/clipboard-view.ts` | corresponding controller tests, clipboard tests |
-| Track editor | `modules/track-editor-view.ts`, `track-editor-path.ts`; remaining coordination in `renderer.ts` | track-editor tests |
-| Tanda rows/designer | `modules/tanda-track-view.ts`; remaining designer logic in `renderer.ts` | `tanda-track-menu.test.ts`, `tanda-designer-playlist-action.test.ts` |
-| Cortina picker | `controllers/cortina-picker-controller.ts`; planning/playback remains in `renderer.ts` | `cortina-picker.test.ts`, `cortina-picker-style.test.ts` |
+| Track editor | `controllers/track-editor-actions.ts`, `track-editor-draft-controller.ts`, `modules/track-editor-view.ts` | track-editor tests |
+| Tanda rows/designer | `controllers/tanda-designer-view.ts`, `tanda-edit-actions.ts`, `modules/tanda-track-view.ts` | `tanda-track-menu.test.ts`, `tanda-designer-playlist-action.test.ts` |
+| Cortina picker | `controllers/cortina-picker-controller.ts`, `cortina-plan-controller.ts`, `playlist-playback-sequence.ts` | `cortina-picker.test.ts`, `cortina-picker-style.test.ts` |
 | BPM | `controllers/bpm-controller.ts`, `app/src/main/bpm/`, `app/src/shared/bpm.ts` | BPM tests; `docs/bpm-measurement.md` |
 | Display board | `modules/display-view.ts`, `display.js`, `display.css` | display/now-playing tests |
-| Compression/output routing | `controllers/playback-compression-controller.ts`, `modules/playback-view.ts`; audio runtime in `renderer.ts` | compression/output/normalization tests |
+| Compression/output routing | `controllers/playback-compression-controller.ts`, `channel-playback-controller.ts`, `audio-output-routing.ts`, `modules/web-audio-runtime.ts` | compression/output/normalization tests |
 | General/library/playlist settings | `controllers/settings-*-controller.ts` | corresponding settings controller tests |
 | Library maintenance, imports, root moves | `app/src/main/library/`, `app/src/main/legacy-import.ts`, `modules/library-workflow.ts` | matching library/legacy tests |
 | UI state and domain types | `state/feature-store.ts`, `domain.ts`, `app/src/shared/state/renderer-ui-store.ts` | `renderer-ui-store.test.ts`, feature-store tests |
@@ -88,11 +88,11 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 - Statistics charts are separated from report queries and playlist-filter actions.
 - Feature factories are composed before `init()`; they do not start report loads
   or background polls just by being constructed.
-- The cortina picker owns modal state, results, selection and autofill wiring;
-  renderer retains cortina planning, live edit locks and playback.
-- `renderer.ts` still owns substantial playback, designer, cortina planning, clipboard and
-  startup coordination. Continue extracting bounded features, not arbitrary line
-  ranges or an untyped shared context object. Keep each fix local where possible.
+- The cortina picker owns modal state and selection. Planning and sequencing are
+  in `cortina-plan-controller.ts` and `playlist-playback-sequence.ts`.
+- `renderer.ts` wires shared state to feature controllers. Startup order is in
+  `renderer-startup.ts`; playlist track and tanda insertion use explicit slot
+  commands. Use the code map to find each feature and its tests.
 
 ## Requirements and history
 

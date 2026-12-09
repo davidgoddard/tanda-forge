@@ -570,11 +570,14 @@ const EMPTY_LEXICAL_RANK: LexicalRank = {
   fieldLength: Number.MAX_SAFE_INTEGER,
 };
 
-const compareLexicalRank = (left: LexicalRank, right: LexicalRank) =>
+const compareLexicalMatch = (left: LexicalRank, right: LexicalRank) =>
   right.tier - left.tier ||
   right.queryCoverage - left.queryCoverage ||
   right.exactTokenCount - left.exactTokenCount ||
-  right.tokenSimilarity - left.tokenSimilarity ||
+  right.tokenSimilarity - left.tokenSimilarity;
+
+const compareLexicalRank = (left: LexicalRank, right: LexicalRank) =>
+  compareLexicalMatch(left, right) ||
   right.fieldPurity - left.fieldPurity ||
   right.fieldPriority - left.fieldPriority ||
   left.fieldLength - right.fieldLength;
@@ -1145,6 +1148,10 @@ export const filterAndScoreTracks = (
     && parsedQuery.textTokens.length === 1;
   const explicitSimilarityRanking = parsedQuery.mode === "similarity"
     && parsedQuery.hasExplicitSimilarityIntent;
+  const rankByYearProximity = parsedQuery.yearTokens.length > 0
+    && parsedQuery.tempoTokens.length === 0
+    && parsedQuery.instrumentalIntent === null
+    && parsedQuery.singerIntent === null;
   const passesSingleTokenQualityFloor = (breakdown: ScoreBreakdown) => {
     if (!singleTokenLookup) return true;
     if (breakdown.lexicalRank.tier >= 3) return true;
@@ -1190,6 +1197,14 @@ export const filterAndScoreTracks = (
   };
   scored.sort((a, b) => {
     if (sortBy === "score") {
+      if (rankByYearProximity) {
+        // Match the text first. Among comparable matches, recording year
+        // matters more than secondary metadata such as artist field length.
+        const textComparison = compareLexicalMatch(a.breakdown.lexicalRank, b.breakdown.lexicalRank);
+        if (textComparison !== 0) return textComparison;
+        const yearComparison = (b.breakdown.yearScore ?? -1) - (a.breakdown.yearScore ?? -1);
+        if (yearComparison !== 0) return yearComparison;
+      }
       if (explicitSimilarityRanking && b.breakdown.score !== a.breakdown.score) {
         return b.breakdown.score - a.breakdown.score;
       }

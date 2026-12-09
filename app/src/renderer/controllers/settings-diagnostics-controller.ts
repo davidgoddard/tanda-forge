@@ -361,3 +361,73 @@ export const createSettingsDiagnosticsController = (deps: DiagnosticsControllerD
     runAudioOutputProbe,
   };
 };
+
+interface DiagnosticsActions {
+  elements: Pick<ReturnType<typeof import("../modules/renderer-elements.js").queryRendererElements>,
+    "diagnosticsWaveformBtn" | "diagnosticsWaveformResult" | "diagnosticsPlaybackLogBtn"
+    | "diagnosticsFfmpegToolsPickBtn" | "diagnosticsFfmpegToolsClearBtn"
+    | "diagnosticsFfmpegToolsResult" | "diagnosticsClearLogsBtn" | "diagnosticsOutputProbeBtn">;
+  getActiveTrackId: () => string | null;
+  updateWaveformSource: (id: string) => Promise<void>;
+  t: (key: string, params?: Record<string, string | number>) => string;
+  renderPlaybackDiagnosticsLog: () => Promise<void>;
+  getSettingsDiagnosticsController: () => Pick<ReturnType<typeof createSettingsDiagnosticsController>,
+    "chooseFfmpegToolsDir" | "clearFfmpegToolsDir"> | null;
+  renderDiagnosticsPaths: () => Promise<void>;
+  clearDiagnosticsLogs: () => Promise<void>;
+  runAudioOutputProbe: () => Promise<void>;
+}
+
+export const initializeDiagnosticsActions = (deps: DiagnosticsActions) => {
+  deps.elements.diagnosticsWaveformBtn?.addEventListener("click", async () => {
+    if (!deps.elements.diagnosticsWaveformResult) {
+      return;
+    }
+    const trackId = deps.getActiveTrackId();
+    if (!trackId) {
+      deps.elements.diagnosticsWaveformResult.textContent = deps.t("diagnosticsWaveformNoTrack");
+      return;
+    }
+    deps.elements.diagnosticsWaveformResult.textContent = deps.t("statusWaveformLoading");
+    const result = await window.tanda?.generateWaveform(trackId);
+    if (result?.ok) {
+      deps.elements.diagnosticsWaveformResult.textContent = deps.t("diagnosticsWaveformSuccess", {
+        path: result.path ?? "",
+      });
+      void deps.updateWaveformSource(trackId);
+      return;
+    }
+    deps.elements.diagnosticsWaveformResult.textContent = deps.t("diagnosticsWaveformFailed", {
+      message: result?.error ?? deps.t("statusUnknownError"),
+    });
+  });
+  deps.elements.diagnosticsPlaybackLogBtn?.addEventListener("click", () => {
+    void deps.renderPlaybackDiagnosticsLog();
+  });
+  deps.elements.diagnosticsFfmpegToolsPickBtn?.addEventListener("click", () => {
+    if (!deps.elements.diagnosticsFfmpegToolsResult) {
+      return;
+    }
+    const controller = deps.getSettingsDiagnosticsController();
+    if (!controller) {
+      return;
+    }
+    void controller.chooseFfmpegToolsDir(deps.elements.diagnosticsFfmpegToolsResult, deps.renderDiagnosticsPaths);
+  });
+  deps.elements.diagnosticsFfmpegToolsClearBtn?.addEventListener("click", () => {
+    if (!deps.elements.diagnosticsFfmpegToolsResult) {
+      return;
+    }
+    const controller = deps.getSettingsDiagnosticsController();
+    if (!controller) {
+      return;
+    }
+    void controller.clearFfmpegToolsDir(deps.elements.diagnosticsFfmpegToolsResult, deps.renderDiagnosticsPaths);
+  });
+  deps.elements.diagnosticsClearLogsBtn?.addEventListener("click", () => {
+    void deps.clearDiagnosticsLogs();
+  });
+  deps.elements.diagnosticsOutputProbeBtn?.addEventListener("click", () => {
+    void deps.runAudioOutputProbe();
+  });
+};

@@ -956,7 +956,58 @@ export const createSettingsLibraryController = (deps: LibraryMaintenanceControll
     }
   };
 
+  const initializeActions = (actions: {
+    verifyCachedFilesBtn: HTMLButtonElement | null;
+    clearCachedFilesBtn: HTMLButtonElement | null;
+    revealCompressionSettings: () => Promise<void>;
+    hasApi: () => boolean;
+    confirmClearCache: () => Promise<boolean>;
+    confirmSystemImport: () => Promise<boolean>;
+  }) => {
+    deps.elements.scanMusicBtn?.addEventListener("click", () => {
+      void runScan("music");
+    });
+    deps.elements.scanCortinasBtn?.addEventListener("click", () => {
+      void runScan("cortina");
+    });
+    deps.elements.refreshStoredMetadataBtn?.addEventListener("click", () => {
+      void runRefreshStoredMetadata();
+    });
+    deps.elements.startupFlowBtn?.addEventListener("click", async () => {
+      await runStartupFlow();
+    });
+
+    deps.elements.precomputeCompressedBtn?.addEventListener("click", async () => {
+      await runPrecomputeCompressedTracks();
+    });
+
+    deps.elements.precomputeCompressedShortcutBtn?.addEventListener("click", async () => {
+      await actions.revealCompressionSettings();
+      await runPrecomputeCompressedTracks();
+    });
+
+    actions.verifyCachedFilesBtn?.addEventListener("click", async () => {
+      await runVerifyCachedFiles();
+    });
+
+    actions.clearCachedFilesBtn?.addEventListener("click", async () => {
+      if (!actions.hasApi()) {
+        return;
+      }
+      await runClearCachedFiles(actions.confirmClearCache);
+    });
+
+    deps.elements.exportSystemBtn?.addEventListener("click", async () => {
+      await runExportSystemData();
+    });
+
+    deps.elements.importSystemBtn?.addEventListener("click", async () => {
+      await runImportSystemData(actions.confirmSystemImport);
+    });
+  };
+
   return {
+    initializeActions,
     handleScanProgress,
     handleStartupFlowProgress,
     handlePrecomputeProgress,

@@ -1,12 +1,13 @@
 import type {
-  PlaylistItem,
-  PlaylistRule,
-  RendererTrack,
-  RightPanelTab,
-  TandaDraft,
-  TandaSlotValidation,
+PlaylistItem,
+PlaylistRule,
+RendererTrack,
+RightPanelTab,
+TandaDraft,
+TandaSlotValidation,
 } from "../domain.js";
 import { toggleDetailMenu } from "../modules/row-menu.js";
+import type { queryRendererElements } from "../modules/renderer-elements.js";
 
 type TrackData = {
   filePath: string;
@@ -788,4 +789,96 @@ export const createPlaylistInteractionsController = (
   return {
     initialize,
   };
+};
+
+interface PlaylistPanelActions {
+  readonly playlistFilterText: string;
+  readonly markUserInteraction: () => void;
+  playlistFilterOrchestra: string | null;
+  playlistFilterTandaIds: Set<string> | null;
+  readonly setPlaylistFilterTextState: (value: string) => void;
+  readonly schedulePlaylistFilterAutoClear: () => void;
+  readonly getPlaylistTargetIndex: () => number | null;
+  centerPlaylistTargetOnNextRender: boolean;
+  readonly renderPlaylist: () => void;
+  readonly clearPlaylistFilterTimer: () => void;
+  readonly activeRightTab: RightPanelTab;
+  readonly clearTandaDesignerDrafts: () => Promise<void>;
+  readonly showPlaylistClearModal: () => Promise<"clear" | "autofill" | "generate" | null>;
+  readonly clearAndAutofillPlaylist: (options?: { generateOnly?: boolean; }) => Promise<void>;
+  readonly clearPlaylist: () => Promise<void>;
+  readonly renderPlaylistStats: () => void;
+  readonly setPlaylistStatsModalVisible: (visible: boolean) => void;
+  elements: Pick<ReturnType<typeof queryRendererElements>,
+  "playlistFilterInput" | "playlistClearBtn" | "playlistStatsBtn" | "playlistStatsCloseBtn" | "playlistStatsModal">;
+}
+
+export const initializePlaylistPanelActions = (deps: PlaylistPanelActions) => {
+  const { playlistFilterInput } = deps.elements;
+  if (playlistFilterInput) {
+    playlistFilterInput.value = deps.playlistFilterText;
+    playlistFilterInput.addEventListener("input", () => {
+      deps.markUserInteraction();
+      deps.playlistFilterOrchestra = null;
+      deps.playlistFilterTandaIds = null;
+      deps.setPlaylistFilterTextState(playlistFilterInput.value);
+      deps.schedulePlaylistFilterAutoClear();
+      if (deps.getPlaylistTargetIndex() !== null) {
+        deps.centerPlaylistTargetOnNextRender = true;
+      }
+      deps.renderPlaylist();
+    });
+    playlistFilterInput.addEventListener("keydown", () => {
+      deps.markUserInteraction();
+      deps.schedulePlaylistFilterAutoClear();
+    });
+    playlistFilterInput.addEventListener("search", () => {
+      deps.markUserInteraction();
+      deps.playlistFilterOrchestra = null;
+      deps.playlistFilterTandaIds = null;
+      deps.setPlaylistFilterTextState(playlistFilterInput.value);
+      if (!deps.playlistFilterText) {
+        deps.clearPlaylistFilterTimer();
+      } else {
+        deps.schedulePlaylistFilterAutoClear();
+      }
+      if (deps.getPlaylistTargetIndex() !== null) {
+        deps.centerPlaylistTargetOnNextRender = true;
+      }
+      deps.renderPlaylist();
+    });
+  }
+
+  deps.elements.playlistClearBtn?.addEventListener("click", async () => {
+    if (deps.activeRightTab === "tanda-designer-tab") {
+      await deps.clearTandaDesignerDrafts();
+      return;
+    }
+    const selection = await deps.showPlaylistClearModal();
+    if (!selection) {
+      return;
+    }
+    if (selection === "autofill") {
+      await deps.clearAndAutofillPlaylist();
+      return;
+    }
+    if (selection === "generate") {
+      await deps.clearAndAutofillPlaylist({ generateOnly: true });
+      return;
+    }
+    await deps.clearPlaylist();
+  });
+
+  deps.elements.playlistStatsBtn?.addEventListener("click", () => {
+    deps.renderPlaylistStats();
+    deps.setPlaylistStatsModalVisible(true);
+  });
+  deps.elements.playlistStatsCloseBtn?.addEventListener("click", () => {
+    deps.setPlaylistStatsModalVisible(false);
+  });
+  deps.elements.playlistStatsModal?.addEventListener("click", (event) => {
+    if (event.target === deps.elements.playlistStatsModal) {
+      deps.setPlaylistStatsModalVisible(false);
+    }
+  });
 };

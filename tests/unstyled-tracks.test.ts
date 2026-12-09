@@ -29,7 +29,7 @@ describe("unstyled tracks", () => {
       "utf8",
     );
     expect(renderer).toContain(
-      "collection.id === CLIPBOARD_UNSTYLED_ID && selectedStyles.length > 0",
+      "collectionId === CLIPBOARD_UNSTYLED_ID && selectedStyles.length > 0",
     );
     expect(renderer).toContain("selectedStyles = [];");
     expect(renderer).toContain("void loadStyles();");
