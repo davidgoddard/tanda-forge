@@ -109,5 +109,24 @@ app/
   framebuffer, and restores an identity HDMI colour matrix. It must not switch
   the installation connection; the enabled network selector acts after boot.
 
+- ARCH-RD-001.R6: The kiosk discovers desktop hosts over DNS-SD and verifies a
+  remembered host before sending its display credential. Pairing requires a
+  time-limited four-digit code visible on the kiosk and entered in the main
+  desktop UI. An ephemeral X25519 exchange with a desktop key commitment
+  derives the confirmation code and a separate display credential. Three
+  incorrect code entries close the invitation. Paired credentials are limited
+  to state and display assets.
+- ARCH-RD-001.R7: Remembered pairings persist across restarts. Guest credentials
+  are held in memory and expire when the desktop service stops or after 12 hours.
+  The kiosk keeps its live connection until it is lost or a new pairing is
+  explicitly confirmed. The installer preserves Wi-Fi profiles and remembered
+  pairings when updating an existing kiosk.
+
+- ARCH-RD-001.R8: The browser board is served from the same LAN origin as the
+  display API. The main renderer can issue a single-use, five-minute invitation
+  link with a four-digit code and an offline-generated QR code. Five incorrect
+  entries disable the pending code. Redeeming it grants a temporary display-only credential. Browser
+  invitations and credentials expire on service stop or display revocation.
+
 See [remote display setup and API](../docs/remote-display-guide.md) and
 [decision record](../docs/decisions/2026-12-09-remote-display-boards.md).

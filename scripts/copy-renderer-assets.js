@@ -25,6 +25,11 @@ fs.mkdirSync(distDir, { recursive: true });
   "display.html",
   "display.css",
   "display.js",
+  "display-text.css",
+  "display-text.js",
+  "remote-board.html",
+  "remote-board.css",
+  "remote-board.js",
   "manual-audio-route-test.html",
   "manual-audio-route-test.css",
 ].forEach(

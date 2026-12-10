@@ -8,32 +8,31 @@ import {
 } from "../app/src/renderer/modules/display-view";
 
 describe("display view helpers", () => {
-  it("uses the saved tanda style instead of the shared track subtype", () => {
+  it("shows the sole track subtype when other tracks use its parent style", () => {
     expect(
       resolveTandaDisplayStyle({
         mixedStylesLabel: "Mixed styles",
         trackStyles: [
-          "Tango - Contemporary",
+          "Tango",
           "tango - contemporary",
           "Tango - Contemporary",
         ],
         tandaStyles: ["Tango"],
       }),
-    ).toBe("Tango");
+    ).toBe("Tango - Contemporary");
   });
 
-  it("uses the saved tanda style even when track styles differ", () => {
+  it.each([
+    ["Tango - Contemporary", "Tango - Electronic", "Tango"],
+    ["Tango", "Waltz - Modern"],
+  ])("shows mixed styles for conflicting track styles", (...trackStyles) => {
     expect(
       resolveTandaDisplayStyle({
         mixedStylesLabel: "Mixed styles",
-        trackStyles: [
-          "Tango - Contemporary",
-          "Tango - Electronic",
-          "Waltz - Modern",
-        ],
+        trackStyles,
         tandaStyles: ["Tango"],
       }),
-    ).toBe("Tango");
+    ).toBe("Mixed styles");
   });
 
   it("falls back to the tanda style when track styles are unavailable", () => {
@@ -49,14 +48,14 @@ describe("display view helpers", () => {
   it("uses the localized mixed label for multiple tanda styles, including subtypes", () => {
     for (const tandaStyles of [["Tango", "Waltz"], ["Tango - Traditional", "Tango - Modern"]]) {
       expect(resolveTandaDisplayStyle({
-        trackStyles: ["Milonga"], tandaStyles, mixedStylesLabel: "Estilos mixtos",
+        trackStyles: [], tandaStyles, mixedStylesLabel: "Estilos mixtos",
       })).toBe("Estilos mixtos");
     }
   });
 
-  it("deduplicates saved styles and falls back only when no tanda style exists", () => {
+  it("shows the parent when tracks have no subtype and ignores missing styles", () => {
     expect(resolveTandaDisplayStyle({
-      trackStyles: ["Milonga"], tandaStyles: ["Tango", "tango", ""], mixedStylesLabel: "Mixed styles",
+      trackStyles: ["Tango", "tango", "?"], tandaStyles: ["Tango - Traditional"], mixedStylesLabel: "Mixed styles",
     })).toBe("Tango");
     expect(resolveTandaDisplayStyle({
       trackStyles: ["Tango - Modern"], tandaStyles: [], mixedStylesLabel: "Mixed styles",
@@ -64,6 +63,13 @@ describe("display view helpers", () => {
     expect(resolveTandaDisplayStyle({
       trackStyles: [null, ""], tandaStyles: [], mixedStylesLabel: "Mixed styles",
     })).toBeNull();
+  });
+
+  it("collapses a stored parent and its subtype when track styles are missing", () => {
+    expect(resolveTandaDisplayStyle({
+      trackStyles: [null, "?"], tandaStyles: ["Tango - Traditional", "Tango"],
+      mixedStylesLabel: "Mixed styles",
+    })).toBe("Tango - Traditional");
   });
 
   it("builds progress text for tanda playback", () => {

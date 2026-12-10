@@ -161,7 +161,7 @@ track’s style later with a subtype such as Traditional, Contemporary or
 Alternative, or change its style entirely in the track editor.
 
 Enable it in **Settings → System → Style**. See
-[Automatic style analysis](docs/user-guide.md#automatic-style-analysis) in the
+[Automatic style analysis](docs/user-guide.md#style-analysis-guide) in the
 user guide.
 
 ---

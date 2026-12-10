@@ -1111,6 +1111,8 @@ confirmed override when needed.
 For the musical reasoning, relevant diagrams and research references, read
 [How Tanda Forge measures BPM](bpm-measurement.md).
 
+<a name="style-analysis-guide"></a>
+
 ## Automatic style analysis
 
 Tanda Forge uses the optional standalone

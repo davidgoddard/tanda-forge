@@ -724,7 +724,7 @@ export type AppApi = {
   }) => Promise<CortinaTrackRow[]>;
   listBackgroundImages: (group?: "images" | "cortina_images") => Promise<string[]>;
   listDisplayBackgrounds: (group: "images" | "cortina_images") => Promise<Array<{ id: string; url: string }>>;
-  selectDisplayBackground: (id: string | null) => Promise<void>;
+  selectDisplayBackground: (id: string | null, upcoming?: string[]) => Promise<void>;
   openDisplay: () => Promise<{ ok: boolean }>;
   getDisplayStatus: () => Promise<{
     open: boolean;
@@ -732,6 +732,9 @@ export type AppApi = {
   }>;
   updateDisplay: (payload: DisplayUpdatePayload) => Promise<void>;
   setRemoteDisplayEnabled: (enabled: boolean) => Promise<RemoteDisplayStatus>;
+  pairRemoteDisplay: (action: "start" | "submit" | "status" | "revoke", code?: string,
+    remember?: boolean) => Promise<"idle" | "waiting" | "paired">;
+  inviteBrowserDisplay: () => Promise<{ code: string; addresses: Array<{ address: string; qr: string }> }>;
   onDisplayUpdate: (handler: (payload: DisplayUpdatePayload) => void) => () => void;
   closeApp: () => Promise<void>;
   respondToCloseRequest: (allowed: boolean) => Promise<void>;

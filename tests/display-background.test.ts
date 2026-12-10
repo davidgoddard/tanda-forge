@@ -37,7 +37,7 @@ describe("display window movement", () => {
 describe("display text wrapping", () => {
   it("caps two-line text blocks without exposing a partial third line", () => {
     const css = fs.readFileSync(
-      path.join(process.cwd(), "app/src/renderer/display.css"),
+      path.join(process.cwd(), "app/src/renderer/display-text.css"),
       "utf8",
     );
 
@@ -59,11 +59,11 @@ describe("display text wrapping", () => {
 
   it("can measure and shrink individual overflowing fields", () => {
     const css = fs.readFileSync(
-      path.join(process.cwd(), "app/src/renderer/display.css"),
+      path.join(process.cwd(), "app/src/renderer/display-text.css"),
       "utf8",
     );
     const runtime = fs.readFileSync(
-      path.join(process.cwd(), "app/src/renderer/display.js"),
+      path.join(process.cwd(), "app/src/renderer/display-text.js"),
       "utf8",
     );
 
@@ -91,7 +91,7 @@ describe("desktop background selection reporting", () => {
       normalQueue: [normal], cortinaQueue: [cortina], activeNormalLayer: "a", activeCortinaLayer: "a",
       imageA: { style: {} }, imageB, cortinaImageA: { style: {} }, cortinaImageB,
       lastNormalBackground: null, reportBackground: (id: string) => reported.push(id),
-      setLayerVisible: () => {}, scheduleRotation: () => {},
+      setLayerVisible: () => {}, scheduleRotation: () => {}, shuffle: (items: unknown[]) => [...items],
     });
     const selected = mode === "normal" ? normal : cortina;
     expect(reported).toEqual([selected.id]);

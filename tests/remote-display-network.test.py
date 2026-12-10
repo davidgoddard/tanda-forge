@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path("docs/remote-display-guide.md").read_text().split("<<'NETWORK'\n", 1)[1].split("\nNETWORK\n", 1)[0]
+INSTALLER = Path("docs/remote-display-guide.md").read_text().split("```bash\n", 1)[1]
 MOCK = r'''
 sleep() {
   if [[ "$scenario" == boot_connect && "$1" == 30 ]]; then touch "$state_file"; fi
@@ -37,6 +38,30 @@ choose_network wlan0
 
 
 class NetworkSelectionTests(unittest.TestCase):
+    def test_installed_kiosk_preserves_network_profiles_and_pairings(self):
+        setup = INSTALLER.split('kiosk="$HOME/.local/share/tanda-display"', 1)[1].split(
+            "sudo tee /usr/local/sbin/tanda-display-network", 1)[0]
+        with tempfile.TemporaryDirectory(prefix="tanda-kiosk-upgrade-") as directory:
+            kiosk = Path(directory, ".local", "share", "tanda-display")
+            kiosk.mkdir(parents=True)
+            for name in ("viewer.py", "start.sh", "pairings.json"):
+                (kiosk / name).write_text("existing")
+            script = r'''
+set -eu
+HOME=$1
+sudo() { printf '%s\n' "$*"; }
+avahi-browse() { :; }
+python3() { :; }
+kiosk="$HOME/.local/share/tanda-display"
+''' + setup
+            result = subprocess.run(["bash", "-c", script, "test", directory],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("preserving its Wi-Fi profiles", result.stdout)
+            self.assertNotIn("nmcli", result.stdout)
+            self.assertNotIn("apt-get", result.stdout)
+            self.assertEqual((kiosk / "pairings.json").read_text(), "existing")
+
     def test_priority_and_connection_preservation(self):
         cases = {
             "connected": [],

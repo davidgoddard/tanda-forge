@@ -1016,11 +1016,11 @@ Features:
   distinct normalized artist, the artist portion uses the localized equivalent
   of `Various artists`. The next-tanda area should prefer staying on one line by
   using a smaller font and near-full available width while remaining right-aligned.
-- UI-060.R16.b: Display-board tanda style labels use the style saved in the
-  tanda designer, including its subtype, even when song styles differ. Multiple
-  distinct tanda styles show the localized “Mixed styles” label. Track metadata
-  is used only when no tanda style is defined; multiple fallback styles also use
-  the localized mixed label.
+- UI-060.R16.b: Display-board tanda style labels use the track styles, falling
+  back to the saved tanda styles when no track style is known. A shared parent
+  with one distinct subtype displays the subtype. A shared parent without
+  subtypes displays the parent. Different parents or different subtypes
+  display the localized “Mixed styles” label.
 - UI-060.R17: When the playlist is paused at the live-performance stop point,
   the marked tanda's track phase and its final cortina must suppress the
   bottom-right tanda text entirely instead of showing either "Next tanda" or

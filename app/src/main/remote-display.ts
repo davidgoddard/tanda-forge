@@ -1,21 +1,31 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { constants, type Stats } from "node:fs";
-import { open, realpath, stat, type FileHandle } from "node:fs/promises";
+import { open, readFile, realpath, stat, type FileHandle } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { hostname, networkInterfaces } from "node:os";
-import { extname } from "node:path";
+import { extname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Bonjour } from "bonjour-service";
 import type { DisplayUpdatePayload, RemoteDisplayStatus } from "../shared/types";
+import { RemoteDisplayPairing } from "./remote-display-pairing";
 
 const BASE = "/api/display/v1";
+const viewerFiles = {
+  "/display": ["remote-board.html", "text/html; charset=utf-8"],
+  "/display/view.js": ["remote-board.js", "text/javascript; charset=utf-8"],
+  "/display/view.css": ["remote-board.css", "text/css; charset=utf-8"],
+  "/display/text.css": ["display-text.css", "text/css; charset=utf-8"],
+  "/display/text.js": ["display-text.js", "text/javascript; charset=utf-8"],
+} as const;
 const HOST = "tanda-forge.local";
 const PORT = 45821;
 const REFRESH_MS = 15_000;
+const HEARTBEAT_MS = 2_000;
 const FADE_MS = 2500;
 const MODE_TRANSITION_LEAD_MS = 500;
 const GROUPS = ["images", "cortina_images"] as const;
 type Group = (typeof GROUPS)[number];
+type BackgroundPath = { path: string; group: Group };
 type Asset = { id: string; url: string; mimeType: string; size: number };
 type Image = { asset: Asset; path: string; version: string };
 type Catalog = Record<Group, Image[]>;
@@ -46,12 +56,14 @@ export function remoteBackgroundAt(assets: Asset[], epochMs: number, intervalMs:
 }
 
 export class RemoteDisplayService {
+  readonly pairing = new RemoteDisplayPairing();
   private server: Server | null = null;
   private discovery: Bonjour | null = null;
   private previousAddresses = "";
   private discoveryWarning = false;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private clients = new Set<ServerResponse>();
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private clients = new Map<ServerResponse, string | null>();
   private catalog = emptyCatalog();
   private images = new Map<string, Image>();
   private scanning = false;
@@ -64,6 +76,8 @@ export class RemoteDisplayService {
   private epochMs = Date.now();
   private effectiveAtMs = this.epochMs;
   private localBackground: { path: string; group: Group; epochMs: number } | null | undefined;
+  private upcomingBackgrounds: BackgroundPath[] = [];
+  private backgroundSelection = 0;
 
   constructor(
     private readonly listFiles: (group: Group) => Promise<string[]>,
@@ -98,6 +112,7 @@ export class RemoteDisplayService {
     server.on("error", () => { if (this.server === server) this.stop(); });
     this.tick();
     this.timer = setInterval(() => this.tick(), REFRESH_MS);
+    this.heartbeat = setInterval(() => this.sendToClients(": heartbeat\n\n"), HEARTBEAT_MS);
   }
 
   stop() {
@@ -105,7 +120,9 @@ export class RemoteDisplayService {
     this.server = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    for (const res of this.clients) res.destroy();
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+    for (const res of this.clients.keys()) res.destroy();
     this.clients.clear();
     server?.close();
     server?.closeAllConnections();
@@ -113,6 +130,7 @@ export class RemoteDisplayService {
     this.previousAddresses = "";
     this.discoveryWarning = false;
     this.token = "";
+    this.pairing.clearSession();
     this.catalog = emptyCatalog();
     this.images.clear();
     this.resized.clear();
@@ -132,11 +150,12 @@ export class RemoteDisplayService {
 
   update(display: DisplayUpdatePayload) {
     const refresh = display.useBackgroundImages !== this.display.useBackgroundImages;
-    const resetEpoch = refresh || display.mode !== this.display.mode ||
+    const modeChanged = display.mode !== this.display.mode;
+    const resetEpoch = refresh || modeChanged ||
       display.backgroundIntervalSec !== this.display.backgroundIntervalSec;
     this.display = display;
     this.effectiveAtMs = Date.now();
-    if (resetEpoch) this.epochMs = this.effectiveAtMs + MODE_TRANSITION_LEAD_MS;
+    if (resetEpoch) this.epochMs = this.effectiveAtMs + (modeChanged ? 0 : MODE_TRANSITION_LEAD_MS);
     if (refresh && !display.useBackgroundImages) {
       this.catalog = emptyCatalog();
       this.images.clear();
@@ -145,19 +164,27 @@ export class RemoteDisplayService {
     if (refresh && display.useBackgroundImages) void this.refreshImages();
   }
 
-  async selectLocalBackground(path: string | null, group: Group = "images") {
-    if (path === null) {
-      this.localBackground = null;
-    } else {
-      const canonical = await realpath(path);
-      if (this.localBackground?.path === canonical && this.localBackground.group === group) return;
+  async selectLocalBackground(path: string | null, group: Group = "images", upcoming: BackgroundPath[] = []) {
+    const selection = ++this.backgroundSelection;
+    const [canonical, previews] = await Promise.all([
+      path === null ? null : realpath(path),
+      Promise.all(upcoming.map(async (entry) => ({
+        ...entry, path: await realpath(entry.path).catch(() => ""),
+      }))),
+    ]);
+    if (selection !== this.backgroundSelection) return;
+    this.upcomingBackgrounds = previews;
+    if (canonical === null) this.localBackground = null;
+    else if (this.localBackground?.path !== canonical || this.localBackground.group !== group) {
       this.localBackground = { path: canonical, group, epochMs: Date.now() };
     }
     this.broadcast();
   }
 
   releaseLocalBackground() {
+    ++this.backgroundSelection;
     this.localBackground = undefined;
+    this.upcomingBackgrounds = [];
     this.epochMs = Date.now();
     this.broadcast();
   }
@@ -169,6 +196,8 @@ export class RemoteDisplayService {
   }
 
   private tick() {
+    const listening = this.server?.address();
+    const port = listening && typeof listening !== "string" ? listening.port : this.port;
     const addresses = addressList().join(",");
     if (this.advertise && (addresses !== this.previousAddresses || this.discoveryWarning)) {
       this.previousAddresses = addresses;
@@ -182,9 +211,16 @@ export class RemoteDisplayService {
             name: `Tanda Forge (${hostname().slice(0, 40)})`,
             host: HOST,
             type: "tandaforge",
-            port: this.port,
+            port,
             disableIPv6: true,
             txt: { api: "1", path: BASE, auth: "bearer" },
+          });
+          if (this.pairing.hostId) discovery.publish({
+            name: `Tanda Forge ${this.pairing.hostId.slice(0, 12)}`,
+            host: `tanda-forge-${this.pairing.hostId.slice(0, 16)}.local`,
+            type: "tandaforge-pair",
+            port,
+            disableIPv6: true,
           });
         } catch {
           this.discoveryWarning = true;
@@ -192,7 +228,6 @@ export class RemoteDisplayService {
       }
     }
     void this.refreshImages();
-    for (const res of this.clients) this.sendEvent(res, ": heartbeat\n\n");
   }
 
   private async refreshImages() {
@@ -264,6 +299,10 @@ export class RemoteDisplayService {
         normalAssets,
         cortinaAssets,
         group,
+        upcomingAssetIds: Object.fromEntries(this.upcomingBackgrounds.flatMap((entry) => {
+          const id = this.catalog[entry.group].find((image) => image.path === entry.path)?.asset.id;
+          return id ? [[entry.group, id]] : [];
+        })),
         dimOpacity: group === "cortina_images" ? 0 : Math.max(0, Math.min(0.9, this.display.imageDimOpacity ?? 0.68)),
         timeline: remoteBackgroundAt(
           active, epoch, Math.max(5, this.display.backgroundIntervalSec ?? 20) * 1000, serverTimeMs,
@@ -281,33 +320,91 @@ export class RemoteDisplayService {
     else res.write(data);
   }
 
+  private sendToClients(data: string) {
+    for (const [res, token] of this.clients) {
+      if (token !== null && !this.pairing.authenticate(token)) res.destroy();
+      else this.sendEvent(res, data);
+    }
+  }
+
+  revokePairedDisplays() {
+    this.pairing.revokeAll();
+    for (const [res, token] of this.clients) {
+      if (token !== null) res.destroy();
+    }
+  }
+
   private broadcast() {
     this.revision++;
     if (!this.clients.size) return;
-    const event = this.event();
-    for (const res of this.clients) this.sendEvent(res, event);
+    this.sendToClients(this.event());
   }
 
   private async request(req: IncomingMessage, res: ServerResponse) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "no-store");
     const end = (status: number) => { res.writeHead(status).end(); };
+    const json = (value: unknown) => {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(value));
+    };
+    if (req.method === "POST" && req.url === `${BASE}/browser/connect`) {
+      const invitation = req.headers["x-display-invitation"];
+      const code = req.headers["x-display-code"];
+      const token = typeof invitation === "string" ? this.pairing.acceptBrowser(invitation)
+        : typeof code === "string" ? this.pairing.acceptBrowserCode(code) : null;
+      return token ? json({ token }) : end(403);
+    }
+    if (req.method === "POST" && req.url === `${BASE}/pair/exchange`) {
+      const id = req.headers["x-display-invitation"];
+      const key = req.headers["x-display-public-key"];
+      const publicKey = typeof id === "string" && typeof key === "string"
+        ? this.pairing.exchange(id, key) : null;
+      return publicKey ? json({ publicKey }) : end(403);
+    }
+    if (req.method === "POST" && req.url === `${BASE}/pair`) {
+      const id = req.headers["x-display-invitation"];
+      const proof = req.headers["x-display-proof"];
+      const result = typeof id === "string" && typeof proof === "string"
+        ? this.pairing.complete(id, proof) : null;
+      return result ? json(result) : end(403);
+    }
     if (req.method !== "GET") {
       res.setHeader("Allow", "GET");
       return end(405);
     }
-    const json = (value: unknown) => {
-      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(value));
-    };
+    const viewerPath = req.url ?? "";
+    if (Object.prototype.hasOwnProperty.call(viewerFiles, viewerPath)) {
+      const viewerFile = viewerFiles[viewerPath as keyof typeof viewerFiles];
+      const [name, contentType] = viewerFile;
+      const data = await readFile(join(__dirname, "../renderer", name));
+      res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; base-uri 'none'; frame-ancestors 'none'");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.writeHead(200, { "Content-Type": contentType }).end(data);
+      return;
+    }
     if (req.url === `${BASE}/info`) {
       return json({
         service: "tanda-forge-display", apiVersion: 1, instanceId: this.instanceId,
+        hostId: this.pairing.hostId || undefined, invitation: this.pairing.invitation,
+        commitment: this.pairing.commitment,
         capabilities: ["state", "events", "background-assets", ...(this.resizeImage ? ["resized-background-assets"] : [])], auth: "bearer",
       });
     }
+    if (req.url === `${BASE}/pair/verify`) {
+      const id = req.headers["x-display-credential"];
+      const nonce = req.headers["x-display-nonce"];
+      const proof = typeof id === "string" && typeof nonce === "string"
+        ? this.pairing.proveHost(id, nonce) : null;
+      return proof ? json({ proof }) : end(403);
+    }
     const supplied = Buffer.from(req.headers.authorization ?? "");
     const expected = Buffer.from(`Bearer ${this.token}`);
-    if (!this.token || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    const legacy = this.token && supplied.length === expected.length && timingSafeEqual(supplied, expected);
+    const authorization = req.headers.authorization ?? "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    const pairedStateRequest = (req.url === `${BASE}/state` || req.url === `${BASE}/events`
+      || req.url?.startsWith(`${BASE}/assets/`)) && this.pairing.authenticate(token);
+    if (!legacy && !pairedStateRequest) {
       res.setHeader("WWW-Authenticate", 'Bearer realm="Tanda Forge Display"');
       return end(401);
     }
@@ -315,7 +412,7 @@ export class RemoteDisplayService {
     if (req.url === `${BASE}/events`) {
       if (this.clients.size >= 32) return end(503);
       res.writeHead(200, { "Content-Type": "text/event-stream" });
-      this.clients.add(res);
+      this.clients.set(res, legacy ? null : token);
       res.once("close", () => this.clients.delete(res));
       this.sendEvent(res, this.event());
       return;

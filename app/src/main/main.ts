@@ -15,6 +15,7 @@ import fs from "fs";
 import { createHash, randomBytes, randomUUID } from "crypto";
 import { resizeDisplayImage } from "./remote-display-images";
 import { RemoteDisplayService } from "./remote-display";
+import { toDataURL } from "qrcode";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
 import { renameStyleFamily } from "./style/rename-family";
@@ -765,7 +766,9 @@ const displayBackgroundFiles = new Map<string, { path: string; group: "images" |
 
 const remoteDisplay = new RemoteDisplayService((group) =>
   maintenance.request("remote-display:catalog", () => listDisplayImageFiles(group)),
-  undefined, undefined, undefined, resizeDisplayImage);
+  process.env.NODE_ENV === "test" && forcedUserDataRoot && process.env.TANDA_TEST_DISPLAY_EPHEMERAL === "1"
+    ? 0 : undefined,
+  undefined, undefined, resizeDisplayImage);
 
 const getAppStateValue = (key: string) => {
   const db = getDb();
@@ -2822,14 +2825,19 @@ const registerIpc = () => {
     });
   });
 
-  ipc.handle("display:background-selected", async (event, id: unknown) => {
+  ipc.handle("display:background-selected", async (event, id: unknown, upcoming: unknown) => {
     if (event.sender !== displayWindow?.webContents || event.senderFrame !== event.sender.mainFrame) {
       throw new Error("Invalid display background selection");
     }
-    if (id === null) return remoteDisplay.selectLocalBackground(null);
+    if (upcoming !== undefined && (!Array.isArray(upcoming) || upcoming.length > 2 ||
+        upcoming.some((value) => typeof value !== "string" || !displayBackgroundFiles.has(value)))) {
+      throw new Error("Invalid upcoming display backgrounds");
+    }
+    const previews = ((upcoming ?? []) as string[]).map((value) => displayBackgroundFiles.get(value)!);
+    if (id === null) return remoteDisplay.selectLocalBackground(null, undefined, previews);
     const selected = typeof id === "string" ? displayBackgroundFiles.get(id) : undefined;
     if (!selected) throw new Error("Unknown display background");
-    await remoteDisplay.selectLocalBackground(selected.path, selected.group);
+    await remoteDisplay.selectLocalBackground(selected.path, selected.group, previews);
   });
 
   ipc.handle("display:remote-enabled", async (event, enabled: unknown) => {
@@ -2844,11 +2852,44 @@ const registerIpc = () => {
         token = randomBytes(32).toString("base64url");
         setAppStateValue(key, token);
       }
+      if (!remoteDisplay.status().running) {
+        const pairingKey = "remote-display-pairings-v1";
+        remoteDisplay.pairing.load(token, getAppStateValue(pairingKey),
+          (value) => setAppStateValue(pairingKey, value));
+      }
       await remoteDisplay.start(token);
     } else {
       remoteDisplay.stop();
     }
     return remoteDisplay.status();
+  });
+
+  ipc.handle("display:remote-pair", (event, action: unknown, code: unknown, remember: unknown) => {
+    if (event.sender !== mainAppWindow?.webContents ||
+        event.senderFrame !== event.sender.mainFrame || !remoteDisplay.status().running) {
+      throw new Error("Invalid remote display pairing request");
+    }
+    const pairing = remoteDisplay.pairing;
+    if (action === "start") pairing.start();
+    else if (action === "submit" && typeof code === "string" && code.length <= 40 &&
+             typeof remember === "boolean") pairing.submit(code, remember);
+    else if (action === "revoke") remoteDisplay.revokePairedDisplays();
+    else if (action !== "status") throw new Error("Invalid remote display pairing action");
+    return pairing.status();
+  });
+
+  ipc.handle("display:remote-browser-link", async (event) => {
+    const status = remoteDisplay.status();
+    if (event.sender !== mainAppWindow?.webContents ||
+        event.senderFrame !== event.sender.mainFrame || !status.running) {
+      throw new Error("Invalid browser display invitation request");
+    }
+    const { code } = remoteDisplay.pairing.inviteBrowserWithCode();
+    const addresses = await Promise.all([...status.addresses, status.url].map(async (url) => {
+      const address = `${url}/display#${code}`;
+      return { address, qr: await toDataURL(address, { width: 256, margin: 4 }) };
+    }));
+    return { code, addresses };
   });
 
   ipc.handle("display:open", async () => {

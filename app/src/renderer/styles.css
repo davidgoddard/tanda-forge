@@ -3846,6 +3846,63 @@ button.style-timeline-entry {
   width: min(100%, 920px);
 }
 
+.settings-display-board-grid .settings-group {
+  min-width: 0;
+}
+
+.settings-display-board-grid .settings-group-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+
+.display-remote-connection:not([hidden]),
+#display-pair-controls:not([hidden]),
+.display-remote-api-fields {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.display-remote-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#display-remote-urls {
+  overflow-wrap: anywhere;
+}
+
+#display-browser-links:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+#display-browser-qr {
+  max-width: 100%;
+  height: auto;
+}
+
+#display-browser-qr-option { justify-self: start; }
+
+.display-browser-code {
+  display: grid;
+  gap: 0.25rem;
+}
+
+#display-browser-code {
+  font-size: 2.25rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+#display-remote-status:empty,
+#display-pair-status:empty {
+  display: none;
+}
+
 .settings-compact-grid .settings-field p {
   max-width: 62ch;
   line-height: 1.45;
@@ -4670,13 +4727,6 @@ body:has(.audio-similarity-page.open) #track-editor.open { z-index: 140; }
   min-width: 4.5ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.av-lag-settings-card {
-  padding: 1rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--panel-solid) 88%, var(--accent) 12%);
 }
 
 #display-av-lag-calibrate {

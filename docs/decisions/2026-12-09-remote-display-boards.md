@@ -24,6 +24,11 @@
 - **Verification workflow:** Keep LAN-listening Electron tests in a separate
   `test:e2e:network` suite, excluded by the default Playwright configuration.
   The user requested this to avoid repeated firewall prompts during ordinary E2E.
+- **Pairing follow-up (2026-12-10):** The Pi can remember multiple DJ computers
+  and reconnect by DNS-SD on a different network. A code shown on the Pi
+  authorizes pairing or handover in the desktop UI. Guest access is temporary.
+  The guide's installer detects and upgrades an existing kiosk while preserving
+  Wi-Fi profiles. This replaces address-and-token setup for the Pi.
 - **CI compatibility follow-up:** Clean Linux installation exposed node-gyp 12
   using tar’s removed streaming extraction API. The user approved raising the
   development Node requirement to keep patched tar 8 and pair it with node-gyp

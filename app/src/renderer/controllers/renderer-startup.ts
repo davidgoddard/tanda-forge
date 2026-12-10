@@ -1,4 +1,5 @@
 import { composeStartupLibrary } from "./startup-library.js";
+import { initializeRemoteDisplayPairing } from "./remote-display-pairing-controller.js";
 import { composeStartupSettings } from "./startup-settings.js";
 import { composeStartupInteractions } from "./startup-interactions.js";
 import { composeStartupShell } from "./startup-shell.js";
@@ -271,6 +272,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
       });
     }
     settingsPlaylistController.initialize();
+    initializeRemoteDisplayPairing(deps.t);
     const remoteEnabled = document.querySelector<HTMLInputElement>("#display-remote-enabled");
     const remoteConnection = document.getElementById("display-remote-connection");
     const remoteUrls = document.getElementById("display-remote-urls");

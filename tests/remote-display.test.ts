@@ -1,8 +1,182 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { createHash, createHmac } from "node:crypto";
+import { expect, it, vi } from "vitest";
 import { RemoteDisplayService, remoteBackgroundAt } from "../app/src/main/remote-display";
+import { RemoteDisplayPairing } from "../app/src/main/remote-display-pairing";
+import { createDisplayPairingPeer } from "./remote-display-pairing-fixture";
+
+it("accepts a single-use four-digit browser code and limits incorrect attempts", () => {
+  const pairing = new RemoteDisplayPairing();
+  pairing.load("legacy", null, vi.fn());
+  const { code } = pairing.inviteBrowserWithCode();
+  expect(code).toMatch(/^\d{4}$/);
+  const token = pairing.acceptBrowserCode(code)!;
+  expect(pairing.authenticate(token)).toBe(true);
+  expect(pairing.acceptBrowserCode(code)).toBeNull();
+  const next = pairing.inviteBrowserWithCode();
+  const incorrect = next.code === "0000" ? "0001" : "0000";
+  for (let attempt = 0; attempt < 5; attempt++) {
+    expect(pairing.acceptBrowserCode(incorrect)).toBeNull();
+  }
+  expect(pairing.acceptBrowserCode(next.code)).toBeNull();
+});
+it("redeems browser invitations once, expires unused links, and revokes active sessions", () => {
+  let now = 10_000;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+  try {
+    const pairing = new RemoteDisplayPairing();
+    pairing.load("legacy", null, vi.fn());
+    const invitation = pairing.inviteBrowser();
+    const token = pairing.acceptBrowser(invitation)!;
+    expect(pairing.authenticate(token)).toBe(true);
+    expect(pairing.acceptBrowser(invitation)).toBeNull();
+    const unused = pairing.inviteBrowser();
+    now += 5 * 60_000;
+    expect(pairing.acceptBrowser(unused)).toBeNull();
+    pairing.revokeAll();
+    expect(pairing.authenticate(token)).toBe(false);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("pairs each kiosk independently when several answer the same invitation", () => {
+  const pairing = new RemoteDisplayPairing();
+  pairing.load("legacy", null, vi.fn());
+  const offer = () => {
+    const kiosk = createDisplayPairingPeer();
+    const id = pairing.invitation!;
+    const hostKey = pairing.exchange(id, kiosk.peerKey)!;
+    return { id, ...kiosk.derive(pairing.hostId, id, pairing.commitment!, hostKey) };
+  };
+  let first, second;
+  do {
+    pairing.start();
+    first = offer();
+    second = offer();
+  } while (first.code === second.code);
+  pairing.submit(second.code, true);
+  expect(pairing.complete(first.id, first.proof)).toBeNull();
+  expect(pairing.complete(second.id, second.proof)).not.toBeNull();
+  expect(pairing.authenticate(first.token)).toBe(false);
+  expect(pairing.authenticate(second.token)).toBe(true);
+  pairing.start();
+  first = offer();
+  pairing.submit(first.code, true);
+  expect(pairing.complete(first.id, first.proof)).not.toBeNull();
+  expect(pairing.authenticate(first.token)).toBe(true);
+  expect(pairing.authenticate(second.token)).toBe(true);
+});
+
+it("closes the invitation after three incorrect four-digit codes", () => {
+  const pairing = new RemoteDisplayPairing();
+  pairing.load("legacy", null, vi.fn());
+  pairing.start();
+  const id = pairing.invitation!;
+  const kiosk = createDisplayPairingPeer();
+  const hostKey = pairing.exchange(id, kiosk.peerKey)!;
+  const { code, proof, token } = kiosk.derive(pairing.hostId, id, pairing.commitment!, hostKey);
+  const incorrect = code === "1234" ? "0000" : "1234";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    expect(() => pairing.submit(incorrect, true)).toThrow("Invalid display pairing code");
+  }
+  expect(pairing.status()).toBe("idle");
+  expect(pairing.complete(id, proof)).toBeNull();
+  expect(pairing.authenticate(token)).toBe(false);
+});
+
+it("keeps guest credentials in memory, expires them and rejects expired invitations", () => {
+  let now = 10_000;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+  try {
+    const pairing = new RemoteDisplayPairing();
+    const save = vi.fn();
+    pairing.load("legacy", null, save);
+    const issue = () => {
+      pairing.start();
+      const id = pairing.invitation!;
+      const peer = createDisplayPairingPeer();
+      const key = pairing.exchange(id, peer.peerKey)!;
+      const derived = peer.derive(pairing.hostId, id, pairing.commitment!, key);
+      pairing.submit(derived.code, false);
+      return { id, ...derived };
+    };
+    const guest = issue();
+    expect(pairing.complete(guest.id, guest.proof)).toMatchObject({ remember: false });
+    expect(pairing.authenticate(guest.token)).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    now += 12 * 60 * 60 * 1000;
+    expect(pairing.authenticate(guest.token)).toBe(false);
+    const stale = issue();
+    now += 120_000;
+    expect(pairing.complete(stale.id, stale.proof)).toBeNull();
+    expect(pairing.authenticate(stale.token)).toBe(false);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("pairs through the HTTP API, remembers a host across restart and revokes it", async () => {
+  const service = new RemoteDisplayService(async () => [], 0, false, "127.0.0.1");
+  let saved: string | null = null;
+  const persist = (value: string) => { saved = value; };
+  const legacy = "test-legacy-token";
+  const mac = (key: string, value: string) => createHmac("sha256", key).update(value).digest("hex");
+  const base = () => {
+    const status = service.status();
+    if (!status.running) throw Error("Display service did not start");
+    return status.url.replace("tanda-forge.local", "127.0.0.1") + "/api/display/v1";
+  };
+  try {
+    service.pairing.load(legacy, saved, persist);
+    await service.start(legacy);
+    service.pairing.start();
+    const { hostId, invitation, commitment } = await (await fetch(base() + "/info")).json();
+    const peer = createDisplayPairingPeer();
+    const exchange = await fetch(base() + "/pair/exchange", { method: "POST", headers: {
+      "X-Display-Invitation": invitation, "X-Display-Public-Key": peer.peerKey,
+    } });
+    const { publicKey } = await exchange.json();
+    const { code, proof, token } = peer.derive(hostId, invitation, commitment, publicKey);
+    const pair = (proof: string) => fetch(base() + "/pair", { method: "POST", headers: {
+      "X-Display-Invitation": invitation, "X-Display-Proof": proof,
+    } });
+    expect((await pair(proof)).status).toBe(403);
+    service.pairing.submit(code, true);
+    expect((await pair("0".repeat(64))).status).toBe(403);
+    const receipt = await (await pair(proof)).json();
+    expect(receipt).toEqual({ remember: true, proof: mac(token, "accepted:1") });
+    expect(await (await pair(proof)).json()).toEqual(receipt);
+    expect(service.pairing.status()).toBe("paired");
+    const state = () => fetch(base() + "/state", { headers: { Authorization: `Bearer ${token}` } });
+    expect((await state()).status).toBe(200);
+    service.stop();
+    service.pairing.load(legacy, saved, persist);
+    await service.start(legacy);
+    expect((await (await fetch(base() + "/info")).json()).hostId).toBe(hostId);
+    const nonce = "f".repeat(48);
+    const verified = await fetch(base() + "/pair/verify", { headers: {
+      "X-Display-Credential": createHash("sha256").update(token).digest("hex"), "X-Display-Nonce": nonce,
+    } });
+    expect(await verified.json()).toEqual({ proof: mac(token, `host:${hostId}:${nonce}`) });
+    expect((await state()).status).toBe(200);
+    const stream = await fetch(base() + "/events", { headers: { Authorization: `Bearer ${token}` } });
+    expect(stream.status).toBe(200);
+    const reader = stream.body!.getReader();
+    const decoder = new TextDecoder();
+    expect(decoder.decode((await reader.read()).value)).toContain("event: display-state");
+    service.update({ mode: "cortina", title: "Cortina" });
+    expect(decoder.decode((await reader.read()).value)).toContain('"mode":"cortina"');
+    service.revokePairedDisplays();
+    const closed = await reader.read().then(({ done }) => done, () => true);
+    expect(closed).toBe(true);
+    expect((await state()).status).toBe(401);
+  } finally {
+    service.stop();
+  }
+});
 
 it("uses the same schedule for clients joining at different times", () => {
   const assets = ["a", "b", "c"].map((id) => ({ id, url: id, size: 1, mimeType: "image/png" }));
@@ -71,9 +245,10 @@ it("mirrors the desktop selection and dimming without mixing image groups", asyn
     const base = status.url.replace("tanda-forge.local", "127.0.0.1") + "/api/display/v1";
     const state = async () => (await fetch(base + "/state", { headers: { Authorization: "Bearer token" } })).json();
     await expect.poll(async () => (await state()).background.cortinaAssets.length).toBe(1);
-    await service.selectLocalBackground(normal, "images");
+    await service.selectLocalBackground(normal, "images", [{ path: cortina, group: "cortina_images" }]);
     let snapshot = await state();
     expect(snapshot.background.timeline.assetIds).toEqual([snapshot.background.normalAssets[0].id]);
+    expect(snapshot.background.upcomingAssetIds.cortina_images).toBe(snapshot.background.cortinaAssets[0].id);
     expect(snapshot.background.dimOpacity).toBe(0.25);
     service.update({ mode: "cortina", useBackgroundImages: true, imageDimOpacity: 0.8 });
     await service.selectLocalBackground(cortina, "cortina_images");

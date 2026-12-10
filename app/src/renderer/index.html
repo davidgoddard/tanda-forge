@@ -1741,117 +1741,163 @@
           <div class="settings-tab" data-tab="display-board">
             <h3 data-i18n="tabDisplayBoard">Display Board</h3>
             <div class="settings-grid settings-compact-grid settings-display-board-grid">
-              <div class="settings-field">
-                <label for="display-remote-enabled" data-i18n="displayRemoteEnabled">Enable remote display support</label>
-                <input id="display-remote-enabled" type="checkbox" />
-                <p data-i18n="displayRemoteHelp">Share display data and backgrounds over HTTP on a trusted local network.</p>
-                <p id="display-remote-status" role="status"></p>
-                <div id="display-remote-connection" hidden>
-                  <label for="display-remote-urls" data-i18n="displayRemoteAddresses">Server addresses</label>
-                  <div id="display-remote-urls"></div>
-                  <label for="display-remote-token" data-i18n="displayRemoteToken">Access token</label>
-                  <input id="display-remote-token" type="text" readonly autocomplete="off" />
+              <section class="settings-group" aria-labelledby="displayGroupRemote-heading">
+                <h4 id="displayGroupRemote-heading" data-i18n="displayGroupRemote">Remote displays</h4>
+                <div class="settings-field">
+                  <label class="display-remote-toggle">
+                    <input id="display-remote-enabled" type="checkbox" />
+                    <span data-i18n="displayRemoteEnabled">Enable remote display support</span>
+                  </label>
+                  <p data-i18n="displayRemoteHelp">Share display data and backgrounds over HTTP on a trusted local network.</p>
+                  <p id="display-remote-status" role="status"></p>
+                  <div id="display-remote-connection" class="display-remote-connection" hidden>
+                    <div class="settings-actions">
+                      <button id="display-pair-start" data-i18n="displayPairStart">Pair a Raspberry Pi</button>
+                      <button id="display-browser-invite" data-i18n="displayBrowserInvite">Connect a browser display</button>
+                      <button id="display-pair-revoke" data-i18n="displayPairRevoke">Forget all paired displays</button>
+                    </div>
+                    <div id="display-browser-links" hidden>
+                      <div class="display-browser-code">
+                        <span data-i18n="displayBrowserCode">One-time code</span>
+                        <strong id="display-browser-code"></strong>
+                      </div>
+                      <label for="display-browser-address" data-i18n="displayBrowserLink">Browser display address</label>
+                      <select id="display-browser-address"></select>
+                      <button id="display-browser-qr-option" type="button" aria-expanded="false" aria-controls="display-browser-qr" data-i18n="displayBrowserQr">QR code</button>
+                      <img id="display-browser-qr" alt="" width="144" height="144" hidden />
+                    </div>
+                    <div id="display-pair-controls" hidden>
+                      <label for="display-pair-code" data-i18n="displayPairCode">Code shown on the display</label>
+                      <input id="display-pair-code" type="text" inputmode="numeric" maxlength="4" autocomplete="off" />
+                      <label><input id="display-pair-remember" type="checkbox" checked />
+                        <span data-i18n="displayPairRemember">Remember this computer</span></label>
+                      <button id="display-pair-submit" data-i18n="displayPairSubmit">Connect display</button>
+                    </div>
+                    <p id="display-pair-status" role="status"></p>
+                    <details id="display-remote-manual">
+                      <summary data-i18n="displayRemoteManual">Manual API access</summary>
+                      <div class="display-remote-api-fields">
+                        <span data-i18n="displayRemoteAddresses">Server addresses</span>
+                        <div id="display-remote-urls"></div>
+                        <label for="display-remote-token" data-i18n="displayRemoteToken">Access token</label>
+                        <input id="display-remote-token" type="text" readonly autocomplete="off" />
+                      </div>
+                    </details>
+                  </div>
                 </div>
-              </div>
-              <div class="settings-field av-lag-settings-card">
-                <label for="display-av-lag" data-i18n="displayAvLagLabel">
-                  Audio/video lag (seconds)
-                </label>
-                <div class="range-value-row">
-                  <input id="display-av-lag" type="range" min="0" max="4" step="0.001" />
-                  <output id="display-av-lag-value" for="display-av-lag">0.000</output>
+              </section>
+              <section class="settings-group" aria-labelledby="displayGroupSync-heading">
+                <h4 id="displayGroupSync-heading" data-i18n="displayGroupSync">Audio/video sync</h4>
+                <div class="settings-field">
+                  <label for="display-av-lag" data-i18n="displayAvLagLabel">
+                    Audio/video lag (seconds)
+                  </label>
+                  <div class="range-value-row">
+                    <input id="display-av-lag" type="range" min="0" max="4" step="0.001" />
+                    <output id="display-av-lag-value" for="display-av-lag">0.000</output>
+                  </div>
+                  <p data-i18n="displayAvLagHelp">
+                    Delays display-board changes to match delayed audio output.
+                  </p>
+                  <button id="display-av-lag-calibrate" type="button" data-i18n="displayAvLagCalibrate">
+                    Calibrate AV lag
+                  </button>
                 </div>
-                <p data-i18n="displayAvLagHelp">
-                  Delays display-board changes to match delayed audio output.
-                </p>
-                <button id="display-av-lag-calibrate" type="button" data-i18n="displayAvLagCalibrate">
-                  Calibrate AV lag
-                </button>
-              </div>
-              <div class="settings-field">
-                <label for="display-background-interval" data-i18n="displayBackgroundInterval">
-                  Display background rotation (sec)
-                </label>
-                <input
-                  id="display-background-interval"
-                  type="number"
-                  min="5"
-                  max="300"
-                  step="1"
-                />
-              </div>
-              <div class="settings-field">
-                <label for="display-use-images" data-i18n="displayUseImages">
-                  Use background images on display
-                </label>
-                <input id="display-use-images" type="checkbox" />
-              </div>
-              <div class="settings-field">
-                <label for="display-auto-fit-text" data-i18n="displayAutoFitTextLabel">
-                  Shrink long display text to fit
-                </label>
-                <input id="display-auto-fit-text" type="checkbox" />
-                <p data-i18n="displayAutoFitTextHelp">
-                  Keeps the chosen font size when possible, then reduces each field to fit its line limit.
-                </p>
-              </div>
-              <div class="settings-field">
-                <label for="display-base-font-size" data-i18n="displayBaseFontSizeLabel">
-                  Display base font size (%)
-                </label>
-                <input
-                  id="display-base-font-size"
-                  type="number"
-                  min="70"
-                  max="200"
-                  step="5"
-                />
-                <p data-i18n="displayBaseFontSizeHelp">
-                  Scales display text for distance readability.
-                </p>
-              </div>
-              <div class="settings-field">
-                <label for="display-image-dim" data-i18n="displayImageDimLabel">
-                  Display image darken (%)
-                </label>
-                <input
-                  id="display-image-dim"
-                  type="number"
-                  min="0"
-                  max="90"
-                  step="1"
-                />
-              </div>
-              <div class="settings-field">
-                <label for="display-cortina-font-size" data-i18n="displayCortinaFontSizeLabel">
-                  Display cortina font size (%)
-                </label>
-                <input
-                  id="display-cortina-font-size"
-                  type="number"
-                  min="70"
-                  max="240"
-                  step="5"
-                />
-                <p data-i18n="displayCortinaFontSizeHelp">
-                  Scales cortina headline text independently.
-                </p>
-              </div>
-              <div class="settings-field">
-                <label for="display-edge-padding" data-i18n="displayEdgePaddingLabel">
-                  Display edge padding (vmin)
-                </label>
-                <input
-                  id="display-edge-padding"
-                  type="number"
-                  min="1"
-                  max="16"
-                  step="0.5"
-                />
-                <p data-i18n="displayEdgePaddingHelp">
-                  Adds space between display text and screen edges.
-                </p>
-              </div>
+              </section>
+              <section class="settings-group" aria-labelledby="displayGroupBackgrounds-heading">
+                <h4 id="displayGroupBackgrounds-heading" data-i18n="displayGroupBackgrounds">Backgrounds</h4>
+                <div class="settings-group-grid">
+                  <div class="settings-field">
+                    <label for="display-use-images" data-i18n="displayUseImages">
+                      Use background images on display
+                    </label>
+                    <input id="display-use-images" type="checkbox" />
+                  </div>
+                  <div class="settings-field">
+                    <label for="display-background-interval" data-i18n="displayBackgroundInterval">
+                      Display background rotation (sec)
+                    </label>
+                    <input
+                      id="display-background-interval"
+                      type="number"
+                      min="5"
+                      max="300"
+                      step="1"
+                    />
+                  </div>
+                  <div class="settings-field">
+                    <label for="display-image-dim" data-i18n="displayImageDimLabel">
+                      Display image darken (%)
+                    </label>
+                    <input
+                      id="display-image-dim"
+                      type="number"
+                      min="0"
+                      max="90"
+                      step="1"
+                    />
+                  </div>
+                </div>
+              </section>
+              <section class="settings-group" aria-labelledby="displayGroupText-heading">
+                <h4 id="displayGroupText-heading" data-i18n="displayGroupText">Text and spacing</h4>
+                <div class="settings-group-grid">
+                  <div class="settings-field">
+                    <label for="display-auto-fit-text" data-i18n="displayAutoFitTextLabel">
+                      Shrink long display text to fit
+                    </label>
+                    <input id="display-auto-fit-text" type="checkbox" />
+                    <p data-i18n="displayAutoFitTextHelp">
+                      Keeps the chosen font size when possible, then reduces each field to fit its line limit.
+                    </p>
+                  </div>
+                  <div class="settings-field">
+                    <label for="display-base-font-size" data-i18n="displayBaseFontSizeLabel">
+                      Display base font size (%)
+                    </label>
+                    <input
+                      id="display-base-font-size"
+                      type="number"
+                      min="70"
+                      max="200"
+                      step="5"
+                    />
+                    <p data-i18n="displayBaseFontSizeHelp">
+                      Scales display text for distance readability.
+                    </p>
+                  </div>
+                  <div class="settings-field">
+                    <label for="display-cortina-font-size" data-i18n="displayCortinaFontSizeLabel">
+                      Display cortina font size (%)
+                    </label>
+                    <input
+                      id="display-cortina-font-size"
+                      type="number"
+                      min="70"
+                      max="240"
+                      step="5"
+                    />
+                    <p data-i18n="displayCortinaFontSizeHelp">
+                      Scales cortina headline text independently.
+                    </p>
+                  </div>
+                  <div class="settings-field">
+                    <label for="display-edge-padding" data-i18n="displayEdgePaddingLabel">
+                      Display edge padding (vmin)
+                    </label>
+                    <input
+                      id="display-edge-padding"
+                      type="number"
+                      min="1"
+                      max="16"
+                      step="0.5"
+                    />
+                    <p data-i18n="displayEdgePaddingHelp">
+                      Adds space between display text and screen edges.
+                    </p>
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
           <div class="settings-tab" data-tab="orchestras">

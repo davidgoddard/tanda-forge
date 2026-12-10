@@ -8,21 +8,19 @@ export const resolveTandaDisplayStyle = (params: {
   tandaStyles?: Array<string | null | undefined>;
   mixedStylesLabel: string;
 }) => {
-  const tandaStyles = (params.tandaStyles ?? [])
+  const parseStyles = (styles: Array<string | null | undefined>) => styles
     .map((style) => splitStyleLabel(style ?? ""))
-    .filter(({ base }) => Boolean(base));
-  const sourceStyles = tandaStyles.length > 0
-    ? tandaStyles
-    : params.trackStyles
-        .map((style) => splitStyleLabel(style ?? ""))
-        .filter(({ base }) => Boolean(base));
-  const fullStyles = Array.from(
-    new Set(sourceStyles.map(({ base, variant }) => variant ? `${base} - ${variant}` : base)),
-  );
-  if (fullStyles.length > 1) {
+    .filter(({ base }) => base && base !== "?");
+  const trackStyles = parseStyles(params.trackStyles);
+  const sourceStyles = trackStyles.length ? trackStyles : parseStyles(params.tandaStyles ?? []);
+  const bases = new Set(sourceStyles.map(({ base }) => base));
+  const variants = new Set(sourceStyles.map(({ variant }) => variant).filter(Boolean));
+  if (bases.size > 1 || variants.size > 1) {
     return params.mixedStylesLabel;
   }
-  return fullStyles[0] ?? null;
+  const [base] = bases;
+  const [variant] = variants;
+  return base ? (variant ? `${base} - ${variant}` : base) : null;
 };
 
 export const resolveCurrentProgressText = (params: {
