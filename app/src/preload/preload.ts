@@ -210,9 +210,12 @@ const api: AppApi = {
   searchCortinas: async (params) =>
     ipcRenderer.invoke("cortinas:searchTracks", params),
   listBackgroundImages: async (group) => ipcRenderer.invoke("backgrounds:list", group),
+  listDisplayBackgrounds: async (group) => ipcRenderer.invoke("display:backgrounds", group),
+  selectDisplayBackground: async (id) => ipcRenderer.invoke("display:background-selected", id),
   openDisplay: async () => ipcRenderer.invoke("display:open"),
   getDisplayStatus: async () => ipcRenderer.invoke("display:status"),
   updateDisplay: async (payload) => ipcRenderer.invoke("display:update", payload),
+  setRemoteDisplayEnabled: async (enabled) => ipcRenderer.invoke("display:remote-enabled", enabled),
   onDisplayUpdate: (handler) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
       handler(payload as never);

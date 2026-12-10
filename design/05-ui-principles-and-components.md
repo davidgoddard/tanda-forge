@@ -1026,6 +1026,23 @@ Features:
   bottom-right tanda text entirely instead of showing either "Next tanda" or
   "This is the last tanda".
 
+
+- UI-060.R23: Remote display support is explicitly enabled in Display Board settings.
+  Show the LAN URL and generated access token, with localized startup/discovery
+  errors. Disabling stops the HTTP service; remote clients cannot control playback.
+- UI-060.R24: Remote clients receive the same delayed main-output display payload,
+  including normal, cortina, special-performance and farewell text. With the local
+  display open, they follow its selected background; otherwise they share the
+  server timeline. Normal images use the configured darkening opacity; cortina
+  images are undimmed. Image delivery may introduce network/download latency.
+- UI-060.R25: Low-power clients may request resized images for their rendering
+  canvas. The supplied Pi viewer uses 1280×720, serif text with measured line
+  fitting, the desktop alignment rules and a lightweight coloured fallback.
+- UI-060.R26: The Pi installer automatically prefers saved Wi-Fi, then joins an
+  existing TandaForge-Display network, then creates one after successful scans
+  establish its absence. Preserve established connections even without internet;
+  failed scans or rejected hotspot credentials must not create competing hotspots.
+
 Rules:
 - UI-060.R4: No control affordances.
 - UI-060.R5: Must work on low-power devices.

@@ -1059,4 +1059,10 @@ export const de: TranslationMap = {
     confirmCloseWithDesignerTandas: "{count} ungespeicherte Tanda(s) im Designer gehen verloren. Ungespeicherte Playlist-Tandas bleiben erhalten. Trotzdem schliessen?",
     confirmCloseWithClipboardAndDesignerTandas: "{clipboardCount} Zwischenablage-Tanda(s) und {designerCount} Designer-Tanda(s) gehen verloren. Ungespeicherte Playlist-Tandas bleiben erhalten. Trotzdem schliessen?",
     clipboardUnsavedTandaTooltip: "Ungespeicherte Tanda. Sie geht beim Schliessen verloren, wenn sie nicht gespeichert wird.",
-  };
+    displayRemoteEnabled: "Unterstützung für externe Anzeigen aktivieren",
+    displayRemoteHelp: "Anzeigedaten und Hintergründe per HTTP in einem vertrauenswürdigen lokalen Netzwerk freigeben.",
+    displayRemoteAddresses: "Serveradressen",
+    displayRemoteToken: "Zugriffstoken",
+    displayRemoteError: "Externe Anzeigen konnten nicht aktiviert werden. Prüfen Sie, ob der Port belegt ist.",
+    displayRemoteDiscoveryError: "Die automatische Erkennung ist nicht verfügbar. Verwenden Sie eine IP-Adresse.",
+};

@@ -1063,4 +1063,10 @@ export const it: TranslationMap = {
     confirmCloseWithDesignerTandas: "{count} tanda non salvate nel Designer andranno perse. Le tanda non salvate nella playlist saranno conservate. Chiudere comunque?",
     confirmCloseWithClipboardAndDesignerTandas: "{clipboardCount} tanda negli appunti e {designerCount} nel Designer andranno perse. Le tanda non salvate nella playlist saranno conservate. Chiudere comunque?",
     clipboardUnsavedTandaTooltip: "Tanda non salvata. Andra persa alla chiusura se non viene salvata.",
-  };
+    displayRemoteEnabled: "Abilita schermi remoti",
+    displayRemoteHelp: "Condividi dati e sfondi dello schermo via HTTP su una rete locale fidata.",
+    displayRemoteAddresses: "Indirizzi del server",
+    displayRemoteToken: "Token di accesso",
+    displayRemoteError: "Impossibile attivare gli schermi remoti. Controlla se la porta è già in uso.",
+    displayRemoteDiscoveryError: "Il rilevamento automatico non è disponibile. Usa un indirizzo IP.",
+};
