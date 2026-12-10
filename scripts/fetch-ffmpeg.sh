@@ -30,13 +30,6 @@ download() {
   fi
 }
 
-validate_zip() {
-  if ! unzip -tq "$1"; then
-    echo "Invalid FFmpeg ZIP archive: $1. Packaging stopped before staging binaries." >&2
-    return 1
-  fi
-}
-
 verify_sha256() {
   local archive="$1"
   local expected="$2"
@@ -136,17 +129,40 @@ fetch_macos() {
 }
 
 fetch_windows() {
-  mkdir -p "$TMP_DIR/ffmpeg-win"
-  download "$TMP_DIR/ffmpeg-win.zip" \
+  local archive="$TMP_DIR/ffmpeg-win.zip"
+  local destination="$TMP_DIR/ffmpeg-win"
+  local windows_tar
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      # Use Windows' ZIP-capable tar, even if Git Bash supplies its own tar.
+      windows_tar="$(cygpath -u "${SYSTEMROOT:-${SystemRoot:-C:\Windows}}")/System32/tar.exe"
+      if [[ ! -x "$windows_tar" ]]; then
+        echo "Windows system tar.exe is required to extract FFmpeg." >&2
+        return 1
+      fi
+      ;;
+    *)
+      if ! command -v unzip >/dev/null 2>&1; then
+        echo "unzip is required to extract Windows FFmpeg on this host." >&2
+        return 1
+      fi
+      ;;
+  esac
+  mkdir -p "$destination"
+  download "$archive" \
     "https://github.com/GyanD/codexffmpeg/releases/download/${WINDOWS_FFMPEG_VERSION}/${WINDOWS_FFMPEG_ARCHIVE}"
-  verify_sha256 "$TMP_DIR/ffmpeg-win.zip" "$WINDOWS_FFMPEG_SHA256"
-  validate_zip "$TMP_DIR/ffmpeg-win.zip"
-  unzip -o "$TMP_DIR/ffmpeg-win.zip" -d "$TMP_DIR/ffmpeg-win"
+  verify_sha256 "$archive" "$WINDOWS_FFMPEG_SHA256"
+  if [[ -n "${windows_tar:-}" ]]; then
+    "$windows_tar" -xf "$(cygpath -w "$archive")" -C "$(cygpath -w "$destination")"
+  else
+    unzip -tq "$archive"
+    unzip -o "$archive" -d "$destination"
+  fi
   local bin_dir
-  bin_dir=$(find "$TMP_DIR/ffmpeg-win" -type d -name bin | head -n 1)
-  if [[ -z "$bin_dir" ]]; then
-    echo "Windows ffmpeg bin directory not found" >&2
-    exit 1
+  bin_dir=$(find "$destination" -type d -name bin | head -n 1)
+  if [[ -z "$bin_dir" || ! -s "$bin_dir/ffmpeg.exe" || ! -s "$bin_dir/ffprobe.exe" ]]; then
+    echo "Windows FFmpeg archive is missing ffmpeg.exe or ffprobe.exe." >&2
+    return 1
   fi
   mv "$bin_dir/ffmpeg.exe" "$FFMPEG_DIR/win32/ffmpeg.exe"
   mv "$bin_dir/ffprobe.exe" "$FFMPEG_DIR/win32/ffprobe.exe"
