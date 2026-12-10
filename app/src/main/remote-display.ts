@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { Bonjour } from "bonjour-service";
 import type { DisplayUpdatePayload, RemoteDisplayStatus } from "../shared/types";
 import { RemoteDisplayPairing } from "./remote-display-pairing";
+import { advertiseMacDisplayPairing } from "./remote-display-mac-discovery";
 
 const BASE = "/api/display/v1";
 const viewerFiles = {
@@ -59,6 +60,7 @@ export class RemoteDisplayService {
   readonly pairing = new RemoteDisplayPairing();
   private server: Server | null = null;
   private discovery: Bonjour | null = null;
+  private stopMacPairingDiscovery?: () => void;
   private previousAddresses = "";
   private discoveryWarning = false;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -190,6 +192,8 @@ export class RemoteDisplayService {
   }
 
   private stopDiscovery() {
+    this.stopMacPairingDiscovery?.();
+    this.stopMacPairingDiscovery = undefined;
     const discovery = this.discovery;
     this.discovery = null;
     discovery?.unpublishAll(() => discovery.destroy());
@@ -215,13 +219,22 @@ export class RemoteDisplayService {
             disableIPv6: true,
             txt: { api: "1", path: BASE, auth: "bearer" },
           });
-          if (this.pairing.hostId) discovery.publish({
-            name: `Tanda Forge ${this.pairing.hostId.slice(0, 12)}`,
-            host: `tanda-forge-${this.pairing.hostId.slice(0, 16)}.local`,
-            type: "tandaforge-pair",
-            port,
-            disableIPv6: true,
-          });
+          if (this.pairing.hostId) {
+            const name = `Tanda Forge ${this.pairing.hostId.slice(0, 12)}`;
+            if (process.platform === "darwin") {
+              this.stopMacPairingDiscovery = advertiseMacDisplayPairing(name, port, () => {
+                this.discoveryWarning = true;
+              });
+            } else {
+              discovery.publish({
+                name,
+                host: `tanda-forge-${this.pairing.hostId.slice(0, 16)}.local`,
+                type: "tandaforge-pair",
+                port,
+                disableIPv6: true,
+              });
+            }
+          }
         } catch {
           this.discoveryWarning = true;
         }

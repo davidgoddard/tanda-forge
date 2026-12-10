@@ -182,6 +182,11 @@ jobs:
           fi
           test -x "$APP_ROOT/Contents/Resources/ffmpeg/darwin/ffmpeg"
           test -x "$APP_ROOT/Contents/Resources/ffmpeg/darwin/ffprobe"
+          plist="$APP_ROOT/Contents/Info.plist"
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$plist")"
+          services=$(/usr/libexec/PlistBuddy -c 'Print :NSBonjourServices' "$plist")
+          grep -Fq '_tandaforge._tcp' <<< "$services"
+          grep -Fq '_tandaforge-pair._tcp' <<< "$services"
           if /usr/bin/codesign -dv "$APP_ROOT" >/dev/null 2>&1; then
             /usr/bin/codesign --verify --deep --strict --verbose=2 "$APP_ROOT"
             sign_info=$(/usr/bin/codesign -dv --verbose=4 "$APP_ROOT" 2>&1 || true)

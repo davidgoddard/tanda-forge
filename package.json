@@ -54,6 +54,13 @@
     "mac": {
       "icon": "app/resources/icons/icon.png",
       "artifactName": "tanda-forge-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Tanda Forge uses your local network to pair display boards and show what is playing.",
+        "NSBonjourServices": [
+          "_tandaforge._tcp",
+          "_tandaforge-pair._tcp"
+        ]
+      },
       "target": [
         "dmg",
         "zip"

@@ -35,6 +35,7 @@ The lightweight kiosk uses a native fullscreen viewer on Raspberry Pi OS Lite. I
 ### Pair a Raspberry Pi
 
 Local network discovery must be available between the Pi and the DJ computer.
+On macOS, allow Tanda Forge to access the local network if prompted.
 
 Select **Pair a Raspberry Pi**. The Pi shows a short-lived four-digit code over its current display. Enter that code in Tanda Forge and select **Connect display**. Leave **Remember this computer** checked for your own computers. Clear it for a visiting DJ. Guest access ends when that computer stops remote display support or after 12 hours, whichever comes first.
 
