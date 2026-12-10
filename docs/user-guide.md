@@ -349,9 +349,11 @@ into Search and start building a tanda.
 
 ### Music Styles
 
-If your next slot calls for a traditional vals, open the **Waltz** style’s context menu and choose the subtype. Set **Tanda size** to the slot’s required length, then open **Tandas** to compare ready-made sets.
+See also the automatic detection of high level music styles, an optional way to get a large collection ready for use even when the tracks do not have suitable metadata embedded in the files.
 
-The system is given a number of single letter styles such as **T** or **W** or **M**.  Each one has a name such as "Tango". Then zero or more sub-styles can be added such as "Alternative", "Contemporary", "Traditional".  The system allows tandas that match any of the sub-styles or the
+If your next slot calls for a traditional vals, open the **Vals** style’s context menu and choose the subtype. Set **Tanda size** to the slot’s required length, then open **Tandas** to compare ready-made sets.
+
+The system is given a number of single letter styles such as **T** or **V** or **M**.  Each one has a name such as "Tango". Then zero or more sub-styles can be added such as "Alternative", "Contemporary", "Traditional".  The system allows tandas that match any of the sub-styles or the
 main style name as valid for a playlist position marked with the single letter such as "T".
 
 <img src="../images/user-guide/06-styles.png" width="100%">
@@ -1117,17 +1119,36 @@ Obtain a compatible executable for your platform from the
 [engine’s GitHub releases](https://github.com/davidgoddard/tango-audio-engine/releases)
 when a build is available. This integration supports Tango Audio Engine 0.52.0.
 
+If you’ve imported a large collection of tracks with missing embedded style tags, the engine can
+give you a head start. The Tanda Audio Engine feature was designed around traditional tango music, and works well on alternative too but depending upon rhythmic complexity in those tracks it may make more mistakes or put more into review, and can
+analyse the whole music library or focus on unstyled tracks. When it makes a
+confident prediction, depending upon your selected policy, it can use it as the track’s 
+style. When it’s unsure, the track goes into **Needs review** so you can listen
+and decide.
+
+Depending on your collection, this can bring thousands of classification
+decisions down to fewer than a hundred tracks to review. You may be able to
+start building tandas within about an hour of importing your entire un-styled collection. 
+
+This style recognition marks the tracks as Tango, Vals or Milonga, you can then use **Search Similar** on a recording
+you like to find candidates with the same style and tempo (and year and artist etc.). Keep the style filter on to
+stay within that style.
+
 ### Set up the engine
 
-For an imported folder with blank styles, configure the engine, select **Default only**, and analyse unstyled tracks. Use **Review** to listen and confirm the dance style where a decision is still needed.
+For an imported folder of tracks with missing genre/styles, download the Tango Audio Engine executable, configure the engine for use in Tanda Forge, select **Default only**, and analyse unstyled tracks. Use **Review** to listen and confirm the dance style where a decision is still needed.
 
 ![System Style engine and review controls](../images/user-guide/style-analysis.png)
 
-1. In **Settings → System → Style**, select **Choose executable…**. The app checks
-   the selected executable version and the FFmpeg installation used by Tanda Forge.
-2. Wait for **Ready**, or select **Test configuration** to repeat the check and see
+1. Download the compatible executable for your operating system from the separate
+   [Tango Audio Engine releases](https://github.com/davidgoddard/tango-audio-engine/releases)
+   page. The engine is a separate download. If it comes in an archive, extract it first.
+2. In **Settings → System → Style**, select **Choose executable…** and pick the
+   downloaded engine executable. Tanda Forge checks its version and the FFmpeg
+   installation used by the app.
+3. Wait for **Ready**, or select **Test configuration** to repeat the check and see
    the result. The app remembers the executable path across restarts.
-3. Check **Enable automatic style analysis** and choose how to use the results.
+4. Check **Enable automatic style analysis** and choose how to use the results.
 
 **GitHub repository** opens the project, **Downloads** opens its releases page,
 and **Check for releases** shows the latest public release GitHub reports and
@@ -1187,9 +1208,10 @@ Confirmed styles are preserved during reanalysis.
 receive a usable suggestion or a confirmed style. A track waiting for review can
 appear in both **Unstyled** and **Needs review**.
 
-In **Library setup**, review style families and optional subtypes before legacy
-mapping and scanning. The engine suggests a base style, and you can select an
-appropriate subtype in the track editor.
+Treat the engine’s base style as a first pass. In the track editor, you can
+refine any track’s style with a subtype such as Traditional, Contemporary or
+Alternative, or replace its style entirely. Save your choice to confirm it.
+You can manage the available style families and subtypes in **Library setup**.
 
 ## Initial Setup
 

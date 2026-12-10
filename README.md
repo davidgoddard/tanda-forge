@@ -141,6 +141,29 @@ half/double-time interpretations can differ. See the
 [enable, disable and override instructions](docs/user-guide.md#automatic-bpm-measurement)
 and [illustrated explanation for technically interested DJs](docs/bpm-measurement.md).
 
+### Optional automatic style detection
+
+Have thousands of tracks but no easy way to find the valses or milongas?
+The optional **Tango Audio Engine** was designed around traditional tango
+music. It can scan your whole collection, or focus on tracks with missing
+styles. When it’s confident, Tanda Forge can use its Tango, Vals or Milonga
+prediction as the track’s style. When it’s unsure, the track goes into
+**Needs review** for you to listen and decide.
+
+Depending on your collection, that can turn thousands of tagging decisions
+into a review list of fewer than a hundred tracks. You could be building your
+first tandas within an hour or so of getting started. Filter the tracks already
+classified by style, pick a recording you like, and use **Search Similar** to
+find companions with the same style and a similar tempo.
+
+Use those first classifications as a starting point. You can refine any
+track’s style later with a subtype such as Traditional, Contemporary or
+Alternative, or change its style entirely in the track editor.
+
+Enable it in **Settings → System → Style**. See
+[Automatic style analysis](docs/user-guide.md#automatic-style-analysis) in the
+user guide.
+
 ---
 
 ### 🎶 Smart Cortina Control
