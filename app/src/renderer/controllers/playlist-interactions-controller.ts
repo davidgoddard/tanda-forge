@@ -47,8 +47,6 @@ export type PlaylistInteractionsControllerDeps = {
     getPlaylistTrackTargetIndex: () => number | null;
     getPlaylistItems: () => ReadonlyArray<PlaylistItem | null>;
     getPlaylistOpenTandaIndex: () => number | null;
-    getRuleForSlot: (index: number) => PlaylistRule | null;
-    getPlaylistStyleMap: () => Record<string, string[]>;
     getSelectedTandaId: () => string | null;
     getSelectedClipboardTandaId: () => string | null;
     getSelectedClipboardTrackId: () => string | null;
@@ -117,8 +115,6 @@ export type PlaylistInteractionsControllerDeps = {
     addTrackToActiveCollection: (track: RendererTrack) => boolean;
     normalizePlaylist: () => void;
     renderClipboard: () => void;
-    setSelectedStylesFromRule: (styles: string[]) => void;
-    createPlaylistTandaForSlot: (index: number) => TandaDraft;
     ensureTandaDraft: (tanda: TandaDraft) => void;
     startPlaylistFrom: (index: number, trackId: string | null) => void;
     setSelectedClipboardTandaId: (tandaId: string | null) => void;
@@ -286,6 +282,10 @@ export const createPlaylistInteractionsController = (
         target.closest(".tanda-summary") ||
         target.classList.contains("tanda-style-badge")
       ) {
+        const index = deps.readers.resolvePlaylistRowIndex(row);
+        if (row.classList.contains("tanda-row") && index >= 0) {
+          deps.actions.applyPlaylistTargetStyles(index);
+        }
         deps.actions.toggleTandaRow(row);
         return;
       }
@@ -492,20 +492,7 @@ export const createPlaylistInteractionsController = (
           deps.actions.setStatusPlaylistLocked();
           return;
         }
-        const rule = deps.readers.getRuleForSlot(index);
-        if (rule?.code) {
-          deps.actions.setSelectedStylesFromRule(
-            deps.readers.getPlaylistStyleMap()[rule.code] ?? [],
-          );
-        }
-        const tanda = deps.actions.createPlaylistTandaForSlot(index);
-        deps.actions.ensureTandaDraft(tanda);
-        deps.actions.setPlaylistItem(index, { kind: "tanda", tandaId: tanda.id });
-        deps.actions.normalizePlaylist();
-        deps.actions.setPlaylistOpenTandaIndex(index);
-        deps.actions.openTandaInDesigner(tanda.id, tanda, "playlist-tab");
-        deps.actions.markPlaylistPulse(index);
-        deps.actions.renderPlaylist();
+        deps.actions.applyPlaylistTargetStyles(index);
         deps.actions.closeRowMenus();
         return;
       }
@@ -741,6 +728,9 @@ export const createPlaylistInteractionsController = (
         return;
       }
       if (!selectedClipboardTrackId || detailLine) {
+        if (!detailLine && playlistItem.kind === "tanda") {
+          deps.actions.applyPlaylistTargetStyles(index);
+        }
         if (!deps.readers.shouldStartPlaylistFromClick(appMode, deps.readers.isMainPlaying())) {
           return;
         }

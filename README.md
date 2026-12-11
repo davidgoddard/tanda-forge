@@ -156,11 +156,13 @@ user guide.
 
 ### 🎶 Smart Cortina Control
 
-Handle cortinas without breaking flow.
+Handle cortinas without breaking flow.  Cortinas are optional.
 
 * Global or per-slot cortina settings
 * Built-in auto-fade-out behaviour
 * Manual override when needed to play entire track with option to fade out anyway later
+* Add multiple cortina tracks in one break
+* Remove a cortina between tandas to seemlessly run one tanda into the next
 
 An optional companion [DMX Lighting controller](https://github.com/davidgoddard/lighting)
 is also available. When it is running locally, Tanda Forge automatically raises
@@ -173,6 +175,8 @@ wandering colours during tandas.  This aids cabacceo and helps build mood lighti
 
 Shape the night, not just the next tanda.
 
+* Pre-define the style sequence and tanda track size
+* Be warned when violating rules but override as necessary (i.e. Put a tanda together of different styles or add a Vals tanda when a Milonga is expected but do so deliberately, not by accident!)
 * Build full playlists from pre saved tandas manually or ask for auto-generation using your tandas or generated tandas to get started
 * Reorder and adapt during play
 * Clear visual indicators of tanda style
@@ -181,9 +185,7 @@ Shape the night, not just the next tanda.
   format, or transfer metadata differs
 * Carry DJ-confirmed similarity into duplicate icons and playlist auto-fill, so
   accidental repeats are visible during preparation and live adaptation
-* Deliberately add an overlap without interruption, then use the continuing
-  indicators to inspect exactly where both versions occur
-* Audition confirmed alternatives before adding to a tanda, or replace a track (Similar recordings identified during similarity and duplicate song workflow) 
+* Audition confirmed alternatives before adding to a tanda, or replace a track (Similar recordings identified during similarity and duplicate song workflow allowing the best match to the sound of the other tracks in the tanda) 
 * Pick cortinas to go with tandas or simply remove all cortinas or replace all with another set
 * Save and import native Tanda Forge JSON playlists or grouped M3U/M3U8 files
 * Optionally include cortinas in M3U/M3U8 exports; paths are written relative
@@ -191,6 +193,26 @@ Shape the night, not just the next tanda.
   correctly in compatible players
 
 ---
+
+### 🗂 Traditional and Alternative Milongas
+
+Support evenings with structure such as tanda style sequence (Vals, Tango or Milonga) and use any size of tandas
+
+* Use sub-styles in music classifications to distinguish traditional, contemporary, alternative or electronic versions of each style
+* Use searches on a sub-style to see only relevant options
+
+#### For traditional Milonga
+
+* Set the sequence to "4T 4T 3V 4T 4T 3M" or "3T 3T 3V 3T 3M" or any combination of size and style.
+* Set cortina use to "none" or any named set you have, cortinas are automatically added between every tanda if enabled.
+* Playlist shows empty slots and existing tandas, click on them to set the search scope to that style and size of tanda automatically, then find the tanda you want and use 'P' menu to send to playlist.  Use 'M' to mark the tanda you wish to replace and the next 'P' will replace it - no drag/drop.
+
+#### For Alternative Milonga
+
+* Set the sequence to `1*` for one track of any style in each tanda. 
+* Set cortina use to "none" in the playlist
+* Set default tanda size to 1
+* Add individual tracks to the playlist
 
 ### 📋 Clipboard & Collections Workflow
 

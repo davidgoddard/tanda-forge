@@ -301,7 +301,7 @@ const clearPlaylistViaUi = async (page: Page) => {
   const clearButton = page.locator("#playlist-clear");
   if (!(await clearButton.isEnabled())) {
     await expect(page.locator("#playlist-list .track-row")).toHaveCount(0);
-    await expect(page.locator("#playlist-list .tanda-row")).toHaveCount(0);
+    await expect(page.locator('#playlist-list .tanda-row')).toHaveClass(/playlist-empty-row/);
     return;
   }
   await clearButton.click();
@@ -311,7 +311,7 @@ const clearPlaylistViaUi = async (page: Page) => {
     await modal.locator('.confirm-ok[data-option="clear"]').click();
   }
   await expect(page.locator("#playlist-list .track-row")).toHaveCount(0);
-  await expect(page.locator("#playlist-list .tanda-row")).toHaveCount(0);
+  await expect(page.locator('#playlist-list .tanda-row')).toHaveClass(/playlist-empty-row/);
 };
 
 const configureFastLivePlayback = async (page: Page) => {
@@ -2584,6 +2584,135 @@ test.describe("Electron app end-to-end workflows", () => {
     }
   });
 
+  test("alternative milonga adds Tango, Vals and Milonga as single-track tandas without cortinas", async () => {
+    const launched = await launchSeededApp("full", (payload) => {
+      const tango = payload.tracks.find((track) => track.id === "t1")!;
+      tango.genre = "Tango - Experimental";
+    });
+    const { page } = launched;
+    try {
+      // The English default uses W for Waltz. Configure V for this sequence.
+      await page.evaluate(() => localStorage.setItem(
+        "tanda-style-families", "T=Tango\nV=Waltz\nM=Milonga",
+      ));
+      await page.reload();
+      await clearPlaylistViaUi(page);
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await page.locator("#playlist-sequence").fill("(1T 1V 1M)");
+      await page.locator("#playlist-sequence").blur();
+      await page.locator("#playlist-cortina-set").selectOption("");
+      await page.locator("#tanda-size-input").fill("1");
+      await page.locator("#tanda-size-input").blur();
+      await closeSettings(page);
+      await ensurePlaylistTab(page);
+      await page.locator('button[data-tab="search-tracks"]').click();
+
+      const rows = page.locator("#playlist-list .tanda-row:not(.playlist-empty-row)");
+      const expectedTracks = [
+        ["t1", "Alberto Gomez Tango Uno"],
+        ["t4", "Vals de Prueba"],
+        ["t3", "Milonga de Prueba"],
+      ];
+      for (const [index, [, title]] of expectedTracks.entries()) {
+        await page.locator("#style-options button").first().click();
+        await runSearch(page, title);
+        await clickRowAction(searchTrackRow(page, title), "add-playlist-track");
+        await expect(page.locator(".confirm-modal:not(.hidden)")).toHaveCount(0);
+        await expect(rows).toHaveCount(index + 1);
+      }
+      for (const [index, [id]] of expectedTracks.entries()) {
+        await ensureTandaRowExpanded(rows.nth(index));
+        const tracks = rows.nth(index).locator(".tanda-detail-line[data-track-id]");
+        await expect(tracks).toHaveCount(1);
+        await expect(tracks.first()).toHaveAttribute("data-track-id", id);
+      }
+      await expect(page.locator("#playlist-list .cortina-row")).toHaveCount(0);
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("clicking empty and filled playlist slots applies their sequence search filters", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await clearPlaylistViaUi(page);
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await page.locator("#playlist-sequence").fill("4T 3W 3T");
+      await page.locator("#playlist-sequence").blur();
+      await page.locator("#tanda-size-input").fill("4");
+      await page.locator("#tanda-size-input").blur();
+      await closeSettings(page);
+      await page.locator('button[data-tab="search-tandas"]').click();
+      await page.locator("#search-tanda-size").fill("4");
+      await runSearch(page, "Tango Four");
+      await clickRowAction(searchTandaRow(page, "Tango Four"), "add-playlist-tanda");
+      await ensurePlaylistTab(page);
+      await runSearch(page, "");
+      await page.locator('#playlist-list .playlist-empty-row[data-index="1"] .tanda-style-badge').click();
+      await expect(page.locator("#search-tanda-size")).toHaveValue("3");
+      await expect(page.locator("#style-options button.active", { hasText: "Waltz" })).toBeVisible();
+      await expect(searchTandaRow(page, "Waltz Trio")).toBeVisible();
+      await playlistTandaRow(page, "Tango Four").locator(".tanda-summary").click();
+      await expect(page.locator("#search-tanda-size")).toHaveValue("4");
+      await expect(page.locator("#style-options button.active", { hasText: "Tango" })).toBeVisible();
+      await expect(searchTandaRow(page, "Tango Four")).toBeVisible();
+
+      const emptySlot = (index: number) => page.locator(
+        `#playlist-list .playlist-empty-row[data-index="${index}"]`,
+      );
+      await emptySlot(1).locator(".tanda-summary").click();
+      await clickRowAction(searchTandaRow(page, "Waltz Trio"), "add-playlist-tanda");
+      await expect(playlistTandaRow(page, "Waltz Trio")).toHaveAttribute("data-index", "1");
+      await emptySlot(2).locator(".meta").click();
+      await expect(emptySlot(2)).toBeVisible();
+      await expect(page.locator('#playlist-tanda-editor[data-state="visible"]')).toHaveCount(0);
+      await clickRowAction(searchTandaRow(page, "Tango Trio"), "add-playlist-tanda");
+      await expect(playlistTandaRow(page, "Tango Trio")).toHaveAttribute("data-index", "2");
+      await clearPlaylistViaUi(page);
+      await expect(emptySlot(0).locator(".tanda-style-badge")).toHaveText("T");
+      await emptySlot(0).locator(".meta").click();
+      await expect(page.locator("#search-tanda-size")).toHaveValue("4");
+      await expect(searchTandaRow(page, "Tango Four")).toBeVisible();
+      await clickRowAction(searchTandaRow(page, "Tango Four"), "add-playlist-tanda");
+      await expect(playlistTandaRow(page, "Tango Four")).toHaveAttribute("data-index", "0");
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("wildcard playlist slot accepts a two-track Tango and Milonga tanda", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await clearPlaylistViaUi(page);
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await page.locator("#playlist-sequence").fill("2*");
+      await page.locator("#playlist-sequence").blur();
+      await closeSettings(page);
+      await ensurePlaylistTab(page);
+      await page.locator('button[data-tab="search-tracks"]').click();
+      for (const title of ["Alberto Gomez Tango Uno", "Milonga de Prueba"]) {
+        await page.locator("#style-options button").first().click();
+        await runSearch(page, title);
+        await clickRowAction(searchTrackRow(page, title), "add-playlist-track");
+        await expect(page.locator(".confirm-modal:not(.hidden)")).toHaveCount(0);
+      }
+      const rows = page.locator("#playlist-list .tanda-row:not(.playlist-empty-row)");
+      await expect(rows).toHaveCount(1);
+      await ensureTandaRowExpanded(rows.first());
+      const tracks = rows.first().locator(".tanda-detail-line[data-track-id]");
+      await expect(tracks).toHaveCount(2);
+      await expect(tracks.nth(0)).toHaveAttribute("data-track-id", "t1");
+      await expect(tracks.nth(1)).toHaveAttribute("data-track-id", "t3");
+    } finally {
+      await launched.close();
+    }
+  });
+
   test("23b - saving a playlist-created tanda promotes it to a saved master", async () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;
@@ -2770,7 +2899,7 @@ test.describe("Electron app end-to-end workflows", () => {
       });
 
       await clearPlaylistViaUi(page);
-      await expect(page.locator("#playlist-list .tanda-row")).toHaveCount(0);
+      await expect(page.locator("#playlist-list .tanda-row")).toHaveClass(/playlist-empty-row/);
 
       await configureE2eDialogResponses(page, { openFilePaths: [exportPath] });
       await openSettings(page);
@@ -2799,7 +2928,7 @@ test.describe("Electron app end-to-end workflows", () => {
       await ensurePlaylistTab(page);
       await page.locator("#playlist-clear").click();
       await page.locator('.playlist-clear-modal .confirm-ok[data-option="clear"]').click();
-      await expect(page.locator("#playlist-list .tanda-row")).toHaveCount(0);
+      await expect(page.locator("#playlist-list .tanda-row")).toHaveClass(/playlist-empty-row/);
 
       await selectClipboardCollection(page, "available");
       await page.locator('button[data-tab="clip-tandas"]').click();

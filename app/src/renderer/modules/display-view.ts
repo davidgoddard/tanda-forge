@@ -39,10 +39,10 @@ export const resolveCurrentProgressText = (params: {
     return "";
   }
   if (currentItem.kind === "track") {
-    return params.translatePlayingTrack(1, 1);
+    return "";
   }
   const count = params.resolveTandaTrackCount(currentItem.tandaId);
-  if (count <= 0) {
+  if (count <= 1) {
     return "";
   }
   const index = Math.min(count, Math.max(1, params.currentTrackIndex + 1));

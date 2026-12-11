@@ -1,4 +1,7 @@
 import { normalizeStyleName } from "./tanda-utils.js";
+import { splitStyleLabel } from "./style-families.js";
+
+export const ANY_STYLE_CODE = "*";
 
 export type SequenceEntry = {
   count: number;
@@ -36,8 +39,17 @@ const canonicalizeStyle = (input: string) => {
     .join(" ");
 };
 
+export const matchesSequenceStyle = (style: string, mappedStyles: string[]) => {
+  const exact = canonicalizeStyle(style);
+  const base = canonicalizeStyle(splitStyleLabel(style).base);
+  return !!exact && mappedStyles.some((mappedStyle) => {
+    const mapped = canonicalizeStyle(mappedStyle);
+    return mapped === exact || mapped === base;
+  });
+};
+
 const parseSequenceToken = (token: string) => {
-  const match = token.match(/^(\d+)\s*([a-zA-Z]+)$/);
+  const match = token.match(/^(\d+)\s*([a-zA-Z]+|\*)$/);
   if (!match) {
     return null;
   }
@@ -166,7 +178,7 @@ export const validateSequenceCodes = (
         : [{ count: entry.count, code: entry.code }];
     alternatives.forEach((alternative) => {
       const code = alternative.code.trim().toUpperCase();
-      if (!code) {
+      if (!code || code === ANY_STYLE_CODE) {
         return;
       }
       if (!known.has(code)) {
@@ -250,13 +262,14 @@ export const validateTandaForRule = (
       continue;
     }
     anyCountMatch = true;
-    const mapped = (styleMap[alternative.code] ?? [])
-      .map((style) => canonicalizeStyle(style))
-      .filter(Boolean);
+    if (alternative.code === ANY_STYLE_CODE) {
+      return { ok: true };
+    }
+    const mapped = (styleMap[alternative.code] ?? []).filter((style) => canonicalizeStyle(style));
     if (mapped.length === 0 || normalizedStyles.length === 0) {
       return { ok: true };
     }
-    const matches = normalizedStyles.some((style) => mapped.includes(style));
+    const matches = styles.some((style) => matchesSequenceStyle(style, mapped));
     if (matches) {
       return { ok: true };
     }

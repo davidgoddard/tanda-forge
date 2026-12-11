@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatSequenceRule,
+  matchesSequenceStyle,
   parseSequence,
   parseStyleMap,
   validateSequenceCodes,
@@ -55,6 +56,19 @@ describe("playlist sequence parsing", () => {
     expect(result.unknownCodes).toEqual(["ANY", "X"]);
   });
 
+  it("accepts an asterisk as any style while enforcing its track count", () => {
+    const [rule] = parseSequence("2*");
+    expect(validateSequenceCodes([rule!], []).ok).toBe(true);
+    expect(formatSequenceRule(rule!)).toBe("2*");
+    expect(validateTandaForRule(2, ["Tango", "Milonga"], rule!, {})).toEqual({ ok: true });
+    expect(validateTandaForRule(2, [], rule!, {})).toEqual({ ok: true });
+    expect(validateTandaForRule(1, ["Tango"], rule!, {})).toEqual({ ok: false, reason: "count" });
+    const [group] = parseSequence("(3T 2*)");
+    expect(validateSequenceCodes([group!], ["T"]).ok).toBe(true);
+    expect(validateTandaForRule(3, ["Milonga"], group!, { T: ["Tango"] })).toEqual({ ok: false, reason: "style" });
+    expect(validateSequenceSyntax("2T*").ok).toBe(false);
+  });
+
   it("parses style maps", () => {
     expect(parseStyleMap("T=Tango;Tango Nuevo\nW=Vals, Waltz")).toEqual({
       T: ["Tango", "Nuevo Tango"],
@@ -100,6 +114,14 @@ describe("playlist sequence parsing", () => {
       T: ["Tango", "Tango - Nuevo", "Tango - Traditional"],
     };
     expect(validateTandaForRule(3, ["Tango - Nuevo"], rule, styleMap).ok).toBe(true);
+  });
+
+  it("accepts a Tango subtype in a one-track Tango, Vals or Milonga slot", () => {
+    const [rule] = parseSequence("(1t 1v 1m)");
+    const map = { T: ["Tango"], V: ["Vals"], M: ["Milonga"] };
+    expect(matchesSequenceStyle("Tango - Contemporary", map.T)).toBe(true);
+    expect(validateTandaForRule(1, ["Tango - Contemporary"], rule!, map)).toEqual({ ok: true });
+    expect(validateTandaForRule(1, ["Candombe"], rule!, map)).toEqual({ ok: false, reason: "style" });
   });
 
   it("wraps sequence rules", () => {

@@ -1029,6 +1029,7 @@ export const en: TranslationMap = {
     displayNowTanda: "Now: {style}\n{artist}",
     displayMixedStyles: "Mixed styles",
     displayNextTanda: "Next Tanda: {style}\n{artist}",
+    displayNextTrack: "Next: {style}\n{artist}",
     displaySinger: "Singer: {singer}",
     displayVariousArtists: "Various artists",
     displayLastTandas1: "Last tanda",

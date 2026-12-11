@@ -84,6 +84,19 @@ describe("display view helpers", () => {
     expect(text).toBe("Playing 2/3");
   });
 
+  it("omits progress for a one-track tanda or a standalone track", () => {
+    for (const item of [{ kind: "tanda", tandaId: "td1" }, { kind: "track" }] as const) {
+      expect(resolveCurrentProgressText({
+        playbackStatus: "playing",
+        currentIndex: 0,
+        currentTrackIndex: 0,
+        playlistItems: [item],
+        resolveTandaTrackCount: () => 1,
+        translatePlayingTrack: (idx, count) => `Playing ${idx}/${count}`,
+      })).toBe("");
+    }
+  });
+
   it("resolves next tanda style/label", () => {
     const style = resolveNextTandaStyle({
       isMarkedLast: false,

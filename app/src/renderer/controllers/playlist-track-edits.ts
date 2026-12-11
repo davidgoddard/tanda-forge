@@ -203,6 +203,9 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
     deps.showPlaylistPanel();
     deps.setOpenTandaIndex(insertIndex);
     deps.openTandaInDesigner(tanda.id, tanda, "playlist-tab");
+    if (tanda.trackSlots.every(Boolean)) {
+      deps.clearPlaylistOpenTanda();
+    }
     deps.markPlaylistPulse(insertIndex);
     if (targetIndex !== null) {
       deps.retainAndCenterTarget(targetIndex);

@@ -1024,6 +1024,7 @@ export const is: TranslationMap = {
   displayNowTanda: "Nú: {style}\n{artist}",
   displayMixedStyles: "Blandaðir stílar",
   displayNextTanda: "Næsta tanda: {style}\n{artist}",
+  displayNextTrack: "Næst: {style}\n{artist}",
   displaySinger: "Söngvari: {singer}",
   displayVariousArtists: "Ymsir listamenn",
   displayLastTandas1: "Sidasta tanda",

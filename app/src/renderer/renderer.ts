@@ -85,7 +85,7 @@ resolveTandaSearchStyles,
 import {
 formatSequenceRule,
 getSequenceRule,
-parseSequence,validateTandaForRule,
+ANY_STYLE_CODE,matchesSequenceStyle,parseSequence,validateTandaForRule,
 type SequenceEntry,
 type StyleMap
 } from "../shared/playlist-sequence.js";
@@ -2144,6 +2144,9 @@ const getNextTandaLabel = () =>
     const nextArtist = getNextTandaArtistSummary();
     const isMarkedLast = isCurrentTandaFinalLastCountdown();
     const activeItem = playlistItems[playlistPlayback.currentIndex];
+    const activeTanda = activeItem?.kind === "tanda" ? resolveTandaDraft(activeItem.tandaId) : null;
+    const showShortNext = playlistPlayback.status === "playing" &&
+      (activeItem?.kind === "track" || (activeTanda !== null && getTrackCount(activeTanda) === 1));
     const forceLastLabel =
       isMarkedLast &&
       !isMarkedLastFinalCortinaActive &&
@@ -2158,7 +2161,8 @@ const getNextTandaLabel = () =>
       translateLast: () => t("displayThisIsLastTanda"),
       useCurrentLabel: cortinaDisplayPhase !== "none" || holdCortinaDisplayWhenIdle,
       translateCurrent: (style) => t("displayNowTanda", { style, artist: nextArtist }),
-      translateNext: (style, artist) => t("displayNextTanda", { style, artist }),
+      translateNext: (style, artist) =>
+        t(showShortNext ? "displayNextTrack" : "displayNextTanda", { style, artist }),
     });
   })();
 
@@ -3261,14 +3265,9 @@ const getTandaStyleBadge = (tanda: TandaDraft) => {
     return "?";
   }
   const styleMap = getPlaylistStyleMap();
-  const normalized = tanda.styles.map((style) =>
-    canonicalizeStyleForMatching(style),
-  );
   const codes = Object.entries(styleMap)
     .filter(([, styles]) =>
-      styles.some((style) =>
-        normalized.includes(canonicalizeStyleForMatching(style)),
-      ),
+      tanda.styles.some((style) => matchesSequenceStyle(style, styles)),
     )
     .map(([code]) => code);
   if (codes.length === 1) {
@@ -4845,18 +4844,19 @@ const ensurePlaylistEditableTanda = (tandaId: string, index: number) => {
 
 const applyPlaylistTargetStyles = (index: number) => {
   const item = playlistItems[index] ?? null;
-  if (item?.kind === "tanda") {
-    const tanda = resolveTandaDraft(item.tandaId);
-    if (tanda) {
-      selectedStyles = toBaseStyleFilters(tanda.styles);
-    }
-  } else {
-    const rule = getRuleForSlot(index);
-    if (rule?.code) {
-      selectedStyles = toBaseStyleFilters(getPlaylistStyleMap()[rule.code] ?? []);
-    } else {
-      selectedStyles = [];
-    }
+  const tanda = item?.kind === "tanda" ? resolveTandaDraft(item.tandaId) : null;
+  const rule = getRuleForSlot(index);
+  const acceptsAnyStyle = rule?.alternatives.some(({ code }) => code === ANY_STYLE_CODE);
+  selectedStyles = toBaseStyleFilters(
+    rule ? (acceptsAnyStyle ? [] : getDefaultStylesForRule(rule, getPlaylistStyleMap())) : tanda?.styles ?? [],
+  );
+  const counts = new Set(rule?.alternatives.map(({ count }) => count));
+  const tandaCount = tanda ? getTrackCount(tanda) : 0;
+  const slotSize = rule?.count ?? (tandaCount || getDefaultTandaSize());
+  const size = counts.size > 1 ? "" : normalizeTandaSearchSizeInput(String(slotSize));
+  localStorage.setItem(TANDA_SEARCH_SIZE_KEY, size);
+  if (searchTandaSizeInput) {
+    searchTandaSizeInput.value = size;
   }
   loadStyles();
   updateSearchTabVisibility();
@@ -5079,20 +5079,20 @@ const getStyleMismatchForTrack = (slotIndex: number, track: TrackRow) => {
     return false;
   }
   const styleMap = getPlaylistStyleMap();
-  const trackStyle = canonicalizeStyleForMatching(track.genre ?? "");
+  const alternatives = rule.alternatives.length > 0 ? rule.alternatives : [{ count: rule.count, code: rule.code }];
+  if (alternatives.some((alternative) => alternative.code === ANY_STYLE_CODE)) {
+    return false;
+  }
+  const trackStyle = normalizeStyleName(track.genre ?? "");
   if (!trackStyle) {
     return true;
   }
-  const alternatives = rule.alternatives.length > 0 ? rule.alternatives : [{ count: rule.count, code: rule.code }];
   return !alternatives.some((alternative) => {
     const mapped = styleMap[alternative.code] ?? [];
     if (mapped.length === 0) {
       return true;
     }
-    const mappedCanonical = mapped.map((style) =>
-      canonicalizeStyleForMatching(style),
-    );
-    return mappedCanonical.includes(trackStyle);
+    return matchesSequenceStyle(trackStyle, mapped);
   });
 };
 
@@ -5101,13 +5101,8 @@ const createPlaylistTandaForSlot = (
   track?: TrackRow,
 ): TandaDraft => {
   const size = Math.max(1, getDefaultPlaylistTandaSize(slotIndex));
-  const styles = [...getDefaultPlaylistStyles(slotIndex)];
-  if (track?.genre) {
-    const normalized = normalizeStyleName(track.genre);
-    if (normalized && !styles.includes(normalized)) {
-      styles.push(normalized);
-    }
-  }
+  const trackStyle = normalizeStyleName(track?.genre ?? "");
+  const styles = trackStyle ? [trackStyle] : getDefaultPlaylistStyles(slotIndex);
   const trackSlots = Array.from({ length: size }, (_, index) =>
     index === 0 && track ? track.id : null,
   );

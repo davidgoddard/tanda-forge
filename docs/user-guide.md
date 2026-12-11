@@ -180,6 +180,11 @@ The sequence also supports grouped alternatives with independent sizes, for exam
 This means that slot can accept either a 2-track Candombe tanda or a 3-track Milonga tanda.
 The sequence field validates both syntax and style letters, so any unknown letter code is flagged until it matches a configured style-family code.
 
+Use `*` in place of a style letter to accept any style in any app language.
+`1*` accepts one track, and `2*` accepts exactly two tracks, including a mix
+such as one Tango and one Milonga. You can also use the wildcard in a group.
+`(3T 2*)` accepts either a three-track Tango tanda or two tracks of any styles.
+
 The playlist can be pre-built prior to the event or built one tanda at a time as the evening progresses.  Currently the system only supports one playlist
 and re-opening the application will re-open the playlist ready to go.
 

@@ -154,7 +154,8 @@ export const createPlaylistViewController = (deps: PlaylistViewControllerDepende
     const hasFilter = filterText.length > 0 || deps.playlistFilterTandaIds !== null;
     const hasDuplicateFocus = Boolean(deps.playlistDuplicateFocusTrackIds?.size);
     const hasFilteredLayout = hasFilter || hasDuplicateFocus;
-    const hideLeadingPlaceholder = !hasFilteredLayout && deps.playlistItems[0] === null;
+    const hideLeadingPlaceholder = !hasFilteredLayout &&
+      deps.playlistItems.length > 1 && deps.playlistItems[0] === null;
     let visibleItems = 0;
     const appendPerformanceMarker = () => {
       const row = document.createElement("div");

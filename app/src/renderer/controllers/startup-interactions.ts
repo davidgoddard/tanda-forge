@@ -82,8 +82,6 @@ export const composeStartupInteractions = (deps: Pick<RendererStartupDependencie
   | "playlistItems"
   | "stagePlaylistSlot"
   | "playlistOpenTandaIndex"
-  | "getRuleForSlot"
-  | "getPlaylistStyleMap"
   | "selectedTandaId"
   | "playback"
   | "resolveTandaDraft"
@@ -115,8 +113,6 @@ export const composeStartupInteractions = (deps: Pick<RendererStartupDependencie
   | "addTandaToActiveCollection"
   | "addTrackToActiveCollection"
   | "normalizePlaylist"
-  | "getSearchPanel"
-  | "createPlaylistTandaForSlot"
   | "ensureTandaDraft"
   | "startPlaylistFrom"
   | "saveClipboardCollections"
@@ -254,8 +250,6 @@ export const composeStartupInteractions = (deps: Pick<RendererStartupDependencie
       getPlaylistTrackTargetIndex: deps.getPlaylistTrackTargetIndex,
       getPlaylistItems: () => deps.playlistItems,
       getPlaylistOpenTandaIndex: () => deps.playlistOpenTandaIndex,
-      getRuleForSlot: deps.getRuleForSlot,
-      getPlaylistStyleMap: deps.getPlaylistStyleMap,
       getSelectedTandaId: () => deps.selectedTandaId,
       getSelectedClipboardTandaId: () => deps.selectedClipboardTandaId,
       getSelectedClipboardTrackId: () => deps.selectedClipboardTrackId,
@@ -374,15 +368,6 @@ export const composeStartupInteractions = (deps: Pick<RendererStartupDependencie
       addTrackToActiveCollection: deps.addTrackToActiveCollection,
       normalizePlaylist: deps.normalizePlaylist,
       renderClipboard: deps.renderClipboard,
-      setSelectedStylesFromRule: (styles) => {
-        deps.selectedStyles = deps.toBaseStyleFilters(styles);
-        deps.loadStyles();
-        deps.updateSearchTabVisibility();
-        deps.refreshSearch();
-        deps.activatePanelTab(deps.getSearchPanel(), "search-tracks");
-        deps.setActiveSearchTabState("search-tracks");
-      },
-      createPlaylistTandaForSlot: deps.createPlaylistTandaForSlot,
       ensureTandaDraft: deps.ensureTandaDraft,
       startPlaylistFrom: deps.startPlaylistFrom,
       setSelectedClipboardTandaId: (tandaId) => {
