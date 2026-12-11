@@ -11,7 +11,7 @@ it("loads audio and drafts before restoring and rendering clipboard collections"
     ensureAudioOutputs: recordAsync("audio"),
     loadTandaDrafts: recordAsync("drafts"),
     loadPlayCounts: record("play counts"),
-    loadOrchestraRegistry: record("orchestras"),
+    orchestraRegistry: { load: record("orchestras") },
     loadClipboardCollections: record("collections"),
     invalidateSmartCollectionsCache: record("invalidate"),
     refreshNewCollectionTracks: recordAsync("recent tracks"),

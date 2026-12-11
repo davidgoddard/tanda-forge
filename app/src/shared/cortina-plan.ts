@@ -1,6 +1,6 @@
 type PlaylistItemLike = { kind: "tanda" } | { kind: "track" } | null;
 
-export const getCortinaRowIndices = (items: PlaylistItemLike[]) => {
+export const getCortinaRowIndices = (items: readonly PlaylistItemLike[]) => {
   const indices: number[] = [];
   let hasTanda = false;
   items.forEach((item, index) => {

@@ -4,7 +4,7 @@ import { ensureSharedAudioContextRunning } from "../modules/web-audio-runtime.js
 import type { PlaylistItem,TandaDraft } from "../domain.js";
 import { buildPlaylistDuplicateIndex,type PlaylistDuplicateIndex,type PlaylistDuplicateSource } from "../../shared/playlist-duplicates.js";
 import { shouldAutoCenterPlaylist } from "../../shared/playlist-autocenter.js";
-import { type RightPanelTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 

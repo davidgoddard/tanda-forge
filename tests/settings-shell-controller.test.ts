@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSettingsShellController } from "../app/src/renderer/controllers/settings-shell-controller";
+import { createSettingsShellController } from "../app/src/renderer/controllers/settings/settings-shell-controller";
 
 class FakeButton extends EventTarget {
   dataset: Record<string, string> = {};

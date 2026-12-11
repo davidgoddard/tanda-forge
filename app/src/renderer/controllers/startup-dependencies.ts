@@ -7,10 +7,10 @@ import type { ClipboardCollection,PlaylistItem,TandaDraft } from "../domain.js";
 import { type SequenceEntry,type StyleMap } from "../../shared/playlist-sequence.js";
 import { type StyleFamily } from "../../shared/style-families.js";
 import type { DisplayUpdatePayload,LibraryRoot,SystemBackupStatus } from "../../shared/types.js";
-import { type OrchestraRegistryEntry } from "../../shared/orchestra-registry.js";
+import type { createOrchestraRegistryController } from "./orchestra-registry-controller.js";
 import { type LanguageKey } from "../i18n.js";
 import { type LibraryWorkflowReadiness,type LibraryWorkflowStepKey } from "../modules/library-workflow.js";
-import { type SearchState,type OutputMode,type RightPanelTab,type SearchTab } from "../../shared/state/renderer-ui-store.js";
+import { type SearchState,type OutputMode,type RightPanelTab,type SearchTab } from "../state/renderer-ui-store.js";
 
 type PlaylistTandaRemoveChoice = "clipboard" | "remove" | null;
 type RelocatableRootKind = "music" | "cortina" | "background";
@@ -61,7 +61,9 @@ export interface RendererStartupDependencies {
   readonly tandaCache: Map<string, TandaDraft>;
   clipboardTracks: TrackRow[];
   clipboardTandas: TandaDraft[];
-  playlistItems: (PlaylistItem | null)[];
+  readonly playlistItems: ReadonlyArray<PlaylistItem | null>;
+  readonly stagePlaylistSlot: (index: number, item: PlaylistItem | null) => void;
+  readonly resetPlaylistForLibraryChange: () => void;
   readonly playlistPlayback: PlaylistPlaybackState;
   cortinaDisplayPhase: CortinaDisplayPhase;
   isMarkedLastFinalCortinaActive: boolean;
@@ -157,7 +159,8 @@ export interface RendererStartupDependencies {
   readonly getLanguage: () => LanguageKey;
   readonly appMode: OutputMode;
   readonly applyTranslations: () => void;
-  clipboardCollections: ClipboardCollection[];
+  readonly clipboardCollections: ClipboardCollection[];
+  readonly commitClipboardCollections: (collections: ClipboardCollection[]) => void;
   readonly ensureDefaultCollection: () => ClipboardCollection;
   readonly ensureNewCollection: () => ClipboardCollection;
   readonly ensureTopCollection: () => ClipboardCollection;
@@ -165,7 +168,6 @@ export interface RendererStartupDependencies {
   readonly ensureAvailableCollection: () => ClipboardCollection;
   readonly saveClipboardCollections: () => void;
   readonly renderClipboardCollections: () => void;
-  readonly renderOrchestraRegistry: () => void;
   readonly ensureDefaultStyles: (mode: "init" | "language") => Promise<void>;
   readonly blockPlaybackForLibraryMaintenance: () => boolean;
   readonly setAppModeState: (mode: OutputMode) => void;
@@ -177,10 +179,8 @@ export interface RendererStartupDependencies {
   readonly updatePlaylistControls: () => void;
   readonly verifyOutputSelection: (channel: "main" | "headphone", deviceId: string | null) => Promise<boolean>;
   readonly ensureAudioOutputs: () => Promise<void>;
-  orchestraRegistry: OrchestraRegistryEntry[];
+  readonly orchestraRegistry: ReturnType<typeof createOrchestraRegistryController>;
   readonly showConfirmModal: (message: string, confirmLabel?: string, options?: { title?: string; cancelLabel?: string; alternate?: { label: string; select: () => void; }; }) => Promise<boolean>;
-  readonly saveOrchestraRegistry: () => void;
-  orchestraFilterText: string;
   readonly styleFamilies: StyleFamily[];
   readonly setStyleFamilies: (families: StyleFamily[]) => Promise<void>;
   readonly recomputePlaylistMismatches: () => void;
@@ -297,7 +297,6 @@ export interface RendererStartupDependencies {
   readonly showAlert: (message: string) => void;
   readonly formatAlertErrorMessage: (message: unknown) => string;
   readonly loadPlayCounts: () => void;
-  readonly loadOrchestraRegistry: () => void;
   readonly loadClipboardCollections: () => void;
   readonly invalidateSmartCollectionsCache: () => void;
   readonly showClipboardClearModal: (clipboardCollections: ReadonlyArray<{ id: string; name: string; }>, activeClipboardCollectionId: string | null, isReadOnlyCollectionId: (id: string) => boolean) => Promise<{ selectedIds: string[]; removeEmpty: boolean; } | null>;
@@ -361,8 +360,8 @@ export interface RendererStartupDependencies {
   libraryWorkflowLegacyImported: boolean;
   readonly verifyLegacyReadiness: () => Promise<void>;
   readonly libraryWorkflowStepToggles: HTMLButtonElement[];
-  libraryWorkflowExpandedStepTouched: boolean;
-  libraryWorkflowExpandedStep: LibraryWorkflowStepKey | null;
+  readonly toggleLibraryWorkflowStep: (step: LibraryWorkflowStepKey) => void;
+  readonly expandLibraryWorkflowStep: (step: LibraryWorkflowStepKey) => void;
   readonly libraryWorkflowStepMarkers: HTMLButtonElement[];
   readonly libraryRootsDoneButton: HTMLButtonElement | null;
   readonly legacyStyleReviewDoneButton: HTMLButtonElement | null;

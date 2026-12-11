@@ -1,5 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSettingsDiagnosticsController } from "../app/src/renderer/controllers/settings-diagnostics-controller";
+import { createSettingsDiagnosticsController } from "../app/src/renderer/controllers/settings/settings-diagnostics-controller";
+import { hydrateSettingsDiagnostics } from "../app/src/renderer/controllers/settings/diagnostics-hydration";
+
+it("continues loading diagnostics when one read fails", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const renderDiagnosticsDataReadiness = vi.fn().mockResolvedValue(undefined);
+  const error = new Error("log unavailable");
+  try {
+    await hydrateSettingsDiagnostics({
+      renderDiagnosticsPaths: vi.fn().mockResolvedValue(undefined),
+      renderFfmpegToolsDir: vi.fn().mockResolvedValue(undefined),
+      renderPlaybackDiagnosticsLog: vi.fn().mockRejectedValue(error),
+      renderDiagnosticsDataReadiness,
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("renderPlaybackDiagnosticsLog"), error);
+    expect(renderDiagnosticsDataReadiness).toHaveBeenCalledOnce();
+  } finally {
+    warn.mockRestore();
+  }
+});
 
 type FakeNode = {
   textContent: string;

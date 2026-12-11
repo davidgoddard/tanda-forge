@@ -1,6 +1,6 @@
 import type { PlaylistItem,TandaDraft } from "../domain.js";
 import { cloneTanda } from "../modules/tanda-draft-ownership.js";
-import { type RightPanelTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 

@@ -2,7 +2,7 @@ import type { PlaylistPlaybackState,PlaylistResumeState,PlaybackState,OutputChan
 import type { PlaylistItem,TandaDraft } from "../domain.js";
 import { computeElapsedMsForEntry,getMinutesOfDayFromMs,type TimelineEntry } from "../../shared/playlist-live.js";
 import { buildPlaylistTiming,computeCortinaDurationMs,computeTrackStartOffsetsMs } from "../../shared/playlist-timing.js";
-import { type OutputMode } from "../../shared/state/renderer-ui-store.js";
+import { type OutputMode } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 

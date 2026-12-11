@@ -6,7 +6,7 @@ import { selectTandaVariantStyle,toggleTandaBaseStyle } from "../../shared/tanda
 import { formatStylePillLabel,splitStyleLabel,type StyleFamily } from "../../shared/style-families.js";
 import { isTandaEmpty } from "../modules/tanda-draft-ownership.js";
 import { buildTandaTrackLabel } from "../modules/tanda-track-view.js";
-import { type RightPanelTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types.js").TrackRow;
 

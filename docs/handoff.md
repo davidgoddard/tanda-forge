@@ -68,7 +68,7 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 | Playlist statistics and library diversity | `controllers/statistics-controller.ts`, `modules/statistics-charts.ts` | `statistics-controller.test.ts`, `playlist-diversity.test.ts`, `chart-scale.test.ts` |
 | Style families and legacy style mapping UI | `controllers/style-settings-controller.ts`, `modules/style-family-view.ts` | `style-settings-controller.test.ts`, `style-families.test.ts`, `legacy-style-mappings.test.ts` |
 | Diagnostic track review/audition/deletion | `controllers/diagnostics-track-review-controller.ts` | `settings-diagnostics-controller.test.ts`, affected review checks |
-| Other diagnostics settings | `controllers/settings-diagnostics-controller.ts`, `app/src/main/diagnostics.ts` | `settings-diagnostics-controller.test.ts`, `main-diagnostics.test.ts` |
+| Other diagnostics settings | `controllers/settings/settings-diagnostics-controller.ts`, `app/src/main/diagnostics.ts` | `settings-diagnostics-controller.test.ts`, `main-diagnostics.test.ts` |
 | Search/query/tab behavior | `controllers/search-controller.ts`, `modules/search-view.ts`, `app/src/main/library/search.ts` | search controller and search tests |
 | Playlist interactions/rendering | `controllers/playlist-interactions-controller.ts`, `playlist-runtime-controller.ts`, `modules/playlist-view.ts` | corresponding controller tests, `playlist-view.test.ts` |
 | Clipboard/list interactions | `controllers/library-list-interactions-controller.ts`, `modules/clipboard-view.ts` | corresponding controller tests, clipboard tests |
@@ -78,9 +78,9 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 | BPM | `controllers/bpm-controller.ts`, `app/src/main/bpm/`, `app/src/shared/bpm.ts` | BPM tests; `docs/bpm-measurement.md` |
 | Display board | `modules/display-view.ts`, `display.js`, `display.css` | display/now-playing tests |
 | Compression/output routing | `controllers/playback-compression-controller.ts`, `channel-playback-controller.ts`, `audio-output-routing.ts`, `modules/web-audio-runtime.ts` | compression/output/normalization tests |
-| General/library/playlist settings | `controllers/settings-*-controller.ts` | corresponding settings controller tests |
+| General/library/playlist settings | `controllers/settings/settings-*-controller.ts` | corresponding settings controller tests |
 | Library maintenance, imports, root moves | `app/src/main/library/`, `app/src/main/legacy-import.ts`, `modules/library-workflow.ts` | matching library/legacy tests |
-| UI state and domain types | `state/feature-store.ts`, `domain.ts`, `app/src/shared/state/renderer-ui-store.ts` | `renderer-ui-store.test.ts`, feature-store tests |
+| UI state and domain types | `state/feature-store.ts`, `domain.ts`, `app/src/renderer/state/renderer-ui-store.ts` | `renderer-ui-store.test.ts`, feature-store tests |
 
 ## Refactoring boundaries
 
@@ -134,8 +134,8 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
   dimming and resolution requests. Network tests mock eight priority/failure
   cases; the enabled service preserved the live home connection. Physical
   away-from-home fallback has not been tested to avoid stranding the Pi.
-- Plain host-Node preflight can SIGSEGV in `search-index.test.ts` because the
-  installed SQLite module targets Electron. Use Electron's matching Node runtime.
+- `npm test` and preflight run Vitest through Electron's Node runtime to match
+  the installed SQLite module. Remote-display unit tests need loopback access.
 - Dependency audit at this checkpoint reports ten moderate legacy-glob packaging flags;
   no high/critical or production dependency findings after the targeted fixes.
 - Cross-platform packaging is not established by the Pi hardware checks. FFmpeg

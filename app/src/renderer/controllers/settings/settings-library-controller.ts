@@ -5,7 +5,7 @@ import type {
   StartupFlowPhase,
   SystemBackupStatus,
   SystemBackupStepId,
-} from "../../shared/types.js";
+} from "../../../shared/types.js";
 
 type ScanIssue = { filePath: string; message: string };
 type StartupProgressMode = "scan" | "compression" | null;

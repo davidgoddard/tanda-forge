@@ -1,6 +1,6 @@
 import { composeStartupLibrary } from "./startup-library.js";
 import { initializeRemoteDisplayPairing } from "./remote-display-pairing-controller.js";
-import { composeStartupSettings } from "./startup-settings.js";
+import { composeStartupSettings } from "./settings/startup-settings.js";
 import { composeStartupInteractions } from "./startup-interactions.js";
 import { composeStartupShell } from "./startup-shell.js";
 import { loadStartupWorkspace,restoreStartupViews } from "./startup-hydration.js";
@@ -14,7 +14,7 @@ import { shouldIgnoreNowPlayingSectionClick } from "../modules/now-playing-inter
 import { initializePlaylistPanelActions } from "./playlist-interactions-controller.js";
 import { activateSettingsTab,pulseSettingsSection,resolveOutputModeValue,scrollSettingsContentTo } from "../modules/settings-view.js";
 import { type LibraryWorkflowStepKey } from "../modules/library-workflow.js";
-import { type OutputMode } from "../../shared/state/renderer-ui-store.js";
+import { type OutputMode } from "../state/renderer-ui-store.js";
 import type { RendererStartupDependencies } from "./startup-dependencies.js";
 
 export const createRendererStartup = (deps: RendererStartupDependencies) => {
@@ -157,7 +157,6 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
           ],
         },
       );
-      deps.clipboardCollections = updated;
       const selection = resolveClipboardSelectionAfterClear(
         updated, result.selectedIds, deps.activeClipboardCollectionId, deps.includedClipboardCollectionIds,
       );
@@ -167,9 +166,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
         deps.selectedClipboardTrackId = null;
         deps.selectedClipboardTandaId = null;
       }
-      deps.saveClipboardCollections();
-      deps.renderClipboardCollections();
-      deps.renderClipboard();
+      deps.commitClipboardCollections(updated);
       if (removedIds.length > 0 || result.selectedIds.length > 0) {
         deps.setStatus(deps.t("statusClipboardCleared"));
       }
@@ -651,24 +648,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
       deps.tandaCache.clear();
       deps.clipboardTracks = [];
       deps.clipboardTandas = [];
-      deps.playlistItems = [null];
-      deps.playlistPlayback.status = "idle";
-      deps.playlistPlayback.resume = null;
-      deps.playlistPlayback.currentIndex = 0;
-      deps.playlistPlayback.currentTrackIndex = 0;
-      deps.playlistPlayback.playedThroughIndex = -1;
-      deps.cortinaDisplayPhase = "none";
-      deps.isMarkedLastFinalCortinaActive = false;
-      deps.isPerformanceStopFinalCortinaActive = false;
-      deps.isPausedForPerformanceStop = false;
-      deps.lastPausedPerformanceStopCortinaLabel = null;
-      deps.holdPerformanceStopDisplayBlankWhenIdle = false;
-      deps.playlistPlayback.activeTrackId = null;
-      deps.playlistPlayback.activeTandaId = null;
-      deps.playlistPlayback.liveBaseStartMs = null;
-      deps.clearPlaylistTarget();
-      deps.resetCortinaPlans();
-      localStorage.removeItem(deps.PLAYLIST_STORAGE_KEY);
+      deps.resetPlaylistForLibraryChange();
       await deps.renderRoots();
       await deps.renderDataLocation();
       await deps.updateLegacyImport(result.path);
@@ -728,10 +708,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
     deps.libraryWorkflowStepToggles.forEach((toggle) => {
       toggle.addEventListener("click", () => {
         const stepKey = (toggle.dataset.stepToggle ?? "") as LibraryWorkflowStepKey;
-        deps.libraryWorkflowExpandedStepTouched = true;
-        deps.libraryWorkflowExpandedStep =
-          deps.libraryWorkflowExpandedStep === stepKey ? null : stepKey;
-        deps.renderLibraryWorkflow();
+        deps.toggleLibraryWorkflowStep(stepKey);
       });
     });
     deps.libraryWorkflowStepMarkers.forEach((marker) => {
@@ -741,20 +718,15 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
         if (!stepKey) {
           return;
         }
-        deps.libraryWorkflowExpandedStepTouched = true;
-        deps.libraryWorkflowExpandedStep = stepKey;
-        deps.renderLibraryWorkflow();
+        deps.expandLibraryWorkflowStep(stepKey);
       });
     });
     document.querySelector("#library-styles-done")?.addEventListener("click", () => {
       localStorage.setItem("tanda-styles-defined", "1");
-      deps.libraryWorkflowExpandedStep = deps.legacyImportRootPath ? "legacy-styles" : "analysis";
-      deps.renderLibraryWorkflow();
+      deps.expandLibraryWorkflowStep(deps.legacyImportRootPath ? "legacy-styles" : "analysis");
     });
     deps.libraryRootsDoneButton?.addEventListener("click", () => {
-      deps.libraryWorkflowExpandedStepTouched = true;
-      deps.libraryWorkflowExpandedStep = "styles";
-      deps.renderLibraryWorkflow();
+      deps.expandLibraryWorkflowStep("styles");
     });
     deps.legacyStyleReviewDoneButton?.addEventListener("click", () => {
       deps.libraryWorkflowLegacyStylesReviewed = true;

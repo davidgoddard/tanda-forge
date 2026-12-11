@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSettingsLibraryController } from "../app/src/renderer/controllers/settings-library-controller";
+import { createSettingsLibraryController } from "../app/src/renderer/controllers/settings/settings-library-controller";
 
 class FakeClassList {
   private readonly values = new Set<string>();

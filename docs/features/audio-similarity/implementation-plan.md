@@ -5,7 +5,7 @@ Branch: `audio-similarity-v0.4.0`
 Target application version: `0.4.0`
 
 This task list delivers the planned requirements in
-`features/audio-similarity/requirements.md`. Checkmarks record verified work,
+`docs/features/audio-similarity/requirements.md`. Checkmarks record verified work,
 not merely code written.
 
 ## Phase 0 — Baseline and release identity

@@ -4,7 +4,7 @@ import { deriveInstrumental,normalizeStyleName,collectStylesFromTracks } from ".
 import { belongsToSavedTanda,getSavedTandaId } from "../tanda-deletion.js";
 import type { ClipboardCollection,PlaylistItem,TandaDraft } from "../domain.js";
 import { tandaContentsMatch } from "../../shared/playlist-tanda-variant.js";
-import { type RightPanelTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
@@ -32,7 +32,9 @@ interface TandaEditActionsDependencies {
   readonly runFindTandasForTrack: (track: TrackRow) => Promise<void>;
   readonly getDefaultTandaSize: () => number;
   readonly getEffectiveTrackDurationMs: (track: TrackRow | null) => number;
-  playlistItems: (PlaylistItem | null)[];
+  readonly playlistItems: ReadonlyArray<PlaylistItem | null>;
+  readonly replacePlaylistTandaReferences: (previousId: string, savedId: string, hostedIndex: number | null) => void;
+  readonly removePlaylistTandaSlots: (indices: readonly number[]) => void;
   readonly showTandaSaveChoiceModal: () => Promise<TandaSaveChoice>;
   readonly invalidateTrackTandaUsage: () => void;
   readonly upsertTandaCache: (tanda: TandaDetail) => void;
@@ -49,8 +51,6 @@ interface TandaEditActionsDependencies {
   readonly clearPlaylistOpenTanda: () => void;
   readonly persistedTandaIds: Set<string>;
   readonly showPlaylistTandaDeleteModal: (canDeleteSavedTanda: boolean) => Promise<PlaylistTandaDeleteChoice>;
-  readonly normalizePlaylist: () => void;
-  readonly clearPlaylistTarget: () => void;
   readonly clipboardCollections: ClipboardCollection[];
   selectedClipboardTandaId: string | null;
   readonly saveClipboardCollections: () => void;
@@ -232,20 +232,9 @@ export const createTandaEditActions = (deps: TandaEditActionsDependencies) => {
       deps.invalidateTrackTandaUsage();
       deps.upsertTandaCache(saved);
       if (wasPlaylistVariant) {
-        deps.playlistItems = deps.playlistItems.map((item) =>
-          item?.kind === "tanda" && item.tandaId === tanda.id
-            ? { ...item, tandaId: saved.id }
-            : item,
+        deps.replacePlaylistTandaReferences(
+          tanda.id, saved.id, isHostedPlaylistDraft ? deps.playlistOpenTandaIndex : null,
         );
-        if (isHostedPlaylistDraft && deps.playlistOpenTandaIndex !== null) {
-          const current = deps.playlistItems[deps.playlistOpenTandaIndex];
-          if (current?.kind === "tanda") {
-            deps.playlistItems[deps.playlistOpenTandaIndex] = {
-              ...current,
-              tandaId: saved.id,
-            };
-          }
-        }
         if (tanda.id !== saved.id) {
           deps.tandaCache.delete(tanda.id);
         }
@@ -282,9 +271,7 @@ export const createTandaEditActions = (deps: TandaEditActionsDependencies) => {
         if (choice === "remove") {
           const openIndex = deps.playlistOpenTandaIndex;
           if (openIndex !== null && deps.playlistItems[openIndex]?.kind === "tanda") {
-            deps.playlistItems[openIndex] = null;
-            deps.normalizePlaylist();
-            deps.clearPlaylistTarget();
+            deps.removePlaylistTandaSlots([openIndex]);
           }
           if (tanda.playlistUnsaved) {
             deps.tandaCache.delete(tanda.id);
@@ -306,19 +293,13 @@ export const createTandaEditActions = (deps: TandaEditActionsDependencies) => {
         await window.tanda.deleteTanda(databaseTandaId);
         deps.invalidateTrackTandaUsage();
       }
-      const removedFromPlaylist = deps.playlistItems.reduce((count, item, index) => {
-        if (item?.kind !== "tanda") {
-          return count;
-        }
-        if (!belongsToSavedTanda(deps.resolveTandaDraft(item.tandaId), item.tandaId, databaseTandaId)) {
-          return count;
-        }
-        deps.playlistItems[index] = null;
-        return count + 1;
-      }, 0);
-      if (removedFromPlaylist > 0) {
-        deps.normalizePlaylist();
-        deps.clearPlaylistTarget();
+      const removedIndices = deps.playlistItems.flatMap((item, index) =>
+        item?.kind === "tanda" &&
+        belongsToSavedTanda(deps.resolveTandaDraft(item.tandaId), item.tandaId, databaseTandaId)
+          ? [index] : [],
+      );
+      if (removedIndices.length > 0) {
+        deps.removePlaylistTandaSlots(removedIndices);
         if (deps.playlistOpenTandaIndex !== null) {
           const openItem = deps.playlistItems[deps.playlistOpenTandaIndex];
           if (!openItem || openItem.kind !== "tanda" || openItem.tandaId === tandaId) {

@@ -1,7 +1,8 @@
 const api = "/api/display/v1";
 const storageKey = "tanda-browser-display";
+const cortinaFadeMs = 1000;
 const nodes = Object.fromEntries(
-  ["background", "background-next", "shade", "board", "title", "artist", "singer", "progress", "hint", "tanda", "status", "join", "code", "fullscreen"]
+  ["background", "background-next", "board", "title", "artist", "singer", "progress", "hint", "tanda", "status", "join", "code", "fullscreen"]
     .map((id) => [id, document.getElementById(id)]),
 );
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -15,6 +16,7 @@ let latest;
 let clockOffset = 0;
 let shown;
 let shownImage;
+let shownGroup;
 let outgoingImage;
 let currentLayer = nodes.background;
 let spareLayer = nodes["background-next"];
@@ -172,27 +174,38 @@ const finishFade = () => {
   spareLayer.removeAttribute("src");
 };
 
-const setImage = (id, fadeMs = 0) => {
-  if (shownImage === id) return;
+const setImage = (id, fadeMs = 0, group, dimOpacity = 0) => {
+  const filter = `brightness(${1 - dimOpacity})`;
+  if (shownImage === id) {
+    currentLayer.style.filter = filter;
+    return;
+  }
   finishFade();
   const url = cache.get(id);
-  const shouldFade = url && shownImage && fadeMs > 0 && !reducedMotion.matches && spareLayer.animate;
+  if (fadeMs > 0 && group !== shownGroup && (group === "cortina_images" || shownGroup === "cortina_images")) {
+    fadeMs = cortinaFadeMs;
+  }
+  const fadeOut = !url || (shownGroup === "cortina_images" && group !== shownGroup);
+  const shouldFade = (url || shownImage) && fadeMs > 0 && !reducedMotion.matches && spareLayer.animate;
   outgoingImage = shouldFade ? shownImage : undefined;
   shownImage = id;
-  nodes.shade.hidden = !url;
+  shownGroup = group;
   if (shouldFade) {
-    currentLayer.classList.remove("is-current");
     [currentLayer, spareLayer] = [spareLayer, currentLayer];
   }
+  currentLayer.classList.toggle("is-top", !shouldFade || !fadeOut);
+  spareLayer.classList.toggle("is-top", Boolean(shouldFade && fadeOut));
+  currentLayer.style.filter = filter;
   currentLayer.hidden = !url;
   if (url) {
     currentLayer.src = url;
-    currentLayer.classList.add("is-current");
   } else {
     currentLayer.removeAttribute("src");
   }
   if (shouldFade) {
-    fade = currentLayer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeMs, easing: "ease-in-out" });
+    const layer = fadeOut ? spareLayer : currentLayer;
+    fade = layer.animate(fadeOut ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
+      { duration: fadeMs, easing: "ease-in-out" });
     fade.onfinish = finishFade;
   }
 };
@@ -223,17 +236,16 @@ const draw = () => {
   const changedMode = shown?.mode !== "cortina" ? mode === "cortina" : mode === "normal";
   const expected = mode === "cortina" ? background.cortinaAssets : background.normalAssets;
   if (changedMode && display.useBackgroundImages && expected?.length && !ready && now - pendingSince < 750) return;
-  // Keep the text and background changes together at a cortina boundary.
-  if (ready) setImage(target, changedMode ? 0 : timeline.fadeMs);
-  else if (!display.useBackgroundImages || changedMode || !matchesMode || !target) setImage(undefined);
+  // Keep the outgoing image available until its replacement can actually fade in.
+  if (ready) setImage(target, timeline.fadeMs, group, background.dimOpacity ?? (mode === "cortina" ? 0 : 0.68));
+  else if (!display.useBackgroundImages) setImage(undefined);
+  else if (!expected?.length || (matchesMode && !target)) setImage(undefined, 2500);
   if (shown === display) return;
   const layoutChanged = ["title", "artist", "singer", "progressText", "nextTandaHintText", "nextTandaText",
     "mode", "fontScale", "cortinaFontScale", "edgePaddingVmin", "autoFitText"]
     .some((field) => display[field] !== shown?.[field]);
   const firstDraw = !shown;
   shown = display;
-  const root = document.documentElement.style;
-  root.setProperty("--dim", String(matchesMode ? (background.dimOpacity ?? 0.68) : 0));
   if (!layoutChanged && !firstDraw) return;
   nodes.board.classList.toggle("cortina-mode", mode === "cortina");
   nodes.board.style.setProperty("--display-font-scale", Math.min(2, Math.max(0.7, display.fontScale ?? 1)).toFixed(3));

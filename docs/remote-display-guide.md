@@ -62,8 +62,9 @@ The Pi receives live updates using SSE and falls back to polling while
 reconnecting. It preloads the next scheduled image and the image queued for
 the other mode, including the desktop’s exact choice when its local board is
 open. Regular image changes crossfade once the incoming image is ready,
-even if it arrives after the scheduled transition time. At a normal/cortina change, it switches the text
-and background together. If the incoming image is unavailable, it holds
+even if it arrives after the scheduled transition time. The browser display also crossfades when entering
+or leaving a cortina, matching the Electron board; the Pi switches the text and background together without
+that crossfade to reduce rendering work. If the incoming image is unavailable, it holds
 the previous complete view briefly, then uses the ambient background with
 the new text. It never shows the cortina announcement over the normal image.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSettingsGeneralController } from "../app/src/renderer/controllers/settings-general-controller";
+import { createSettingsGeneralController } from "../app/src/renderer/controllers/settings/settings-general-controller";
 
 class FakeInput extends EventTarget {
   value = "";

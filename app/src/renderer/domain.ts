@@ -1,6 +1,6 @@
 import type { TrackRow } from "../shared/types.js";
 import type { SequenceEntry } from "../shared/playlist-sequence.js";
-export type { RightPanelTab } from "../shared/state/renderer-ui-store.js";
+export type { RightPanelTab } from "./state/renderer-ui-store.js";
 
 export type RendererTrack = TrackRow;
 

@@ -22,19 +22,19 @@ export type RendererUiState<TItem = unknown> = {
   search: SearchState<TItem>;
 };
 
-export type RendererUiAction =
+export type RendererUiAction<TItem = unknown> =
   | { type: "set_app_mode"; appMode: OutputMode }
   | { type: "set_right_tab"; tab: RightPanelTab }
   | { type: "set_search_tab"; tab: SearchTab }
   | { type: "set_playlist_filter"; value: string }
   | { type: "set_clipboard_filter"; value: string }
-  | { type: "set_search"; search: SearchState }
-  | { type: "patch_search"; patch: Partial<SearchState> };
+  | { type: "set_search"; search: SearchState<TItem> }
+  | { type: "patch_search"; patch: Partial<SearchState<TItem>> };
 
-export const reduceRendererUiState = (
-  state: RendererUiState,
-  action: RendererUiAction,
-): RendererUiState => {
+export const reduceRendererUiState = <TItem>(
+  state: RendererUiState<TItem>,
+  action: RendererUiAction<TItem>,
+): RendererUiState<TItem> => {
   switch (action.type) {
     case "set_app_mode":
       return { ...state, appMode: action.appMode };
@@ -57,13 +57,13 @@ export const reduceRendererUiState = (
   }
 };
 
-export const createRendererUiStore = (initial: RendererUiState) => {
+export const createRendererUiStore = <TItem>(initial: RendererUiState<TItem>) => {
   let current = initial;
-  const listeners = new Set<(nextState: RendererUiState) => void>();
+  const listeners = new Set<(nextState: RendererUiState<TItem>) => void>();
 
   return {
     getState: () => current,
-    dispatch: (action: RendererUiAction) => {
+    dispatch: (action: RendererUiAction<TItem>) => {
       const next = reduceRendererUiState(current, action);
       if (next === current) {
         return current;
@@ -72,7 +72,7 @@ export const createRendererUiStore = (initial: RendererUiState) => {
       listeners.forEach((listener) => listener(current));
       return current;
     },
-    subscribe: (listener: (nextState: RendererUiState) => void) => {
+    subscribe: (listener: (nextState: RendererUiState<TItem>) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },

@@ -98,3 +98,44 @@ describe("desktop background selection reporting", () => {
     expect((mode === "normal" ? imageB : cortinaImageB).style.backgroundImage).toBe(`url("${selected.url}")`);
   });
 });
+
+describe("browser display background transitions", () => {
+  it("fades the undimmed cortina layer above the normal image in both directions", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const runtime = fs.readFileSync(
+      path.join(process.cwd(), "app/src/renderer/remote-board.js"),
+      "utf8",
+    );
+
+    const animations: unknown[] = [];
+    const layer = () => ({
+      src: "", hidden: true, style: { filter: "" },
+      classList: { toggle: () => {} },
+      removeAttribute: () => {},
+      animate(frames: unknown, options: unknown) {
+        animations.push([this.src, this.style.filter, frames, options]);
+        return { cancel: () => {} };
+      },
+    });
+    runInNewContext(runtime.slice(0, runtime.indexOf("const nodes")) +
+      runtime.slice(runtime.indexOf("const finishFade"), runtime.indexOf("const draw")) + `
+      setImage("normal", 0, "images", 0.5);
+      setImage("next-normal", 2500, "images", 0.5);
+      finishFade();
+      setImage("cortina", 2500, "cortina_images");
+      finishFade();
+      setImage("normal", 2500, "images", 0.5);
+    `, {
+      currentLayer: layer(), spareLayer: layer(), fade: undefined,
+      shownImage: undefined, shownGroup: undefined, outgoingImage: undefined,
+      reducedMotion: { matches: false },
+      cache: new Map([["normal", "normal-src"], ["next-normal", "next-normal-src"], ["cortina", "cortina-src"]]),
+    });
+    const timing = { duration: 1000, easing: "ease-in-out" };
+    expect(animations).toEqual([
+      ["next-normal-src", "brightness(0.5)", [{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: 2500 }],
+      ["cortina-src", "brightness(1)", [{ opacity: 0 }, { opacity: 1 }], timing],
+      ["cortina-src", "brightness(1)", [{ opacity: 1 }, { opacity: 0 }], timing],
+    ]);
+  });
+});

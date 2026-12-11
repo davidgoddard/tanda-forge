@@ -52,7 +52,8 @@ interface TandaResultsViewDependencies {
   readonly tandaCache: Map<string, TandaDraft>;
   readonly clipboardTandas: TandaDraft[];
   readonly tandaDrafts: TandaDraft[];
-  tandaSearchVersion: number;
+  getTandaSearchRevision: () => number;
+  nextTandaSearchRevision: () => number;
   readonly ratingFilter: RatingFilter;
   readonly searchInput: HTMLInputElement | null;
   readonly getExpandedStyleFilter: () => string[];
@@ -491,19 +492,19 @@ export const createTandaResultsView = (deps: TandaResultsViewDependencies) => {
     if (!window.tanda) {
       return;
     }
-    const version = ++deps.tandaSearchVersion;
+    const version = deps.nextTandaSearchRevision();
     const rows = await window.tanda.searchTandas({
       rating: { ...deps.ratingFilter },
       query: deps.searchInput?.value?.trim() ?? "",
       styles: deps.getExpandedStyleFilter(),
       size: deps.getTandaSearchSizeFilter(),
     });
-    if (version !== deps.tandaSearchVersion) return;
+    if (version !== deps.getTandaSearchRevision()) return;
     deps.tandaSearchResults = rows;
     const ids = rows.map((row) => row.id);
     if (ids.length > 0 && window.tanda.getTandasByIds) {
       const details = await window.tanda.getTandasByIds(ids);
-      if (version !== deps.tandaSearchVersion) return;
+      if (version !== deps.getTandaSearchRevision()) return;
       details.forEach(deps.upsertTandaCache);
     }
     renderTandaSearchResults(true);

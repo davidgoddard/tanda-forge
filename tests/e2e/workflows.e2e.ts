@@ -4808,7 +4808,15 @@ test.describe("Electron app end-to-end workflows", () => {
         })
         .toBe(true);
       await expandLibraryWorkflowStep(page, "analysis");
-      await page.locator("#startup-flow-button").click();
+      const analysisReminder = page.locator(".confirm-modal:visible", {
+        hasText: "Library analysis update",
+      });
+      const setupButton = page.locator("#startup-flow-button");
+      if (await page.evaluate(() => window.tanda!.getAnalysisRefreshVersion()) !== null) {
+        await analysisReminder.getByRole("button", { name: "Remind me next time" }).click();
+        await expect(analysisReminder).toBeHidden();
+      }
+      await setupButton.click();
       await expect(page.locator("#startup-flow-result")).toContainText("Setup complete", {
         timeout: 30_000,
       });

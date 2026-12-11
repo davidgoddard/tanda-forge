@@ -7,19 +7,19 @@ export const loadStartupWorkspace = async (deps: Pick<RendererStartupDependencie
   | "ensureAudioOutputs"
   | "loadTandaDrafts"
   | "loadPlayCounts"
-  | "loadOrchestraRegistry"
   | "loadClipboardCollections"
   | "invalidateSmartCollectionsCache"
   | "refreshNewCollectionTracks"
   | "renderClipboardCollections"
   | "renderClipboard"
->, api: Pick<AppApi, "ping">) => {
+> & { orchestraRegistry: Pick<RendererStartupDependencies["orchestraRegistry"], "load"> },
+api: Pick<AppApi, "ping">) => {
   const message = await api.ping();
   deps.setStatus(deps.t("statusMainProcess", { message }));
   await deps.ensureAudioOutputs();
   await deps.loadTandaDrafts();
   deps.loadPlayCounts();
-  deps.loadOrchestraRegistry();
+  deps.orchestraRegistry.load();
   deps.loadClipboardCollections();
   deps.invalidateSmartCollectionsCache();
   await deps.refreshNewCollectionTracks();
@@ -29,14 +29,8 @@ export const loadStartupWorkspace = async (deps: Pick<RendererStartupDependencie
 
 export const restoreStartupViews = async (deps: Pick<RendererStartupDependencies,
   | "applyTranslations"
-  | "elements"
-  | "orchestraFilterText"
-  | "renderOrchestraRegistry"
+  | "orchestraRegistry"
   | "ensureCortinaDurationDefault"
-  | "renderDiagnosticsPaths"
-  | "renderFfmpegToolsDir"
-  | "renderPlaybackDiagnosticsLog"
-  | "renderDiagnosticsDataReadiness"
   | "updateSearchTabVisibility"
   | "renderRoots"
   | "renderDeletedTracks"
@@ -52,15 +46,8 @@ export const restoreStartupViews = async (deps: Pick<RendererStartupDependencies
   | "maybeShowReleaseUpdatePopup"
 >, api: Pick<AppApi, "getAnalysisRefreshVersion">) => {
   deps.applyTranslations();
-  if (deps.elements.orchestraFilterInput) {
-    deps.elements.orchestraFilterInput.value = deps.orchestraFilterText;
-  }
-  deps.renderOrchestraRegistry();
+  deps.orchestraRegistry.render();
   deps.ensureCortinaDurationDefault();
-  await deps.renderDiagnosticsPaths();
-  await deps.renderFfmpegToolsDir();
-  await deps.renderPlaybackDiagnosticsLog();
-  await deps.renderDiagnosticsDataReadiness();
   deps.updateSearchTabVisibility();
   await deps.renderRoots();
   await deps.renderDeletedTracks();
@@ -69,14 +56,16 @@ export const restoreStartupViews = async (deps: Pick<RendererStartupDependencies
   await deps.ensureDefaultStyles("init");
   await deps.loadStyles();
   await deps.loadCortinaSets();
-  const analysisRefreshVersion = await api.getAnalysisRefreshVersion?.().catch((error) => {
-    console.warn("Could not check the library analysis version", error);
-    return null;
-  });
   await deps.refreshSearch();
   await deps.loadPlaylistFromStorage();
   deps.renderAllLists();
-  window.setTimeout(() => {
-    void deps.maybeShowAnalysisRefreshPopup(analysisRefreshVersion ?? null).then(deps.maybeShowReleaseUpdatePopup);
+  performance.mark("tanda:workspace-ready");
+  window.setTimeout(async () => {
+    const analysisRefreshVersion = await api.getAnalysisRefreshVersion?.().catch((error) => {
+      console.warn("Could not check the library analysis version", error);
+      return null;
+    });
+    await deps.maybeShowAnalysisRefreshPopup(analysisRefreshVersion ?? null);
+    await deps.maybeShowReleaseUpdatePopup();
   }, 300);
 };

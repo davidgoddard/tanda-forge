@@ -1,8 +1,10 @@
 import { ORCHESTRA_SEED_DATA } from "../../shared/orchestra-seed.js";
 import {
-convertSeedToRegistry,
-normalizeRegistryEntry,
-type OrchestraRegistryEntry,
+  buildOrchestraAliasIndex,
+  convertSeedToRegistry,
+  normalizeRegistryEntry,
+  resolveOrchestraCanonical,
+  type OrchestraRegistryEntry,
 } from "../../shared/orchestra-registry.js";
 
 interface OrchestraRegistryControllerOptions {
@@ -10,47 +12,54 @@ interface OrchestraRegistryControllerOptions {
   storageKey: string;
   list: HTMLElement | null;
   t: (key: string) => string;
-  getRegistry: () => OrchestraRegistryEntry[];
-  setRegistry: (registry: OrchestraRegistryEntry[]) => void;
-  getFilter: () => string;
+  filterInput: HTMLInputElement | null;
   onSave: () => void;
 }
 
 export const createOrchestraRegistryController = (
   options: OrchestraRegistryControllerOptions,
 ) => {
+  let registry: OrchestraRegistryEntry[] = [];
+  let aliasIndex = new Map<string, string>();
+  let filterText = "";
+  const fallback = () => convertSeedToRegistry(ORCHESTRA_SEED_DATA);
+  const rebuildIndex = () => { aliasIndex = buildOrchestraAliasIndex(registry); };
   const save = () => {
-    options.storage.setItem(options.storageKey, JSON.stringify(options.getRegistry()));
+    options.storage.setItem(options.storageKey, JSON.stringify(registry));
+    rebuildIndex();
     options.onSave();
   };
 
   const load = () => {
-    const fallback = () => convertSeedToRegistry(ORCHESTRA_SEED_DATA);
     const raw = options.storage.getItem(options.storageKey);
     if (!raw) {
-      options.setRegistry(fallback());
-      options.storage.setItem(options.storageKey, JSON.stringify(options.getRegistry()));
+      registry = fallback();
+      options.storage.setItem(options.storageKey, JSON.stringify(registry));
+      rebuildIndex();
       return;
     }
     try {
       const parsed = JSON.parse(raw) as OrchestraRegistryEntry[];
-      options.setRegistry(
+      registry =
         Array.isArray(parsed)
           ? parsed
               .filter((entry) => entry && typeof entry.canonical === "string")
               .map((entry) => normalizeRegistryEntry(entry))
-          : fallback(),
-      );
+          : fallback();
     } catch {
-      options.setRegistry(fallback());
+      registry = fallback();
     }
+    rebuildIndex();
   };
 
   const render = () => {
     if (!options.list) return;
     options.list.innerHTML = "";
-    const filter = options.getFilter().trim().toLowerCase();
-    options.getRegistry()
+    if (options.filterInput && options.filterInput.value !== filterText) {
+      options.filterInput.value = filterText;
+    }
+    const filter = filterText.trim().toLowerCase();
+    registry
       .filter((entry) =>
         !filter || [entry.canonical, ...entry.aliases, ...entry.related]
           .join(" ")
@@ -85,7 +94,7 @@ export const createOrchestraRegistryController = (
         remove.type = "button";
         remove.textContent = options.t("orchestraDelete");
         remove.addEventListener("click", () => {
-          options.setRegistry(options.getRegistry().filter((item) => item.id !== entry.id));
+          registry = registry.filter((item) => item.id !== entry.id);
           save();
           render();
         });
@@ -94,7 +103,33 @@ export const createOrchestraRegistryController = (
       });
   };
 
-  return { load, render, save };
+  return {
+    load,
+    render,
+    add: () => {
+      registry.push(normalizeRegistryEntry({ canonical: "", aliases: [], related: [] }));
+      render();
+    },
+    reset: () => {
+      registry = fallback();
+      save();
+      render();
+    },
+    saveDraft: () => {
+      if (registry.some((entry) => !entry.canonical.trim())) return false;
+      registry = registry.map(normalizeRegistryEntry);
+      save();
+      render();
+      return true;
+    },
+    setFilter: (value: string) => {
+      filterText = value;
+      render();
+    },
+    getCanonicalNames: () => registry.map((entry) => entry.canonical),
+    resolveCanonical: (rawArtist: string) =>
+      resolveOrchestraCanonical({ rawArtist, entries: registry, aliasIndex }),
+  };
 };
 
 const splitList = (value: string) =>

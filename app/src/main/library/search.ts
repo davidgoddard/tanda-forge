@@ -22,6 +22,15 @@ type CachedSearch = {
 };
 
 const scoredSearchCache = new WeakMap<Database.Database, Map<string, CachedSearch>>();
+const albumMatchingRegistered = new WeakSet<Database.Database>();
+
+const ensureAlbumMatching = (db: Database.Database) => {
+  if (albumMatchingRegistered.has(db)) return;
+  db.function("search_album_key", { deterministic: true }, (album: string | null) =>
+    album?.trim().toLowerCase() ?? "",
+  );
+  albumMatchingRegistered.add(db);
+};
 
 export const invalidateTrackSearchCache = (db: Database.Database) => {
   scoredSearchCache.delete(db);
@@ -65,7 +74,7 @@ export const findSearchCandidateIds = (
   if (scopedBpm || /^\d{2,3}$/.test(trimmed)) {
     const bpm = Number.parseInt(scopedBpm?.[1] ?? trimmed, 10);
     return (db.prepare(
-      `select id from tracks where bpm between ? and ?`,
+      `select id from tracks where deleted_at is null and bpm between ? and ?`,
     ).all(bpm - filters.bpmRange, bpm + filters.bpmRange) as Array<{ id: string }>)
       .map((row) => row.id);
   }
@@ -81,6 +90,7 @@ export const fetchSearchCandidates = (
   styles: string[],
   rating?: RatingFilter,
   candidateIds?: string[] | null,
+  album?: string,
 ) => {
   const condition = buildRatingWhere(trackRatingSql, rating);
   const styleSql = styles.length ? ` and t.genre in (${styles.map(() => "?").join(", ")})` : "";
@@ -89,11 +99,14 @@ export const fetchSearchCandidates = (
   const candidateSql = candidateIds
     ? " and t.id in (select value from json_each(?))"
     : "";
-  return db.prepare(`select ${searchColumns} ${trackSource}${styleSql}${ratingSql}${candidateSql}`)
+  if (album !== undefined) ensureAlbumMatching(db);
+  const albumSql = album === undefined ? "" : " and search_album_key(t.album) = ?";
+  return db.prepare(`select ${searchColumns} ${trackSource}${styleSql}${ratingSql}${candidateSql}${albumSql}`)
     .all(
       ...styles,
       ...condition.values,
       ...(candidateIds ? [JSON.stringify(candidateIds)] : []),
+      ...(album === undefined ? [] : [album.toLowerCase()]),
     ) as SearchTrackRow[];
 };
 
@@ -114,12 +127,14 @@ export const getScoredSearchTracks = (
   if (cached?.changeCount === changeCount) {
     return cached.rows;
   }
+  const scoped = parseScopedSearchQuery(filters.query.trim());
   const rows = filterAndScoreTracks(
     fetchSearchCandidates(
       db,
       filters.styles,
       filters.rating,
       findSearchCandidateIds(db, filters),
+      scoped.scope === "album" ? scoped.query : undefined,
     ),
     {
       query: filters.query,

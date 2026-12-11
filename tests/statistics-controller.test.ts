@@ -12,7 +12,7 @@ const setup = (
 ) => {
   const options: StatisticsControllerOptions = {
     t: key => key, formatTime: String, searchDiversityModal: null,
-    resolveCanonicalArtistName: name => name, orchestraRegistry: [], searchDiversityOrchestraEl: null,
+    resolveCanonicalArtistName: name => name, getOrchestraCanonicalNames: () => [], searchDiversityOrchestraEl: null,
     runSearchQuery: vi.fn(), setSettingsOpen: vi.fn(async () => {}), searchDiversityOpportunitiesEl: null,
     searchDiversityYearEl: null, searchDiversityTempoEl: null, searchDiversityStyleEl: null,
     searchDiversityStyleGapsEl: null, searchDiversitySummaryEl: null, playlistStatsModal: null,

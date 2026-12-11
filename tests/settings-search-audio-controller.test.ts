@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSettingsSearchAudioController } from "../app/src/renderer/controllers/settings-search-audio-controller";
+import { createSettingsSearchAudioController } from "../app/src/renderer/controllers/settings/settings-search-audio-controller";
 
 class FakeInput extends EventTarget {
   value = "";

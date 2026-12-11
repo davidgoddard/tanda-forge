@@ -1,4 +1,4 @@
-import type { OutputMode } from "../../shared/state/renderer-ui-store.js";
+import type { OutputMode } from "../state/renderer-ui-store.js";
 
 export const resolveOutputModeValue = (value: string): OutputMode => {
   if (value === "live") {

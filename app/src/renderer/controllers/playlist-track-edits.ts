@@ -1,7 +1,7 @@
 import { normalizeStyleName,collectStylesFromTracks } from "../../shared/tanda-utils.js";
 import type { PlaylistItem,TandaDraft } from "../domain.js";
 import { type SequenceEntry } from "../../shared/playlist-sequence.js";
-import { type RightPanelTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 

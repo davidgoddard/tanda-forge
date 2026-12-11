@@ -4,12 +4,11 @@ import type { AppApi, LibraryRoot } from "../../shared/types.js";
 import type { queryRendererElements } from "../modules/renderer-elements.js";
 import { scrollSettingsContentTo } from "../modules/settings-view.js";
 import { deriveLibraryWorkflow,getLibraryWorkflowGuidanceKey,resolveLibraryWorkflowExpandedStep,type LibraryWorkflowReadiness,type LibraryWorkflowStepKey } from "../modules/library-workflow.js";
-import { type OutputMode } from "../../shared/state/renderer-ui-store.js";
+import { type OutputMode } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
 interface LibrarySetupControllerDependencies {
-  libraryWorkflowPanelsMounted: boolean;
   readonly libraryWorkflowPanels: Map<LibraryWorkflowStepKey, HTMLDivElement | null>;
   readonly libraryRootsSection: HTMLDivElement | null;
   readonly styleFamiliesSection: HTMLDivElement | null;
@@ -32,8 +31,6 @@ interface LibrarySetupControllerDependencies {
   libraryWorkflowLegacyImported: boolean;
   libraryWorkflowLegacyStylesReviewed: boolean;
   libraryWorkflowReadiness: LibraryWorkflowReadiness;
-  libraryWorkflowExpandedStep: LibraryWorkflowStepKey | null;
-  libraryWorkflowInitialExpansionApplied: boolean;
   readonly libraryWorkflowStepToggles: HTMLButtonElement[];
   readonly libraryWorkflowEmptyDetail: HTMLDivElement | null;
   readonly legacyStyleReviewDoneButton: HTMLButtonElement | null;
@@ -73,11 +70,14 @@ interface LibrarySetupControllerDependencies {
 }
 
 export const createLibrarySetupController = (deps: LibrarySetupControllerDependencies) => {
+  let panelsMounted = false;
+  let expandedStep: LibraryWorkflowStepKey | null = null;
+  let initialExpansionApplied = false;
   const rootList = deps.rootList;
   const undeleteTracksButton = deps.undeleteTracksButton;
   const undeleteTracksList = deps.undeleteTracksList;
   const mountLibraryWorkflowPanels = () => {
-    if (deps.libraryWorkflowPanelsMounted) {
+    if (panelsMounted) {
       return;
     }
     deps.libraryWorkflowPanels.get("roots")?.appendChild(deps.libraryRootsSection ?? document.createElement("div"));
@@ -105,7 +105,7 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
     deps.libraryWorkflowPanels
       .get("verify")
       ?.appendChild(deps.libraryVerifySection ?? document.createElement("div"));
-    deps.libraryWorkflowPanelsMounted = true;
+    panelsMounted = true;
   };
 
   const loadLegacyStylesForDisplay = async () => {
@@ -144,12 +144,12 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
       analysisCompleted: deps.libraryWorkflowAnalysisCompleted,
       readiness: deps.libraryWorkflowReadiness,
     };
-    deps.libraryWorkflowExpandedStep = resolveLibraryWorkflowExpandedStep(
+    expandedStep = resolveLibraryWorkflowExpandedStep(
       state,
-      deps.libraryWorkflowExpandedStep,
-      deps.libraryWorkflowInitialExpansionApplied,
+      expandedStep,
+      initialExpansionApplied,
     );
-    deps.libraryWorkflowInitialExpansionApplied = true;
+    initialExpansionApplied = true;
     const workflow = deriveLibraryWorkflow(state);
     deps.libraryWorkflowSteps.forEach((stepEl) => {
       stepEl.classList.toggle("hidden", !state.legacyDetected && (stepEl.dataset.step === "legacy-styles" || stepEl.dataset.step === "legacy-import"));
@@ -158,11 +158,11 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
       stepEl.classList.toggle("current", status === "current");
       stepEl.classList.toggle("attention", status === "attention");
       stepEl.classList.toggle("optional", status === "optional");
-      stepEl.classList.toggle("expanded", stepEl.dataset.step === deps.libraryWorkflowExpandedStep);
+      stepEl.classList.toggle("expanded", stepEl.dataset.step === expandedStep);
     });
     deps.libraryWorkflowStepToggles.forEach((toggle) => {
       const stepKey = (toggle.dataset.stepToggle ?? "") as LibraryWorkflowStepKey;
-      const expanded = stepKey === deps.libraryWorkflowExpandedStep;
+      const expanded = stepKey === expandedStep;
       const label = deps.t(expanded ? "libraryWorkflowCollapseStep" : "libraryWorkflowExpandStep");
       toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
       toggle.setAttribute("aria-label", label);
@@ -173,14 +173,14 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
       }
     });
     deps.libraryWorkflowGuidance.textContent = deps.t(
-      getLibraryWorkflowGuidanceKey(state, deps.libraryWorkflowExpandedStep),
+      getLibraryWorkflowGuidanceKey(state, expandedStep),
     );
     deps.libraryWorkflowEmptyDetail?.classList.toggle(
       "hidden",
-      deps.libraryWorkflowExpandedStep !== null,
+      expandedStep !== null,
     );
     deps.libraryWorkflowPanels.forEach((panel, key) => {
-      panel?.classList.toggle("hidden", key !== deps.libraryWorkflowExpandedStep);
+      panel?.classList.toggle("hidden", key !== expandedStep);
     });
     deps.legacyStyleReviewSection?.classList.toggle("hidden", !deps.legacyImportRootPath);
     deps.libraryLegacyImportSection?.classList.toggle("hidden", !deps.legacyImportRootPath);
@@ -188,7 +188,7 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
       deps.legacyStyleReviewDoneButton.disabled = !deps.legacyImportRootPath;
     }
     if (
-      deps.libraryWorkflowExpandedStep === "legacy-styles" &&
+      expandedStep === "legacy-styles" &&
       deps.legacyImportRootPath &&
       deps.legacyStyleRows.length === 0 &&
       !deps.legacyStylesResult?.textContent?.trim()
@@ -461,6 +461,18 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
   };
 
   return {
+    resetLibraryWorkflowExpansion: () => {
+      expandedStep = null;
+      initialExpansionApplied = false;
+    },
+    toggleLibraryWorkflowStep: (step: LibraryWorkflowStepKey) => {
+      expandedStep = expandedStep === step ? null : step;
+      renderLibraryWorkflow();
+    },
+    expandLibraryWorkflowStep: (step: LibraryWorkflowStepKey) => {
+      expandedStep = step;
+      renderLibraryWorkflow();
+    },
     renderLibraryWorkflow,
     blockPlaybackForLibraryMaintenance,
     updateLegacyImport,

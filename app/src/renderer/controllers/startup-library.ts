@@ -1,5 +1,5 @@
 import { basenameForDisplay } from "../../shared/path-display.js";
-import { createSettingsLibraryController } from "../controllers/settings-library-controller.js";
+import { createSettingsLibraryController } from "./settings/settings-library-controller.js";
 import type { RendererStartupDependencies } from "./startup-dependencies.js";
 import type { AppApi } from "../../shared/types.js";
 
@@ -28,17 +28,7 @@ export const composeStartupLibrary = async (deps: Pick<RendererStartupDependenci
   | "tandaCache"
   | "clipboardTracks"
   | "clipboardTandas"
-  | "playlistItems"
-  | "playlistPlayback"
-  | "cortinaDisplayPhase"
-  | "isMarkedLastFinalCortinaActive"
-  | "isPerformanceStopFinalCortinaActive"
-  | "isPausedForPerformanceStop"
-  | "lastPausedPerformanceStopCortinaLabel"
-  | "holdPerformanceStopDisplayBlankWhenIdle"
-  | "clearPlaylistTarget"
-  | "resetCortinaPlans"
-  | "PLAYLIST_STORAGE_KEY"
+  | "resetPlaylistForLibraryChange"
   | "renderRoots"
   | "renderDataLocation"
   | "renderFfmpegToolsDir"
@@ -141,24 +131,7 @@ export const composeStartupLibrary = async (deps: Pick<RendererStartupDependenci
       deps.tandaCache.clear();
       deps.clipboardTracks = [];
       deps.clipboardTandas = [];
-      deps.playlistItems = [null];
-      deps.playlistPlayback.status = "idle";
-      deps.playlistPlayback.resume = null;
-      deps.playlistPlayback.currentIndex = 0;
-      deps.playlistPlayback.currentTrackIndex = 0;
-      deps.playlistPlayback.playedThroughIndex = -1;
-      deps.cortinaDisplayPhase = "none";
-      deps.isMarkedLastFinalCortinaActive = false;
-      deps.isPerformanceStopFinalCortinaActive = false;
-      deps.isPausedForPerformanceStop = false;
-      deps.lastPausedPerformanceStopCortinaLabel = null;
-      deps.holdPerformanceStopDisplayBlankWhenIdle = false;
-      deps.playlistPlayback.activeTrackId = null;
-      deps.playlistPlayback.activeTandaId = null;
-      deps.playlistPlayback.liveBaseStartMs = null;
-      deps.clearPlaylistTarget();
-      deps.resetCortinaPlans();
-      localStorage.removeItem(deps.PLAYLIST_STORAGE_KEY);
+      deps.resetPlaylistForLibraryChange();
       await deps.renderRoots();
       await deps.renderDataLocation();
       await deps.loadStyles();

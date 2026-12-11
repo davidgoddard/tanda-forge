@@ -1,5 +1,5 @@
 import { createAppRuntimeController } from "../controllers/app-runtime-controller.js";
-import { createSettingsShellController } from "../controllers/settings-shell-controller.js";
+import { createSettingsShellController } from "./settings/settings-shell-controller.js";
 import { activateSettingsTab } from "../modules/settings-view.js";
 import type { RendererStartupDependencies } from "./startup-dependencies.js";
 

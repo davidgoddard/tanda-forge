@@ -5,8 +5,7 @@ import { toDisplayStyleLabel } from "../../shared/now-playing.js";
 import type { TandaPurityIssue } from "../../shared/playlist-diversity.js";
 import type { PlaylistItem, TandaDraft } from "../domain.js";
 import type { TrackRow } from "../../shared/types.js";
-import type { SearchTab, RightPanelTab } from "../../shared/state/renderer-ui-store.js";
-import type { OrchestraRegistryEntry } from "../../shared/orchestra-registry.js";
+import type { SearchTab, RightPanelTab } from "../state/renderer-ui-store.js";
 
 
 
@@ -15,7 +14,7 @@ export interface StatisticsControllerOptions {
   formatTime: (seconds: number) => string;
   searchDiversityModal: HTMLElement | null;
   resolveCanonicalArtistName: (rawArtist: string) => string;
-  orchestraRegistry: OrchestraRegistryEntry[];
+  getOrchestraCanonicalNames: () => string[];
   searchDiversityOrchestraEl: HTMLDivElement | null;
   runSearchQuery: (query: string, allowEmpty?: boolean, preferredTab?: SearchTab) => void;
   setSettingsOpen: (open: boolean) => Promise<void>;
@@ -346,8 +345,8 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         tempoCount: row.tempoCount,
       });
     });
-    options.orchestraRegistry.forEach((entry) => {
-      const canonical = entry.canonical.trim();
+    options.getOrchestraCanonicalNames().forEach((name) => {
+      const canonical = name.trim();
       if (!canonical) {
         return;
       }

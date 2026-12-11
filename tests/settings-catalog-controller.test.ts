@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSettingsCatalogController } from "../app/src/renderer/controllers/settings-catalog-controller";
+import { createSettingsCatalogController } from "../app/src/renderer/controllers/settings/settings-catalog-controller";
 
 class FakeInput extends EventTarget {
   value = "";

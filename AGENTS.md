@@ -94,6 +94,14 @@ Edit only requested documents. A full documentation sweep requires an explicit r
 
 ## 4. Engineering standards
 
+### Renderer ownership
+
+- Keep `renderer.ts` a composition root. Wire feature controllers, platform adapters and cross-feature callbacks there. New feature state, timers, request revisions, persistence and DOM event handling belong in the feature that owns them.
+- Give each mutable value one owner. Keep derived indexes and caches beside their source and update them through the owner's operations. Pass commands and narrow read-only queries across feature boundaries. Avoid writable dependency bags, generic setters and duplicate state held in sync by hand.
+- Keep transient view state local to its controller. Use a feature store when multiple views need the same state. Persist through the feature's storage adapter and keep database access in the main process.
+- When extracting a feature, move its state, mutations, persistence, listeners and cleanup together where practical. Remove obsolete renderer accessors in the same patch. Preserve event order, stale-response guards and persisted formats. Exercise the normal UI workflow as well as the extracted logic.
+- Keep first-paint and workspace-ready work explicit. Defer optional work until needed and measure changes on a representative workload before claiming a speedup.
+
 - Preserve existing functionality, architecture and conventions unless the requested change requires otherwise.
 - Use defensive code, meaningful error handling and safe failure behaviour, particularly during live DJ sessions.
 - Keep UI strings in the existing language map (i18n), except user data and tag-derived metadata. Maintain applicable translations.

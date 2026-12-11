@@ -2,7 +2,7 @@ import type { PlaybackState } from "../playback-types.js";
 import type { ClipboardCollection } from "../domain.js";
 import { getDuplicateStatusForTrack,type PlaylistDuplicateIndex } from "../../shared/playlist-duplicates.js";
 import { buildTrackPrimaryLabel,buildTrackSecondaryLabel } from "../modules/track-display.js";
-import { type SearchState } from "../../shared/state/renderer-ui-store.js";
+import { type SearchState } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 

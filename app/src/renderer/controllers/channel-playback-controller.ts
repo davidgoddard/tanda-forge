@@ -7,7 +7,7 @@ import { COMPRESSION_TAIL_RESET_LEAD_SECONDS,shouldAutoResetCompressionMixNearEn
 import { applyGainStepGuard,resolvePlaybackNormalization } from "../../shared/audio-normalization.js";
 import { computeFadeDurationMs,computeCortinaFadeLevel } from "../../shared/audio-fade.js";
 import { shouldPlayStandaloneTrackFromClick } from "../../shared/playlist-flow.js";
-import { type OutputMode } from "../../shared/state/renderer-ui-store.js";
+import { type OutputMode } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 

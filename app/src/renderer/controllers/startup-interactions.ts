@@ -5,7 +5,7 @@ import { cloneTanda,isTandaEmpty } from "../modules/tanda-draft-ownership.js";
 import { createLibraryListInteractionsController } from "../controllers/library-list-interactions-controller.js";
 import { createPanelInteractionsController } from "../controllers/panel-interactions-controller.js";
 import { createPlaylistInteractionsController } from "../controllers/playlist-interactions-controller.js";
-import { type RightPanelTab,type SearchTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab,type SearchTab } from "../state/renderer-ui-store.js";
 import type { RendererStartupDependencies } from "./startup-dependencies.js";
 
 export const composeStartupInteractions = (deps: Pick<RendererStartupDependencies,
@@ -80,6 +80,7 @@ export const composeStartupInteractions = (deps: Pick<RendererStartupDependencie
   | "isPlaylistTandaSlotLocked"
   | "getPlaylistTrackTargetIndex"
   | "playlistItems"
+  | "stagePlaylistSlot"
   | "playlistOpenTandaIndex"
   | "getRuleForSlot"
   | "getPlaylistStyleMap"
@@ -352,9 +353,7 @@ export const composeStartupInteractions = (deps: Pick<RendererStartupDependencie
           onConfirm,
         );
       },
-      setPlaylistItem: (index, item) => {
-        deps.playlistItems[index] = item;
-      },
+      setPlaylistItem: deps.stagePlaylistSlot,
       setPlaylistOpenTandaIndex: (index) => {
         deps.playlistOpenTandaIndex = index;
       },

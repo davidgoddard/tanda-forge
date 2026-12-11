@@ -1,6 +1,5 @@
 :root {
   color-scheme: dark;
-  --dim: .68;
 }
 
 body {
@@ -13,7 +12,7 @@ body {
     radial-gradient(ellipse at 85% 85%, #182f40, transparent 70%), #0c1019;
 }
 
-.board-background, #shade {
+.board-background {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -21,8 +20,7 @@ body {
 }
 
 .board-background { object-fit: cover; }
-.board-background.is-current { z-index: 1; }
-#shade { z-index: 2; background: rgb(0 0 0 / var(--dim)); }
+.board-background.is-top { z-index: 1; }
 
 #board { box-sizing: border-box; }
 

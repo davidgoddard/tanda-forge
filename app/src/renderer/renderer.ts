@@ -128,10 +128,6 @@ import { computeAutoClearRemainingMs } from "../shared/playlist-filter.js";
 
 import { cloneTanda,finalizeTandaOwnership,isTandaEmpty,resolveTandaEditorHost } from "./modules/tanda-draft-ownership.js";
 import {
-buildOrchestraAliasIndex,resolveOrchestraCanonical,
-type OrchestraRegistryEntry
-} from "../shared/orchestra-registry.js";
-import {
 getUnassignedCortinaRowIndices
 } from "../shared/cortina-plan.js";
 import {
@@ -156,7 +152,9 @@ resolveNextTandaStyle,
 resolveTandaDisplayStyle,
 } from "./modules/display-view.js";
 import { createSearchController } from "./controllers/search-controller.js";
-import { createSettingsDiagnosticsController,initializeDiagnosticsActions } from "./controllers/settings-diagnostics-controller.js";
+import { createSettingsDiagnosticsController,initializeDiagnosticsActions } from "./controllers/settings/settings-diagnostics-controller.js";
+import { hydrateSettingsDiagnostics } from "./controllers/settings/diagnostics-hydration.js";
+import { createSearchRequestLifecycle } from "./controllers/search-request-lifecycle.js";
 import { showPanelTab } from "./controllers/panel-interactions-controller.js";
 import { createPlaybackCompressionController } from "./controllers/playback-compression-controller.js";
 import { createPlaylistRuntimeController } from "./controllers/playlist-runtime-controller.js";
@@ -181,7 +179,7 @@ type SearchState,
 type OutputMode,
 type RightPanelTab,
 type SearchTab,
-} from "../shared/state/renderer-ui-store.js";
+} from "./state/renderer-ui-store.js";
 
 const startupFlowPhaseItems = Array.from(
   document.querySelectorAll<HTMLElement>("#startup-flow-phases .startup-flow-phase"),
@@ -503,7 +501,7 @@ const tabPanels = Array.from(
 
 let ratingFilter: RatingFilter = { mode: "any", stars: 1 };
 let clipboardRenderVersion = 0;
-let tandaSearchVersion = 0;
+const searchRequests = createSearchRequestLifecycle(window);
 const ratingModeKeys = {
   any: "ratingFilterAny", unrated: "ratingFilterUnrated", atLeast: "ratingFilterAtLeast",
   exactly: "ratingFilterExactly", atMost: "ratingFilterAtMost",
@@ -540,7 +538,7 @@ const renderRatingFilter = () => {
 };
 const setRatingFilter = (next: RatingFilter) => {
   ratingFilter = normalizeRatingFilter(next);
-  tandaSearchVersion += 1;
+  searchRequests.nextTandaRevision();
   renderRatingFilter();
   void Promise.all([refreshSearch(), renderClipboard()]).catch(() => {
     setStatus(t("ratingFilterFailed"));
@@ -660,7 +658,7 @@ const PLAYLIST_END_TIME_KEY = "tanda-playlist-end-time";
 const DEFAULT_PLAYLIST_LAST_TANDA_COUNT = 1;
 const DEFAULT_PLAYLIST_END_TIME = "17:30";
 
-let searchState: SearchState<TrackRow> = {
+const initialSearchState: SearchState<TrackRow> = {
   items: [],
   total: 0,
   offsetStart: 0,
@@ -670,8 +668,6 @@ let searchState: SearchState<TrackRow> = {
   sortMode: "auto",
   lastQuery: "",
 };
-let pendingSearchRefreshTimer: number | null = null;
-let searchRefreshVersion = 0;
 let searchController: ReturnType<typeof createSearchController<TrackRow>> | null = null;
 let settingsDiagnosticsController:
   | ReturnType<typeof createSettingsDiagnosticsController>
@@ -791,9 +787,6 @@ let libraryWorkflowLegacyStylesReviewed = false;
 let libraryWorkflowLegacyImported = false;
 let libraryWorkflowAnalysisCompleted = false;
 let libraryWorkflowReadiness: LibraryWorkflowReadiness = "idle";
-let libraryWorkflowExpandedStep: LibraryWorkflowStepKey | null = null;
-let libraryWorkflowExpandedStepTouched = false;
-let libraryWorkflowInitialExpansionApplied = false;
 let tandaEditorReturnTab: RightPanelTab | null = null;
 
 let selectedClipboardTrackId: string | null = null;
@@ -810,7 +803,6 @@ let legacyStyleRows: Array<{
   count: number;
   mappedTo: string;
 }> = [];
-let libraryWorkflowPanelsMounted = false;
 let styleVariantMenuEl: HTMLDivElement | null = null;
 let collectionTargetMenuEl: HTMLDivElement | null = null;
 
@@ -846,9 +838,6 @@ let allTracksForSmartCollections: TrackRow[] | null = null;
 let allTandasForSmartCollections: TandaDraft[] | null = null;
 let unstyledTrackIds: string[] = [];
 let styleReviewTrackIds: string[] = [];
-let orchestraRegistry: OrchestraRegistryEntry[] = [];
-let orchestraAliasIndex = new Map<string, string>();
-let orchestraFilterText = "";
 
 let tandaDrafts: TandaDraft[] = [];
 const tandaCache = new Map<string, TandaDraft>();
@@ -863,70 +852,47 @@ let exactTrackTandaSearch: {
   tandas: TandaSearchRow[];
 } | null = null;
 
-let activeRightTab: RightPanelTab = "playlist-tab";
-let activeSearchTab: SearchTab = "search-tracks";
-let playlistFilterText = "";
 let playlistFilterOrchestra: string | null = null;
 let playlistFilterTandaIds: Set<string> | null = null;
-let clipboardFilterText = "";
 let playlistFilterClearTimer: number | undefined;
 const PLAYLIST_FILTER_AUTO_CLEAR_MS = 30_000;
 let lastRenderedPlaylistHasFilter = false;
 let centerPlaylistTargetOnNextRender = false;
-let appMode: OutputMode = "prep";
-
 const rendererUiStore = createRendererUiStore({
-  appMode,
-  activeRightTab,
-  activeSearchTab,
-  playlistFilterText,
-  clipboardFilterText,
-  search: searchState,
+  appMode: "prep",
+  activeRightTab: "playlist-tab",
+  activeSearchTab: "search-tracks",
+  playlistFilterText: "",
+  clipboardFilterText: "",
+  search: initialSearchState,
 });
-
-const syncRendererUiLocals = () => {
-  const state = rendererUiStore.getState();
-  appMode = state.appMode;
-  activeRightTab = state.activeRightTab;
-  activeSearchTab = state.activeSearchTab;
-  playlistFilterText = state.playlistFilterText;
-  clipboardFilterText = state.clipboardFilterText;
-  searchState = state.search as SearchState<TrackRow>;
-};
 
 const setAppModeState = (mode: OutputMode) => {
   rendererUiStore.dispatch({ type: "set_app_mode", appMode: mode });
-  syncRendererUiLocals();
 };
 
 const setActiveRightTabState = (tab: RightPanelTab) => {
   rendererUiStore.dispatch({ type: "set_right_tab", tab });
-  syncRendererUiLocals();
 };
 
 const setActiveSearchTabState = (tab: SearchTab) => {
   rendererUiStore.dispatch({ type: "set_search_tab", tab });
-  syncRendererUiLocals();
 };
 
 const setPlaylistFilterTextState = (value: string) => {
   rendererUiStore.dispatch({ type: "set_playlist_filter", value });
-  syncRendererUiLocals();
 };
 
 const setClipboardFilterTextState = (value: string) => {
   rendererUiStore.dispatch({ type: "set_clipboard_filter", value });
-  syncRendererUiLocals();
 };
 
 const setSearchState = (next: SearchState<TrackRow>) => {
   rendererUiStore.dispatch({ type: "set_search", search: next });
-  syncRendererUiLocals();
 };
 
 const patchSearchState = (patch: Partial<SearchState<TrackRow>>) => {
   rendererUiStore.dispatch({ type: "patch_search", patch });
-  syncRendererUiLocals();
 };
 
 const playback: Record<OutputChannel, PlaybackState> = {
@@ -1267,7 +1233,7 @@ const requestCompressedSource = async (
       compressedSourceErrorByTrackId.set(track.id, reason);
       logPlaybackDiagnostic({
         channel: "main",
-        mode: appMode,
+        mode: rendererUiStore.getState().appMode,
         trackId: track.id,
         title: track.title ?? "",
         artist: track.artist ?? "",
@@ -1333,7 +1299,7 @@ const requestPlayableSource = async (
       const reason = result?.error?.trim() || "unknown playable render error";
       logPlaybackDiagnostic({
         channel: "main",
-        mode: appMode,
+        mode: rendererUiStore.getState().appMode,
         trackId: track?.id ?? "",
         title: track?.title ?? "",
         artist: track?.artist ?? "",
@@ -1392,7 +1358,7 @@ const renderNowPlayingDynamicsControl = () => {
   const mainTrackLoaded = Boolean(playback.main.track);
   const compressedReady = Boolean(playback.main.compressedActive);
   const lockForPrepPlayback = isCompressionControlLockedForPrep({
-    appMode,
+    appMode: rendererUiStore.getState().appMode,
     isMainPlaying: mainActive,
     usingCompressedSource: Boolean(playback.main.usingCompressedSource),
   });
@@ -1619,7 +1585,7 @@ const openTrackEditor = async (trackId: string) => {
 const updateTrackCaches = (track: TrackRow) => {
   trackCache.set(track.id, track);
   patchSearchState({
-    items: searchState.items.map((item) => (item.id === track.id ? track : item)),
+    items: rendererUiStore.getState().search.items.map((item) => (item.id === track.id ? track : item)),
   });
   clipboardTracks = clipboardTracks.map((item) =>
     item.id === track.id ? track : item,
@@ -1720,7 +1686,7 @@ const {
   get resolvePlaylistTracks() { return resolvePlaylistTracks; },
   get getGapBeforeTanda() { return getGapBeforeTanda; },
   get getGapBeforeCortina() { return getGapBeforeCortina; },
-  get appMode() { return appMode; },
+  get appMode() { return rendererUiStore.getState().appMode; },
   get playlistPlayback() { return playlistPlayback; },
   get playback() { return playback; },
   get cortinaPlaying() { return cortinaPlaying; },
@@ -2268,7 +2234,7 @@ const seekToWaveformPosition = (
   if (!active || !active.state.active) {
     return;
   }
-  if (appMode !== "prep" && appMode !== "edit") {
+  if (rendererUiStore.getState().appMode !== "prep" && rendererUiStore.getState().appMode !== "edit") {
     return;
   }
   if (!container) {
@@ -2322,7 +2288,18 @@ const { handleTandaAction } = createTandaEditActions({
   get getDefaultTandaSize() { return getDefaultTandaSize; },
   get getEffectiveTrackDurationMs() { return getEffectiveTrackDurationMs; },
   get playlistItems() { return playlistItems; },
-  set playlistItems(value) { playlistItems = value; },
+  replacePlaylistTandaReferences: (previousId, savedId, hostedIndex) => {
+    playlistItems = playlistItems.map((item, index) =>
+      item?.kind === "tanda" && (item.tandaId === previousId || index === hostedIndex)
+        ? { ...item, tandaId: savedId }
+        : item,
+    );
+  },
+  removePlaylistTandaSlots: (indices) => {
+    for (const index of indices) playlistItems[index] = null;
+    normalizePlaylist();
+    clearPlaylistTarget();
+  },
   get showTandaSaveChoiceModal() { return showTandaSaveChoiceModal; },
   get invalidateTrackTandaUsage() { return invalidateTrackTandaUsage; },
   get upsertTandaCache() { return upsertTandaCache; },
@@ -2342,8 +2319,6 @@ const { handleTandaAction } = createTandaEditActions({
   get clearPlaylistOpenTanda() { return clearPlaylistOpenTanda; },
   get persistedTandaIds() { return persistedTandaIds; },
   get showPlaylistTandaDeleteModal() { return showPlaylistTandaDeleteModal; },
-  get normalizePlaylist() { return normalizePlaylist; },
-  get clearPlaylistTarget() { return clearPlaylistTarget; },
   get clipboardCollections() { return clipboardCollections; },
   get selectedClipboardTandaId() { return selectedClipboardTandaId; },
   set selectedClipboardTandaId(value) { selectedClipboardTandaId = value; },
@@ -2622,7 +2597,7 @@ const playbackCompressionController = createPlaybackCompressionController({
   resolveOutputDeviceIdForMain: () => resolveOutputDeviceIdForChannel("main"),
   shouldUseAudioDspForMainOutput: (deviceId) =>
     shouldUseAudioDspForOutput("main", deviceId),
-  appMode: () => appMode,
+  appMode: () => rendererUiStore.getState().appMode,
   playlistState: () => ({
     status: playlistPlayback.status,
     index: playlistPlayback.currentIndex,
@@ -2659,7 +2634,7 @@ const {
   get getAudioDynamicsConfig() { return getAudioDynamicsConfig; },
   get resolveOutputDeviceIdForChannel() { return resolveOutputDeviceIdForChannel; },
   get shouldUseAudioDspForOutput() { return shouldUseAudioDspForOutput; },
-  get appMode() { return appMode; },
+  get appMode() { return rendererUiStore.getState().appMode; },
   get MAX_GAIN_ONLY_STEP_DB() { return MAX_GAIN_ONLY_STEP_DB; },
   get MAX_GAIN_ONLY_STEP_DB_NON_LIVE() { return MAX_GAIN_ONLY_STEP_DB_NON_LIVE; },
   get gainForTrack() { return gainForTrack; },
@@ -2906,7 +2881,7 @@ const handleTandaDetailTrackClick = async (
     return;
   }
   if (context === "playlist") {
-    if (appMode === "edit") {
+    if (rendererUiStore.getState().appMode === "edit") {
       await playTrackForMode(track, {
         filePath: track.full_path,
         trackId: track.id,
@@ -2918,7 +2893,7 @@ const handleTandaDetailTrackClick = async (
       return;
     }
     const isMainPlaying = Boolean(playback.main.active && !playback.main.active.paused);
-    if (!shouldStartPlaylistFromClick(appMode, isMainPlaying)) {
+    if (!shouldStartPlaylistFromClick(rendererUiStore.getState().appMode, isMainPlaying)) {
       return;
     }
     startPlaylistFrom(playlistIndex ?? -1, trackId);
@@ -2953,7 +2928,7 @@ const duplicateNavigation = createPlaylistDuplicateNavigation({
   set lastUserInteractionAt(value) { lastUserInteractionAt = value; },
   get PLAYLIST_AUTO_CENTER_IDLE_MS() { return PLAYLIST_AUTO_CENTER_IDLE_MS; },
   get playlistPlayback() { return playlistPlayback; },
-  get activeRightTab() { return activeRightTab; },
+  get activeRightTab() { return rendererUiStore.getState().activeRightTab; },
 });
 const {
   getDuplicateReasonForTrack,
@@ -2997,7 +2972,7 @@ const {
   get refreshSearch() { return refreshSearch; },
   get renderClipboard() { return renderClipboard; },
   get clipboardCollections() { return clipboardCollections; },
-  set clipboardCollections(value) { clipboardCollections = value; },
+  commitClipboardCollections: (collections) => commitClipboardCollections(collections),
   get isPinnedCollectionId() { return isPinnedCollectionId; },
   get getActiveCollection() { return getActiveCollection; },
   get isReadOnlyCollectionId() { return isReadOnlyCollectionId; },
@@ -3255,7 +3230,7 @@ const { renderSearchResults, renderTrackRow } = createTrackResultsView({
   get t() { return t; },
   get searchTracksEl() { return searchTracksEl; },
   get buildPlaylistDuplicateIndexFromState() { return buildPlaylistDuplicateIndexFromState; },
-  get searchState() { return searchState; },
+  get searchState() { return rendererUiStore.getState().search; },
   get updateTabCount() { return updateTabCount; },
 });
 
@@ -3364,13 +3339,13 @@ const getSearchController = () => {
             searchJumpToPrefix: window.tanda.searchJumpToPrefix,
           }
         : null,
-    getState: () => searchState,
+    getState: () => rendererUiStore.getState().search,
     setState: setSearchState,
     patchState: patchSearchState,
     getSearchParams,
     applySearchUiState,
-    getRefreshVersion: () => searchRefreshVersion,
-    incrementRefreshVersion: () => ++searchRefreshVersion,
+    getRefreshVersion: searchRequests.getRefreshRevision,
+    incrementRefreshVersion: searchRequests.nextRefreshRevision,
     setTrackInCache: (track) => trackCache.set(track.id, track),
     renderSearchResults,
     updateSearchSortDefaults,
@@ -3380,7 +3355,7 @@ const getSearchController = () => {
       updateTabCount(searchTandasEl?.closest(".panel") ?? null, "search-tandas", count),
     updateJumpIndex: (params) => updateJumpIndex(params as ReturnType<typeof getSearchParams>),
     loadTandaSearchResults,
-    getActiveSearchTab: () => activeSearchTab,
+    getActiveSearchTab: () => rendererUiStore.getState().activeSearchTab,
     getSearchListBody: () => searchListBody,
     getSearchListMetrics: () =>
       searchListBody
@@ -3413,15 +3388,7 @@ const runSearchQuery = (
     setInputValue: (value) => {
       searchInput.value = value;
     },
-    schedule: (fn) => {
-      if (pendingSearchRefreshTimer !== null) {
-        window.clearTimeout(pendingSearchRefreshTimer);
-      }
-      pendingSearchRefreshTimer = window.setTimeout(() => {
-        pendingSearchRefreshTimer = null;
-        fn();
-      }, 0);
-    },
+    schedule: searchRequests.scheduleQuery,
     setActiveSearchTab: (tab) => {
       setActiveSearchTabState(tab);
       updateSearchTabVisibility();
@@ -3456,14 +3423,9 @@ const runSearchForTrack = (track: TrackRow, preferredStyles?: string[]) => {
 const runFindTandasForTrack = async (track: TrackRow) => {
   if (!window.tanda || !searchInput) return;
   // Exact results must supersede queued and in-flight text searches.
-  if (pendingSearchRefreshTimer !== null) {
-    window.clearTimeout(pendingSearchRefreshTimer);
-    pendingSearchRefreshTimer = null;
-  }
-  const version = ++searchRefreshVersion;
-  ++tandaSearchVersion;
+  const version = searchRequests.beginExactSearch();
   const usage = (await window.tanda.getTrackTandaUsage([track.id]))[0];
-  if (version !== searchRefreshVersion) return;
+  if (version !== searchRequests.getRefreshRevision()) return;
   if (!usage) return;
   trackTandaUsageCache.set(track.id, usage);
   const ids = [track.id, ...usage.recordingTrackIds.filter((id) => id !== track.id)];
@@ -3472,7 +3434,7 @@ const runFindTandasForTrack = async (track: TrackRow) => {
   tracks.sort((left, right) => (order.get(left.id) ?? ids.length) - (order.get(right.id) ?? ids.length));
   tracks.forEach((item) => trackCache.set(item.id, item));
   const matchingTandas = await window.tanda.getTandasByIds(usage.tandaIds);
-  if (version !== searchRefreshVersion) return;
+  if (version !== searchRequests.getRefreshRevision()) return;
   matchingTandas.forEach(upsertTandaCache);
   tandaSearchResults = matchingTandas.map((tanda) => ({
     id: tanda.id,
@@ -3491,7 +3453,7 @@ const runFindTandasForTrack = async (track: TrackRow) => {
   selectedStyles = [];
   loadStyles();
   setSearchState({
-    ...searchState,
+    ...rendererUiStore.getState().search,
     items: tracks,
     total: tracks.length,
     offsetStart: 0,
@@ -3560,7 +3522,7 @@ const clearPlaylistFilter = () => {
   clearPlaylistFilterTimer();
   playlistFilterOrchestra = null;
   playlistFilterTandaIds = null;
-  if (playlistFilterText && getPlaylistTargetIndex() !== null) {
+  if (rendererUiStore.getState().playlistFilterText && getPlaylistTargetIndex() !== null) {
     centerPlaylistTargetOnNextRender = true;
   }
   setPlaylistFilterTextState("");
@@ -3572,11 +3534,11 @@ const clearPlaylistFilter = () => {
 
 const schedulePlaylistFilterAutoClear = () => {
   clearPlaylistFilterTimer();
-  if (!playlistFilterText) {
+  if (!rendererUiStore.getState().playlistFilterText) {
     return;
   }
   const runCheck = () => {
-    if (!playlistFilterText) {
+    if (!rendererUiStore.getState().playlistFilterText) {
       clearPlaylistFilterTimer();
       return;
     }
@@ -3706,8 +3668,8 @@ const { toggleTandaRow, renderTandaSearchResults, loadTandaSearchResults, render
   get tandaCache() { return tandaCache; },
   get clipboardTandas() { return clipboardTandas; },
   get tandaDrafts() { return tandaDrafts; },
-  get tandaSearchVersion() { return tandaSearchVersion; },
-  set tandaSearchVersion(value) { tandaSearchVersion = value; },
+  getTandaSearchRevision: searchRequests.getTandaRevision,
+  nextTandaSearchRevision: searchRequests.nextTandaRevision,
   get ratingFilter() { return ratingFilter; },
   get searchInput() { return searchInput; },
   get getExpandedStyleFilter() { return getExpandedStyleFilter; },
@@ -3715,11 +3677,7 @@ const { toggleTandaRow, renderTandaSearchResults, loadTandaSearchResults, render
 });
 
 const resolveCanonicalArtistName = (rawArtist: string) =>
-  resolveOrchestraCanonical({
-    rawArtist,
-    entries: orchestraRegistry,
-    aliasIndex: orchestraAliasIndex,
-  }) ?? summarizeArtistName(rawArtist) ?? rawArtist;
+  orchestraRegistryController.resolveCanonical(rawArtist) ?? summarizeArtistName(rawArtist) ?? rawArtist;
 
 const { renderClipboard } = createClipboardContentController({
   get resolveCanonicalArtistName() { return resolveCanonicalArtistName; },
@@ -3757,7 +3715,7 @@ const { renderClipboard } = createClipboardContentController({
   get createPlaceholderTanda() { return createPlaceholderTanda; },
   get saveClipboardCollections() { return saveClipboardCollections; },
   get getActiveStyleFilter() { return getActiveStyleFilter; },
-  get clipboardFilterText() { return clipboardFilterText; },
+  get clipboardFilterText() { return rendererUiStore.getState().clipboardFilterText; },
   get activeClipboardCollectionId() { return activeClipboardCollectionId; },
   get includedClipboardCollectionIds() { return includedClipboardCollectionIds; },
   get buildPlaylistDuplicateIndexFromState() { return buildPlaylistDuplicateIndexFromState; },
@@ -3846,7 +3804,7 @@ const { updatePlaylistControls, renderPlaylist } = createPlaylistViewController(
   get ensureCortinaPlans() { return ensureCortinaPlans; },
   get getPlaylistScheduledTimes() { return getPlaylistScheduledTimes; },
   get buildPlaylistTimeline() { return buildPlaylistTimeline; },
-  get playlistFilterText() { return playlistFilterText; },
+  get playlistFilterText() { return rendererUiStore.getState().playlistFilterText; },
   get playlistFilterTandaIds() { return playlistFilterTandaIds; },
   get playlistDuplicateFocusTrackIds() { return duplicateNavigation.playlistDuplicateFocusTrackIds; },
   get playlistAutofillInProgress() { return playlistAutofillInProgress; },
@@ -3860,7 +3818,7 @@ const { updatePlaylistControls, renderPlaylist } = createPlaylistViewController(
   get getPlaylistTandaFilterText() { return getPlaylistTandaFilterText; },
   get getPlaylistTandaCanonicalArtists() { return getPlaylistTandaCanonicalArtists; },
   get isPlaylistIndexLocked() { return isPlaylistIndexLocked; },
-  get appMode() { return appMode; },
+  get appMode() { return rendererUiStore.getState().appMode; },
   get playlistPlayback() { return playlistPlayback; },
   get renderTrackRow() { return renderTrackRow; },
   get pulsePlaylistIndices() { return pulsePlaylistIndices; },
@@ -3870,7 +3828,7 @@ const { updatePlaylistControls, renderPlaylist } = createPlaylistViewController(
   get getRuleForSlot() { return getRuleForSlot; },
   get getSequenceLabel() { return getSequenceLabel; },
   get getTandaSequenceLabel() { return getTandaSequenceLabel; },
-  get activeRightTab() { return activeRightTab; },
+  get activeRightTab() { return rendererUiStore.getState().activeRightTab; },
   get centerPlaylistTargetOnNextRender() { return centerPlaylistTargetOnNextRender; },
   set centerPlaylistTargetOnNextRender(value) { centerPlaylistTargetOnNextRender = value; },
   get lastRenderedPlaylistHasFilter() { return lastRenderedPlaylistHasFilter; },
@@ -3964,7 +3922,7 @@ const { runPlaylistPlayback, setCortinaControlsVisible, isPlaylistRunActive, req
   get getMarkedLastTandaRemainingCount() { return getMarkedLastTandaRemainingCount; },
   get resolveMarkedLastCortinaIndex() { return resolveMarkedLastCortinaIndex; },
   get isCurrentTandaMarkedPerformanceStop() { return isCurrentTandaMarkedPerformanceStop; },
-  get appMode() { return appMode; },
+  get appMode() { return rendererUiStore.getState().appMode; },
   get incrementTrackPlayCount() { return incrementTrackPlayCount; },
   get incrementTandaPlayCount() { return incrementTandaPlayCount; },
   get savePlayCounts() { return savePlayCounts; },
@@ -4185,7 +4143,7 @@ const fillPlaylistTanda = async (tanda: TandaDraft) => {
   const target = getPlaylistEditorFillTarget(tanda, index);
   if (before.trackSlots.filter(Boolean).length >= target.targetCount) return;
   const isCurrent = () =>
-    activeRightTab === "playlist-tab" &&
+    rendererUiStore.getState().activeRightTab === "playlist-tab" &&
     tandaEditorHostTab === "playlist-tab" &&
     playlistOpenTandaIndex === index &&
     playlistItems[index]?.kind === "tanda" &&
@@ -4326,8 +4284,29 @@ const createAutofillPlaceholderTandaForSlot = (slotIndex: number) => {
   return tanda;
 };
 
+const resetPlaylistForLibraryChange = () => {
+  playlistItems = [null];
+  playlistPlayback.status = "idle";
+  playlistPlayback.resume = null;
+  playlistPlayback.currentIndex = 0;
+  playlistPlayback.currentTrackIndex = 0;
+  playlistPlayback.playedThroughIndex = -1;
+  cortinaDisplayPhase = "none";
+  isMarkedLastFinalCortinaActive = false;
+  isPerformanceStopFinalCortinaActive = false;
+  isPausedForPerformanceStop = false;
+  lastPausedPerformanceStopCortinaLabel = null;
+  holdPerformanceStopDisplayBlankWhenIdle = false;
+  playlistPlayback.activeTrackId = null;
+  playlistPlayback.activeTandaId = null;
+  playlistPlayback.liveBaseStartMs = null;
+  clearPlaylistTarget();
+  resetCortinaPlans();
+  localStorage.removeItem(PLAYLIST_STORAGE_KEY);
+};
+
 const clearPlaylistState = async () => {
-  if (appMode === "live") {
+  if (rendererUiStore.getState().appMode === "live") {
     return false;
   }
   if (playlistPlayback.status === "playing") {
@@ -4587,7 +4566,7 @@ const startPlaylistFrom = (index: number, trackId?: string | null) => {
   void runPlaylistPlayback(true, {
     skipInitialCortinaGap,
     startFromIdle: wasIdle,
-    suppressLeadInCortinaForSelectedStart: appMode !== "live",
+    suppressLeadInCortinaForSelectedStart: rendererUiStore.getState().appMode !== "live",
   });
 };
 
@@ -4669,7 +4648,7 @@ const { renderTandaDesigner } = createTandaDesignerView({
   set selectedTandaId(value) { selectedTandaId = value; },
   get createEmptyTanda() { return createEmptyTanda; },
   get ensureTandaDraft() { return ensureTandaDraft; },
-  get activeRightTab() { return activeRightTab; },
+  get activeRightTab() { return rendererUiStore.getState().activeRightTab; },
   get generateTandaBtn() { return generateTandaBtn; },
   get getDesignerGenerationTarget() { return getDesignerGenerationTarget; },
   get t() { return t; },
@@ -5302,7 +5281,7 @@ const cortinaPickerController = createCortinaPickerController({
   },
   anySetId: CORTINA_ANY_ID,
   readers: {
-    getAppMode: () => appMode,
+    getAppMode: () => rendererUiStore.getState().appMode,
     getConfiguredSet: getCortinaSet,
     getSets: () => cortinaSets,
     loadTracks: loadCortinaTracks,
@@ -5429,7 +5408,7 @@ const ensureTandaDraft = (tanda: TandaDraft, origin?: TandaDraft["origin"]) => {
 const isPlaylistIndexLocked = (index: number) => {
   return isPlaylistIndexLockedDuringLive(
     {
-      liveMode: appMode === "live",
+      liveMode: rendererUiStore.getState().appMode === "live",
       playbackStatus: playlistPlayback.status,
       playedThroughIndex: playlistPlayback.playedThroughIndex,
       currentIndex: playlistPlayback.currentIndex,
@@ -5441,7 +5420,7 @@ const isPlaylistIndexLocked = (index: number) => {
 const isPlaylistTandaSlotLocked = (playlistIndex: number, slotIndex: number) =>
   isPlaylistTandaSlotLockedDuringLive(
     {
-      liveMode: appMode === "live",
+      liveMode: rendererUiStore.getState().appMode === "live",
       playbackStatus: playlistPlayback.status,
       playedThroughIndex: playlistPlayback.playedThroughIndex,
       currentIndex: playlistPlayback.currentIndex,
@@ -5463,7 +5442,7 @@ const isCortinaIndexEditable = (index: number | null) => {
   if (index === null) {
     return true;
   }
-  if (appMode !== "live") {
+  if (rendererUiStore.getState().appMode !== "live") {
     return true;
   }
   if (playlistPlayback.status !== "playing") {
@@ -5473,7 +5452,7 @@ const isCortinaIndexEditable = (index: number | null) => {
 };
 
 const isTandaLocked = (tandaId: string) => {
-  if (appMode !== "live") {
+  if (rendererUiStore.getState().appMode !== "live") {
     return false;
   }
   return playlistItems.some(
@@ -5739,7 +5718,7 @@ const addTrackToActiveTanda = async (requestedTrack: TrackRow) => {
   if (!track) return true;
   const hostedPlaylistIndex = shouldRouteTToOpenPlaylistTanda({
     editorHostTab: tandaEditorHostTab,
-    activeRightTab,
+    activeRightTab: rendererUiStore.getState().activeRightTab,
     openTandaIndex: playlistOpenTandaIndex,
     playlistLength: playlistItems.length,
     openItemKind:
@@ -5908,7 +5887,7 @@ const resolveTrackById = (trackId: string) => {
   );
   return (
     trackCache.get(trackId) ??
-    searchState.items.find((item) => item.id === trackId) ??
+    rendererUiStore.getState().search.items.find((item) => item.id === trackId) ??
     clipboardTracks.find((item) => item.id === trackId) ??
     playlistTrack?.track ??
     null
@@ -6133,6 +6112,13 @@ const saveClipboardCollections = () => {
   );
 };
 
+const commitClipboardCollections = (collections: ClipboardCollection[]) => {
+  clipboardCollections = collections;
+  saveClipboardCollections();
+  renderClipboardCollections();
+  void renderClipboard();
+};
+
 const loadClipboardCollections = () => {
   const raw = localStorage.getItem(CLIPBOARD_COLLECTIONS_KEY);
   clipboardCollections = [];
@@ -6307,24 +6293,13 @@ const orchestraRegistryController = createOrchestraRegistryController({
   storageKey: ORCHESTRA_REGISTRY_KEY,
   list: orchestraListEl,
   t,
-  getRegistry: () => orchestraRegistry,
-  setRegistry: (registry) => {
-    orchestraRegistry = registry;
-  },
-  getFilter: () => orchestraFilterText,
+  filterInput: orchestraFilterInput,
   onSave: () => {
-    orchestraAliasIndex = buildOrchestraAliasIndex(orchestraRegistry);
     invalidateSmartCollectionsCache();
     void renderClipboard();
   },
 });
 
-const saveOrchestraRegistry = () => orchestraRegistryController.save();
-const loadOrchestraRegistry = () => {
-  orchestraRegistryController.load();
-  orchestraAliasIndex = buildOrchestraAliasIndex(orchestraRegistry);
-};
-const renderOrchestraRegistry = () => orchestraRegistryController.render();
 const getSettingsDiagnosticsController = () => {
   if (settingsDiagnosticsController) {
     return settingsDiagnosticsController;
@@ -6540,8 +6515,8 @@ const getSearchParams = () => {
 const updateSearchSortDefaults = () => {
   const query = searchInput?.value?.trim() ?? "";
   setSearchState({
-    ...searchState,
-    ...applySearchSortDefaults(query, searchState),
+    ...rendererUiStore.getState().search,
+    ...applySearchSortDefaults(query, rendererUiStore.getState().search),
   });
   updateSortButtons();
 };
@@ -6583,15 +6558,15 @@ const updateJumpIndex = async (
   if (!window.tanda) {
     return;
   }
-  if (searchState.sortBy === "score") {
+  if (rendererUiStore.getState().search.sortBy === "score") {
     renderJumpIndex([]);
     return;
   }
   const params = paramsOverride ?? getSearchParams();
   const available = await window.tanda.searchJumpIndex({
     ...params,
-    sortBy: searchState.sortBy,
-    sortDir: searchState.sortDir,
+    sortBy: rendererUiStore.getState().search.sortBy,
+    sortDir: rendererUiStore.getState().search.sortDir,
   });
   renderJumpIndex(available);
 };
@@ -6599,10 +6574,10 @@ const updateJumpIndex = async (
 function updateSortButtons() {
   searchSortButtons.forEach((button) => {
     const sort = button.dataset.sort;
-    const isActive = sort === searchState.sortBy;
+    const isActive = sort === rendererUiStore.getState().search.sortBy;
     button.classList.toggle("active", isActive);
     if (isActive) {
-      button.dataset.dir = searchState.sortDir === "asc" ? "ASC" : "DESC";
+      button.dataset.dir = rendererUiStore.getState().search.sortDir === "asc" ? "ASC" : "DESC";
     } else {
       button.dataset.dir = "";
     }
@@ -6654,15 +6629,7 @@ const { handleDropToTanda, handleDropToPlaylist, handleDropToClipboard } = creat
   get addTrackToTanda() { return addTrackToTanda; },
 });
 
-let searchTimer: number | undefined;
-const scheduleSearch = () => {
-  if (searchTimer) {
-    window.clearTimeout(searchTimer);
-  }
-  searchTimer = window.setTimeout(() => {
-    refreshSearch();
-  }, 200);
-};
+const scheduleSearch = () => searchRequests.scheduleInput(refreshSearch);
 
 const getTrackDataFromRow = (row: HTMLElement) => {
   const trackId = row.dataset.trackId;
@@ -6676,6 +6643,8 @@ const getTrackDataFromRow = (row: HTMLElement) => {
   }
   return { trackId, filePath, gainDb };
 };
+
+let settingsDiagnosticsRefresh: Promise<void> | undefined;
 
 const setSettingsOpen = async (open: boolean) => {
   if (!open) {
@@ -6693,14 +6662,22 @@ const setSettingsOpen = async (open: boolean) => {
   }
   const wasOpen = settingsPanel.classList.contains("open");
   if (open && !wasOpen) {
-    libraryWorkflowExpandedStep = null;
-    libraryWorkflowExpandedStepTouched = false;
-    libraryWorkflowInitialExpansionApplied = false;
+    resetLibraryWorkflowExpansion();
   }
   settingsPanel.classList.toggle("open", open);
   settingsPanel.setAttribute("aria-hidden", open ? "false" : "true");
   if (open) {
     renderLibraryWorkflow();
+    if (!wasOpen && !settingsDiagnosticsRefresh) {
+      settingsDiagnosticsRefresh = hydrateSettingsDiagnostics({
+        renderDiagnosticsPaths,
+        renderFfmpegToolsDir,
+        renderPlaybackDiagnosticsLog,
+        renderDiagnosticsDataReadiness,
+      }).finally(() => {
+        settingsDiagnosticsRefresh = undefined;
+      });
+    }
   }
 };
 
@@ -6708,24 +6685,27 @@ const updateSearchTabVisibility = () => {
   if (searchTrackHeader) {
     searchTrackHeader.classList.toggle(
       "hidden",
-      activeSearchTab !== "search-tracks",
+      rendererUiStore.getState().activeSearchTab !== "search-tracks",
     );
   }
   if (searchTandaHeader) {
     searchTandaHeader.classList.toggle(
       "hidden",
-      activeSearchTab !== "search-tandas",
+      rendererUiStore.getState().activeSearchTab !== "search-tandas",
     );
   }
   if (searchJumpIndex) {
     searchJumpIndex.classList.toggle(
       "hidden",
-      activeSearchTab !== "search-tracks",
+      rendererUiStore.getState().activeSearchTab !== "search-tracks",
     );
   }
 };
 
 const {
+  resetLibraryWorkflowExpansion,
+  toggleLibraryWorkflowStep,
+  expandLibraryWorkflowStep,
   renderLibraryWorkflow,
   blockPlaybackForLibraryMaintenance,
   updateLegacyImport,
@@ -6736,8 +6716,6 @@ const {
   scrollLibraryWorkflowToTop,
   loadLegacyStylesForDisplay,
 } = createLibrarySetupController({
-  get libraryWorkflowPanelsMounted() { return libraryWorkflowPanelsMounted; },
-  set libraryWorkflowPanelsMounted(value) { libraryWorkflowPanelsMounted = value; },
   get libraryWorkflowPanels() { return libraryWorkflowPanels; },
   get libraryRootsSection() { return libraryRootsSection; },
   get styleFamiliesSection() { return styleFamiliesSection; },
@@ -6767,17 +6745,13 @@ const {
   set libraryWorkflowLegacyStylesReviewed(value) { libraryWorkflowLegacyStylesReviewed = value; },
   get libraryWorkflowReadiness() { return libraryWorkflowReadiness; },
   set libraryWorkflowReadiness(value) { libraryWorkflowReadiness = value; },
-  get libraryWorkflowExpandedStep() { return libraryWorkflowExpandedStep; },
-  set libraryWorkflowExpandedStep(value) { libraryWorkflowExpandedStep = value; },
-  get libraryWorkflowInitialExpansionApplied() { return libraryWorkflowInitialExpansionApplied; },
-  set libraryWorkflowInitialExpansionApplied(value) { libraryWorkflowInitialExpansionApplied = value; },
   get libraryWorkflowStepToggles() { return libraryWorkflowStepToggles; },
   get libraryWorkflowEmptyDetail() { return libraryWorkflowEmptyDetail; },
   get legacyStyleReviewDoneButton() { return legacyStyleReviewDoneButton; },
   get settingsContent() { return settingsContent; },
   get libraryWorkflowShell() { return libraryWorkflowShell; },
   get setStatus() { return setStatus; },
-  get appMode() { return appMode; },
+  get appMode() { return rendererUiStore.getState().appMode; },
   get isMainPlaybackActive() { return isMainPlaybackActive; },
   get hasMainPlaybackRequest() { return hasMainPlaybackRequest; },
   get playlistPlayback() { return playlistPlayback; },
@@ -6849,7 +6823,7 @@ const initDuplicateFocusInteractions = () => {
 const initializeBpm = (api: NonNullable<typeof window.tanda>) => {
   bpmController = createBpmController({
     api, t, confirm: showConfirmModal,
-    permitted: () => appMode !== "live" && !isMainPlaybackActive(),
+    permitted: () => rendererUiStore.getState().appMode !== "live" && !isMainPlaybackActive(),
     error: setStatus,
     styleBaselineChanged: (style) => {
       trackEditorDraft.syncStyleBaseline(style);
@@ -6899,7 +6873,7 @@ const { init } = createRendererStartup({
     elements: rendererElements,
     trackEditorDraft,
     getBpmController: () => bpmController,
-    getMode: () => appMode,
+    getMode: () => rendererUiStore.getState().appMode,
     t,
     setStatus,
     searchByStyle: (style, query) => {
@@ -6939,6 +6913,8 @@ const { init } = createRendererStartup({
   get libraryWorkflowReadiness() { return libraryWorkflowReadiness; },
   set libraryWorkflowReadiness(value) { libraryWorkflowReadiness = value; },
   get renderLibraryWorkflow() { return renderLibraryWorkflow; },
+  toggleLibraryWorkflowStep,
+  expandLibraryWorkflowStep,
   get loadStyles() { return loadStyles; },
   get loadCortinaSets() { return loadCortinaSets; },
   get refreshNewCollectionTracks() { return refreshNewCollectionTracks; },
@@ -6956,7 +6932,8 @@ const { init } = createRendererStartup({
   get clipboardTandas() { return clipboardTandas; },
   set clipboardTandas(value) { clipboardTandas = value; },
   get playlistItems() { return playlistItems; },
-  set playlistItems(value) { playlistItems = value; },
+  resetPlaylistForLibraryChange,
+  stagePlaylistSlot: (index, item) => { playlistItems[index] = item; },
   get playlistPlayback() { return playlistPlayback; },
   get cortinaDisplayPhase() { return cortinaDisplayPhase; },
   set cortinaDisplayPhase(value) { cortinaDisplayPhase = value; },
@@ -7057,10 +7034,10 @@ const { init } = createRendererStartup({
   get syncDynamicsRuntimeForActivePlayback() { return syncDynamicsRuntimeForActivePlayback; },
   get normalizeTandaSearchSizeInput() { return normalizeTandaSearchSizeInput; },
   get getLanguage() { return getLanguage; },
-  get appMode() { return appMode; },
+  get appMode() { return rendererUiStore.getState().appMode; },
   get applyTranslations() { return applyTranslations; },
   get clipboardCollections() { return clipboardCollections; },
-  set clipboardCollections(value) { clipboardCollections = value; },
+  commitClipboardCollections,
   get ensureDefaultCollection() { return ensureDefaultCollection; },
   get ensureNewCollection() { return ensureNewCollection; },
   get ensureTopCollection() { return ensureTopCollection; },
@@ -7068,7 +7045,6 @@ const { init } = createRendererStartup({
   get ensureAvailableCollection() { return ensureAvailableCollection; },
   get saveClipboardCollections() { return saveClipboardCollections; },
   get renderClipboardCollections() { return renderClipboardCollections; },
-  get renderOrchestraRegistry() { return renderOrchestraRegistry; },
   get ensureDefaultStyles() { return ensureDefaultStyles; },
   get blockPlaybackForLibraryMaintenance() { return blockPlaybackForLibraryMaintenance; },
   get setAppModeState() { return setAppModeState; },
@@ -7080,12 +7056,8 @@ const { init } = createRendererStartup({
   get updatePlaylistControls() { return updatePlaylistControls; },
   get verifyOutputSelection() { return verifyOutputSelection; },
   get ensureAudioOutputs() { return ensureAudioOutputs; },
-  get orchestraRegistry() { return orchestraRegistry; },
-  set orchestraRegistry(value) { orchestraRegistry = value; },
+  orchestraRegistry: orchestraRegistryController,
   get showConfirmModal() { return showConfirmModal; },
-  get saveOrchestraRegistry() { return saveOrchestraRegistry; },
-  get orchestraFilterText() { return orchestraFilterText; },
-  set orchestraFilterText(value) { orchestraFilterText = value; },
   get styleFamilies() { return styleFamilies; },
   get setStyleFamilies() { return setStyleFamilies; },
   get recomputePlaylistMismatches() { return recomputePlaylistMismatches; },
@@ -7200,7 +7172,7 @@ const { init } = createRendererStartup({
   get getSequenceLabel() { return getSequenceLabel; },
   get getTandaSequenceLabel() { return getTandaSequenceLabel; },
   get searchSortButtons() { return searchSortButtons; },
-  get searchState() { return searchState; },
+  get searchState() { return rendererUiStore.getState().search; },
   get allowAppClose() { return allowAppClose; },
   set allowAppClose(value) { allowAppClose = value; },
   get getVolatileUnsavedTandaSummary() { return getVolatileUnsavedTandaSummary; },
@@ -7216,7 +7188,6 @@ const { init } = createRendererStartup({
   get showAlert() { return showAlert; },
   get formatAlertErrorMessage() { return formatAlertErrorMessage; },
   get loadPlayCounts() { return loadPlayCounts; },
-  get loadOrchestraRegistry() { return loadOrchestraRegistry; },
   get loadClipboardCollections() { return loadClipboardCollections; },
   get invalidateSmartCollectionsCache() { return invalidateSmartCollectionsCache; },
   get showClipboardClearModal() { return showClipboardClearModal; },
@@ -7225,9 +7196,9 @@ const { init } = createRendererStartup({
   set includedClipboardCollectionIds(value) { includedClipboardCollectionIds = value; },
   get setRatingFilter() { return setRatingFilter; },
   get ratingFilter() { return ratingFilter; },
-  get clipboardFilterText() { return clipboardFilterText; },
+  get clipboardFilterText() { return rendererUiStore.getState().clipboardFilterText; },
   get setClipboardFilterTextState() { return setClipboardFilterTextState; },
-  get playlistFilterText() { return playlistFilterText; },
+  get playlistFilterText() { return rendererUiStore.getState().playlistFilterText; },
   get playlistFilterOrchestra() { return playlistFilterOrchestra; },
   set playlistFilterOrchestra(value) { playlistFilterOrchestra = value; },
   get playlistFilterTandaIds() { return playlistFilterTandaIds; },
@@ -7235,7 +7206,7 @@ const { init } = createRendererStartup({
   get setPlaylistFilterTextState() { return setPlaylistFilterTextState; },
   get schedulePlaylistFilterAutoClear() { return schedulePlaylistFilterAutoClear; },
   get clearPlaylistFilterTimer() { return clearPlaylistFilterTimer; },
-  get activeRightTab() { return activeRightTab; },
+  get activeRightTab() { return rendererUiStore.getState().activeRightTab; },
   get clearTandaDesignerDrafts() { return clearTandaDesignerDrafts; },
   get showPlaylistClearModal() { return showPlaylistClearModal; },
   get clearAndAutofillPlaylist() { return clearAndAutofillPlaylist; },
@@ -7288,10 +7259,6 @@ const { init } = createRendererStartup({
   set libraryWorkflowLegacyImported(value) { libraryWorkflowLegacyImported = value; },
   get verifyLegacyReadiness() { return verifyLegacyReadiness; },
   get libraryWorkflowStepToggles() { return libraryWorkflowStepToggles; },
-  get libraryWorkflowExpandedStepTouched() { return libraryWorkflowExpandedStepTouched; },
-  set libraryWorkflowExpandedStepTouched(value) { libraryWorkflowExpandedStepTouched = value; },
-  get libraryWorkflowExpandedStep() { return libraryWorkflowExpandedStep; },
-  set libraryWorkflowExpandedStep(value) { libraryWorkflowExpandedStep = value; },
   get libraryWorkflowStepMarkers() { return libraryWorkflowStepMarkers; },
   get libraryRootsDoneButton() { return libraryRootsDoneButton; },
   get legacyStyleReviewDoneButton() { return legacyStyleReviewDoneButton; },
@@ -7386,8 +7353,7 @@ const statisticsController = createStatisticsController({
   formatTime,
   searchDiversityModal,
   resolveCanonicalArtistName,
-  get orchestraRegistry() { return orchestraRegistry; },
-  set orchestraRegistry(value) { orchestraRegistry = value; },
+  getOrchestraCanonicalNames: orchestraRegistryController.getCanonicalNames,
   searchDiversityOrchestraEl,
   runSearchQuery,
   setSettingsOpen,
@@ -7399,7 +7365,6 @@ const statisticsController = createStatisticsController({
   searchDiversitySummaryEl,
   playlistStatsModal,
   get playlistItems() { return playlistItems; },
-  set playlistItems(value) { playlistItems = value; },
   resolveTandaDraft,
   resolvePlaylistTracks,
   getEffectiveTrackDurationMs,
@@ -7457,7 +7422,7 @@ const styleSettingsController = createStyleSettingsController({
   styleFamilyBaseInput,
   styleFamilyVariantsInput,
   renameFamily: async (family, base, code) => {
-    if (!window.tanda || appMode === "live" || playlistPlayback.status !== "idle" ||
+    if (!window.tanda || rendererUiStore.getState().appMode === "live" || playlistPlayback.status !== "idle" ||
       isMainPlaybackActive() || hasMainPlaybackRequest() ||
       !base || !/^[A-Z]{1,3}$/.test(code) || !styleFamilies.includes(family) ||
       styleFamilies.some((other) => other !== family &&

@@ -1,9 +1,9 @@
-import { evaluateDataReadiness } from "../../shared/data-readiness.js";
+import { evaluateDataReadiness } from "../../../shared/data-readiness.js";
 import type {
   AppApi,
   CompressionReadinessIssue,
   SuspiciousTrackLength,
-} from "../../shared/types.js";
+} from "../../../shared/types.js";
 
 export type DiagnosticsControllerDeps = {
   isCompressionEnabled: () => boolean;
@@ -363,7 +363,7 @@ export const createSettingsDiagnosticsController = (deps: DiagnosticsControllerD
 };
 
 interface DiagnosticsActions {
-  elements: Pick<ReturnType<typeof import("../modules/renderer-elements.js").queryRendererElements>,
+  elements: Pick<ReturnType<typeof import("../../modules/renderer-elements.js").queryRendererElements>,
     "diagnosticsWaveformBtn" | "diagnosticsWaveformResult" | "diagnosticsPlaybackLogBtn"
     | "diagnosticsFfmpegToolsPickBtn" | "diagnosticsFfmpegToolsClearBtn"
     | "diagnosticsFfmpegToolsResult" | "diagnosticsClearLogsBtn" | "diagnosticsOutputProbeBtn">;

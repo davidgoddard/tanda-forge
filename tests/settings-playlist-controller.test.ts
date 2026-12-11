@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { createSettingsPlaylistController } from "../app/src/renderer/controllers/settings-playlist-controller";
+import { createSettingsPlaylistController } from "../app/src/renderer/controllers/settings/settings-playlist-controller";
 
 class FakeInput extends EventTarget {
   value = "";

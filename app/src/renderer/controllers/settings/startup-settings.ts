@@ -1,14 +1,12 @@
-import { CLIPBOARD_STYLE_REVIEW_ID } from "../controllers/clipboard-collections-controller.js";
-import { ORCHESTRA_SEED_DATA } from "../../shared/orchestra-seed.js";
-import { convertSeedToRegistry,normalizeRegistryEntry } from "../../shared/orchestra-registry.js";
-import { getCortinaRowIndices } from "../../shared/cortina-plan.js";
-import { createSettingsCatalogController } from "../controllers/settings-catalog-controller.js";
-import { createSettingsGeneralController } from "../controllers/settings-general-controller.js";
-import { createSettingsPlaylistController } from "../controllers/settings-playlist-controller.js";
-import { createSettingsSearchAudioController } from "../controllers/settings-search-audio-controller.js";
-import { resetPlaylistLastTandaState,resetPlaylistToggleState } from "../modules/playlist-view.js";
-import { resolveOutputModeValue } from "../modules/settings-view.js";
-import type { RendererStartupDependencies } from "./startup-dependencies.js";
+import { CLIPBOARD_STYLE_REVIEW_ID } from "../clipboard-collections-controller.js";
+import { getCortinaRowIndices } from "../../../shared/cortina-plan.js";
+import { createSettingsCatalogController } from "./settings-catalog-controller.js";
+import { createSettingsGeneralController } from "./settings-general-controller.js";
+import { createSettingsPlaylistController } from "./settings-playlist-controller.js";
+import { createSettingsSearchAudioController } from "./settings-search-audio-controller.js";
+import { resetPlaylistLastTandaState,resetPlaylistToggleState } from "../../modules/playlist-view.js";
+import { resolveOutputModeValue } from "../../modules/settings-view.js";
+import type { RendererStartupDependencies } from "../startup-dependencies.js";
 
 export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
   | "elements"
@@ -107,7 +105,6 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
   | "ensureAvailableCollection"
   | "saveClipboardCollections"
   | "renderClipboardCollections"
-  | "renderOrchestraRegistry"
   | "renderDiagnosticsPaths"
   | "ensureDefaultStyles"
   | "loadStyles"
@@ -127,8 +124,6 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
   | "ensureAudioOutputs"
   | "orchestraRegistry"
   | "showConfirmModal"
-  | "saveOrchestraRegistry"
-  | "orchestraFilterText"
   | "styleFamilies"
   | "setStyleFamilies"
   | "recomputePlaylistMismatches"
@@ -343,7 +338,7 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
         deps.ensureAvailableCollection();
         deps.saveClipboardCollections();
         deps.renderClipboardCollections();
-        deps.renderOrchestraRegistry();
+        deps.orchestraRegistry.render();
         await deps.renderDiagnosticsPaths();
         await deps.ensureDefaultStyles("language");
         await deps.loadStyles();
@@ -391,43 +386,23 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
       styleFamilyVariantsInput: deps.elements.styleFamilyVariantsInput,
     },
     actions: {
-      addOrchestraEntry: () => {
-        deps.orchestraRegistry.push(
-          normalizeRegistryEntry({
-            canonical: "",
-            aliases: [],
-            related: [],
-          }),
-        );
-        deps.renderOrchestraRegistry();
-      },
+      addOrchestraEntry: deps.orchestraRegistry.add,
       resetOrchestraRegistry: async () => {
         const confirmed = await deps.showConfirmModal(deps.t("confirmOrchestraRegistryReset"));
         if (!confirmed) {
           return;
         }
-        deps.orchestraRegistry = convertSeedToRegistry(ORCHESTRA_SEED_DATA);
-        deps.saveOrchestraRegistry();
-        deps.renderOrchestraRegistry();
+        deps.orchestraRegistry.reset();
         deps.setStatus(deps.t("statusOrchestraRegistryReset"));
       },
       saveOrchestraRegistry: () => {
-        const hasInvalid = deps.orchestraRegistry.some((entry) => !entry.canonical.trim());
-        if (hasInvalid) {
+        if (!deps.orchestraRegistry.saveDraft()) {
           deps.setStatus(deps.t("statusOrchestraRegistryInvalid"));
           return;
         }
-        deps.orchestraRegistry = deps.orchestraRegistry.map((entry) =>
-          normalizeRegistryEntry(entry),
-        );
-        deps.saveOrchestraRegistry();
-        deps.renderOrchestraRegistry();
         deps.setStatus(deps.t("statusOrchestraRegistrySaved"));
       },
-      setOrchestraFilter: (value) => {
-        deps.orchestraFilterText = value;
-        deps.renderOrchestraRegistry();
-      },
+      setOrchestraFilter: deps.orchestraRegistry.setFilter,
       addStyleFamily: async () => {
         const code = deps.elements.styleFamilyCodeInput?.value?.trim().toUpperCase() ?? "";
         const base = deps.elements.styleFamilyBaseInput?.value?.trim() ?? "";

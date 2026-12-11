@@ -42,7 +42,6 @@ import type { LibraryRoot } from "./library/scan";
 import {
   ANALYSIS_PIPELINE_VERSION,
   hasUsableCompressedRender,
-  hasUsableWaveformPng,
   getCustomFfmpegToolsDir,
   getResolvedFfmpegInfo,
   getResolvedFfmpegPath,
@@ -51,9 +50,9 @@ import {
   readAudioCodec,
   renderCompressedAudio,
   renderPlayableAudio,
-  renderWaveformPng,
   setCustomFfmpegToolsDir,
 } from "./library/analysis";
+import { createWaveformCache } from "./library/waveform-cache";
 import { buildCompressedCacheKey, buildCompressedCachePath } from "./library/compression-cache";
 import { buildPlayableCacheKey, buildPlayableCachePath } from "./library/playable-cache";
 import {
@@ -214,6 +213,7 @@ const audioExtensions = new Set([
   ".aiff",
 ]);
 const compressedRenderInFlight = new Map<string, Promise<string>>();
+const waveformCache = createWaveformCache();
 const playableRenderInFlight = new Map<string, Promise<string>>();
 const MAX_CONCURRENT_COMPRESSED_RENDERS = 1;
 let activeCompressedRenderCount = 0;
@@ -279,7 +279,7 @@ const runWithCompressedRenderSlot = async <T>(task: () => Promise<T>) => {
   }
 };
 
-const toDataUrl = (filePath: string) => {
+const toDataUrl = async (filePath: string) => {
   const ext = path.extname(filePath).toLowerCase();
   const mime =
     ext === ".png"
@@ -291,8 +291,7 @@ const toDataUrl = (filePath: string) => {
           : ext === ".bmp"
             ? "image/bmp"
             : "image/jpeg";
-  const data = fs.readFileSync(filePath);
-  return `data:${mime};base64,${data.toString("base64")}`;
+  return `data:${mime};base64,${await fs.promises.readFile(filePath, "base64")}`;
 };
 
 const walkImageFiles = async (rootPath: string): Promise<string[]> => {
@@ -546,21 +545,21 @@ const startSystemBackupExport = async (exportRoot: string) => {
   return { ok: true as const };
 };
 
-const detectCortinaSetsFromRoot = (rootPath: string) => {
+const detectCortinaSetsFromRoot = async (rootPath: string) => {
   const sets = new Set<string>();
-  if (!rootPath || !fs.existsSync(rootPath)) {
+  if (!rootPath) {
     return sets;
   }
   let rootHasAudio = false;
   let entries: fs.Dirent[] = [];
   try {
-    entries = fs.readdirSync(rootPath, { withFileTypes: true });
+    entries = await fs.promises.readdir(rootPath, { withFileTypes: true });
   } catch {
     return sets;
   }
-  entries.forEach((entry) => {
+  for (const entry of entries) {
     if (entry.name.startsWith(".")) {
-      return;
+      continue;
     }
     const fullPath = path.join(rootPath, entry.name);
     if (entry.isFile()) {
@@ -568,14 +567,14 @@ const detectCortinaSetsFromRoot = (rootPath: string) => {
       if (audioExtensions.has(ext)) {
         rootHasAudio = true;
       }
-      return;
+      continue;
     }
     if (!entry.isDirectory()) {
-      return;
+      continue;
     }
     let hasAudioInDir = false;
     try {
-      const nested = fs.readdirSync(fullPath, { withFileTypes: true });
+      const nested = await fs.promises.readdir(fullPath, { withFileTypes: true });
       hasAudioInDir = nested.some((nestedEntry) => {
         if (!nestedEntry.isFile()) {
           return false;
@@ -589,7 +588,7 @@ const detectCortinaSetsFromRoot = (rootPath: string) => {
     if (hasAudioInDir) {
       sets.add(entry.name);
     }
-  });
+  }
   if (rootHasAudio) {
     sets.add(DEFAULT_CORTINA_SET_ID);
   }
@@ -1363,10 +1362,10 @@ const registerIpc = () => {
     const roots = db
       .prepare("select id, kind, path, label from library_roots order by label")
       .all() as { id: string; kind: string; path: string; label: string }[];
-    return roots.map((root) => ({
+    return Promise.all(roots.map(async (root) => ({
       ...root,
-      available: fs.existsSync(root.path),
-    }));
+      available: await fs.promises.access(root.path).then(() => true, () => false),
+    })));
   });
 
   ipc.handle("library:relocateMusicRoots", async (
@@ -2071,9 +2070,9 @@ const registerIpc = () => {
       const roots = db
         .prepare("select path from library_roots where kind = 'cortina'")
         .all() as { path: string }[];
-      roots.forEach((root) => {
-        detectCortinaSetsFromRoot(root.path).forEach((setName) => sets.add(setName));
-      });
+      for (const root of roots) {
+        for (const setName of await detectCortinaSetsFromRoot(root.path)) sets.add(setName);
+      }
     }
     if (rows.length > 0 && sets.size === 0) {
       sets.add(DEFAULT_CORTINA_SET_ID);
@@ -2487,13 +2486,7 @@ const registerIpc = () => {
     const { waveformsDir: waveDir } = getDataPaths();
     const wavePath = path.join(waveDir, `${trackId}.png`);
     try {
-      fs.mkdirSync(waveDir, { recursive: true });
-      if (!hasUsableWaveformPng(wavePath)) {
-        fs.rmSync(wavePath, { force: true });
-        await renderWaveformPng(row.full_path, wavePath);
-      }
-      const data = fs.readFileSync(wavePath);
-      return `data:image/png;base64,${data.toString("base64")}`;
+      return await waveformCache.read(row.full_path, wavePath);
     } catch {
       return null;
     }
@@ -2510,9 +2503,7 @@ const registerIpc = () => {
     const { waveformsDir: waveDir } = getDataPaths();
     const wavePath = path.join(waveDir, `${trackId}.png`);
     try {
-      fs.mkdirSync(waveDir, { recursive: true });
-      fs.rmSync(wavePath, { force: true });
-      await renderWaveformPng(row.full_path, wavePath);
+      await waveformCache.generate(row.full_path, wavePath);
       return { ok: true, path: wavePath };
     } catch (error) {
       return {
@@ -2811,18 +2802,23 @@ const registerIpc = () => {
     return { ok: true, ...measured };
   });
 
-  ipc.handle("backgrounds:list", async (_event, group = "images") =>
-    (await listDisplayImageFiles(group, true)).map(toDataUrl));
+  ipc.handle("backgrounds:list", async (_event, group = "images") => {
+    const urls: string[] = [];
+    for (const file of await listDisplayImageFiles(group, true)) urls.push(await toDataUrl(file));
+    return urls;
+  });
 
   ipc.handle("display:backgrounds", async (event, group: unknown) => {
     if (event.sender !== displayWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
         (group !== "images" && group !== "cortina_images")) throw new Error("Invalid display background request");
     const files = await listDisplayImageFiles(group, true);
-    return files.map((file) => {
+    const backgrounds: Array<{ id: string; url: string }> = [];
+    for (const file of files) {
       const id = createHash("sha256").update(group).update("\0").update(file).digest("hex");
       displayBackgroundFiles.set(id, { path: file, group });
-      return { id, url: toDataUrl(file) };
-    });
+      backgrounds.push({ id, url: await toDataUrl(file) });
+    }
+    return backgrounds;
   });
 
   ipc.handle("display:background-selected", async (event, id: unknown, upcoming: unknown) => {

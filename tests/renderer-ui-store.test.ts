@@ -3,7 +3,7 @@ import {
   createRendererUiStore,
   reduceRendererUiState,
   type RendererUiState,
-} from "../app/src/shared/state/renderer-ui-store";
+} from "../app/src/renderer/state/renderer-ui-store";
 
 const initialState: RendererUiState = {
   appMode: "prep",

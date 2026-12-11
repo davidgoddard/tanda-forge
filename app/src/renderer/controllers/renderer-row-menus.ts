@@ -13,7 +13,8 @@ interface RendererRowMenusDependencies {
   readonly loadStyles: () => Promise<void>;
   readonly refreshSearch: () => Promise<void>;
   readonly renderClipboard: () => Promise<void>;
-  clipboardCollections: ClipboardCollection[];
+  readonly clipboardCollections: ClipboardCollection[];
+  readonly commitClipboardCollections: (collections: ClipboardCollection[]) => void;
   readonly isPinnedCollectionId: (id: string) => boolean;
   readonly getActiveCollection: () => ClipboardCollection;
   readonly isReadOnlyCollectionId: (id: string) => boolean;
@@ -228,7 +229,7 @@ export const createRendererRowMenus = (deps: RendererRowMenusDependencies) => {
       deps.renderClipboard();
       return;
     }
-    deps.clipboardCollections = moveTrackToCollection(
+    const collections = moveTrackToCollection(
       deps.clipboardCollections,
       trackId,
       targetCollectionId,
@@ -240,9 +241,7 @@ export const createRendererRowMenus = (deps: RendererRowMenusDependencies) => {
     );
     deps.selectedClipboardTrackId = trackId;
     deps.selectedClipboardTandaId = null;
-    deps.saveClipboardCollections();
-    deps.renderClipboardCollections();
-    deps.renderClipboard();
+    deps.commitClipboardCollections(collections);
   };
 
   const moveTandaBetweenClipboardCollections = (
@@ -263,7 +262,7 @@ export const createRendererRowMenus = (deps: RendererRowMenusDependencies) => {
       deps.renderClipboard();
       return;
     }
-    deps.clipboardCollections = moveTandaToCollection(
+    const collections = moveTandaToCollection(
       deps.clipboardCollections,
       tandaId,
       targetCollectionId,
@@ -275,9 +274,7 @@ export const createRendererRowMenus = (deps: RendererRowMenusDependencies) => {
     );
     deps.selectedClipboardTandaId = tandaId;
     deps.selectedClipboardTrackId = null;
-    deps.saveClipboardCollections();
-    deps.renderClipboardCollections();
-    deps.renderClipboard();
+    deps.commitClipboardCollections(collections);
   };
 
   const openTrackMoveTargetMenu = (

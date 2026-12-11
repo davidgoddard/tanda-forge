@@ -38,24 +38,32 @@ const makeMockDb = (tracks: MockTrack[]) => {
 describe("search candidate source filtering", () => {
   it("ranks lightweight rows and hydrates only page IDs in ranked order", () => {
     const candidates = [
-      { id: "a", title: "A", album: "Tango" },
-      { id: "b", title: "B", album: "Tango" },
-      { id: "c", title: "C", album: "Tango" },
+      { id: "a", title: "A", album: "tángo" },
+      { id: "b", title: "B", album: "\u00a0TÁNGO\t" },
+      { id: "c", title: "C", album: "Tángo" },
+      { id: "d", title: "D", album: "Tango" },
     ];
     const reads: Array<{ sql: string; params: unknown[] }> = [];
+    let albumKey: (album: string) => string;
     const db = {
+      function: (_name: string, _options: unknown, normalize: typeof albumKey) => {
+        albumKey = normalize;
+      },
       prepare: (sql: string) => ({
         pluck: () => ({ get: () => 1 }),
         all: (...params: unknown[]) => {
           reads.push({ sql, params });
-          if (!sql.includes("t.analysis_json")) return candidates;
+          if (!sql.includes("t.analysis_json")) {
+            expect(sql).toContain("search_album_key(t.album) = ?");
+            return candidates.filter(({ album }) => albumKey(album) === params[0]);
+          }
           const ids = JSON.parse(String(params[0])) as string[];
           return candidates.filter(({ id }) => ids.includes(id)).reverse()
             .map((row) => ({ ...row, analysis_json: "{}" }));
         },
       }),
     } as unknown as Parameters<typeof fuzzySearchTracks>[0];
-    const filters = { query: 'album:"Tango"', styles: [], minScore: 0.19, bpmRange: 5 };
+    const filters = { query: 'album:"Tángo"', styles: [], minScore: 0.19, bpmRange: 5 };
 
     const result = fuzzySearchTracks(db, filters, 2, 1, "title", "asc");
     expect(result.total).toBe(3);
@@ -64,6 +72,7 @@ describe("search candidate source filtering", () => {
     expect(reads).toHaveLength(2);
     expect(reads[0].sql).not.toContain("t.analysis_json");
     expect(reads[0].sql).not.toContain("t.full_path");
+    expect(reads[0].params).toEqual(["tángo"]);
     expect(reads[1].params).toEqual(['["b","c"]']);
     expect(countFuzzyTracks(db, filters, "title", "asc")).toBe(3);
     expect(fuzzySearchTracks(db, filters, 2, 3, "title", "asc").page).toEqual([]);

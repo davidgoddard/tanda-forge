@@ -574,7 +574,7 @@ export const renderWaveformPng = async (
   ];
 
   try {
-    fs.rmSync(tempOutputPath, { force: true });
+    await fs.promises.rm(tempOutputPath, { force: true });
   } catch {
     // Ignore stale temp cleanup failures before render.
   }
@@ -594,7 +594,7 @@ export const renderWaveformPng = async (
     for (const attempt of attempts) {
       try {
         await runCommand(attempt.command, attempt.args);
-        fs.renameSync(tempOutputPath, outputPath);
+        await fs.promises.rename(tempOutputPath, outputPath);
         return;
       } catch (error) {
         failures.push(error);
@@ -607,7 +607,7 @@ export const renderWaveformPng = async (
     );
   } finally {
     try {
-      fs.rmSync(tempOutputPath, { force: true });
+      await fs.promises.rm(tempOutputPath, { force: true });
     } catch {
       // Ignore best-effort temp cleanup failures.
     }

@@ -1,5 +1,5 @@
 import type { TrackRow } from "../../shared/types.js";
-import type { OutputMode, SearchTab } from "../../shared/state/renderer-ui-store.js";
+import type { OutputMode, SearchTab } from "../state/renderer-ui-store.js";
 import type { queryRendererElements } from "../modules/renderer-elements.js";
 import { resolveTrackEditorFieldSearch } from "../modules/track-editor-view.js";
 import type { createBpmController } from "./bpm-controller.js";

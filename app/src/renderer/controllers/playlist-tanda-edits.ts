@@ -1,7 +1,7 @@
 import type { PlaylistItem,TandaDraft } from "../domain.js";
 import { type SequenceEntry } from "../../shared/playlist-sequence.js";
 import { resolveTandaPlaylistDestination } from "../../shared/playlist-flow.js";
-import { type RightPanelTab } from "../../shared/state/renderer-ui-store.js";
+import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 interface PlaylistTandaEditsDependencies {
   readonly ensureTandaDraft: (tanda: TandaDraft, origin?: TandaDraft["origin"]) => void;

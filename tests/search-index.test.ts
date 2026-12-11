@@ -44,6 +44,20 @@ afterEach(() => {
 });
 
 describe.runIf(nativeSqliteAvailable)("versioned search schema", () => {
+  it("excludes deleted tracks from both forms of BPM candidate lookup", () => {
+    const db = createDatabase();
+    db.exec(`
+      insert into tracks (id, bpm, deleted_at) values
+        ('active', 64, null), ('deleted', 64, '2026-01-01'),
+        ('outside-range', 80, null);
+    `);
+    for (const query of ["63", "bpm:63"]) {
+      expect(findSearchCandidateIds(db, {
+        query, styles: [], minScore: 0.19, bpmRange: 5,
+      })).toEqual(["active"]);
+    }
+  });
+
   it("migrates existing rows automatically and remains idempotent", () => {
     const db = createDatabase();
     db.prepare(`insert into tracks

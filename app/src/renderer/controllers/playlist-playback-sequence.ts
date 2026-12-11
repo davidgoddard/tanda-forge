@@ -4,7 +4,7 @@ import { type TimelineEntry } from "../../shared/playlist-live.js";
 import { computeTrimmedEnd } from "../../shared/audio-trim.js";
 import { decrementLastTandaRemainingCount,resolveContinuationIndexAfterEndCortina,resolveOverlapFadeMs,resolveScheduledTransitionTimeSeconds,shouldPauseAfterMarkedPerformanceStop,shouldContinueAfterEndCortina,shouldInsertCortinaBeforeTanda,shouldSkipLeadInCortinaForSelectedStart,shouldStopAfterMarkedLastTanda,shouldUseOverlapForGapMs } from "../../shared/playlist-flow.js";
 import { resetPlaylistToggleState } from "../modules/playlist-view.js";
-import { type OutputMode } from "../../shared/state/renderer-ui-store.js";
+import { type OutputMode } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
