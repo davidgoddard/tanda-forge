@@ -47,13 +47,13 @@ Tanda Forge is completely free and open source.
 
 ## Built for Tango DJing
 
-Most DJ software treats music as individual tracks. Tango doesn’t.
+Most DJ software uses individual tracks. Tanda Forge doesn’t - it works with tandas.
 
 Tanda Forge is built around:
 
 * Tandas as the core unit
 * Flow across the whole night
-* Real-time adaptation to the room
+* Real-time adaptation to the room - switching whole tandas or just tracks or cortinas
 
 ---
 
@@ -63,14 +63,15 @@ Tanda Forge is built around:
 
 Create, refine, and reuse tandas without friction.
 
-* Build from tracks or existing tandas
-* Edit and rebalance in seconds
-* Keep musical consistency across your sets
+* Build your tandas over time and without live performance stress
+* Keep musical consistency across, automatic style context for tracks and warnings when mixing styles
 * Start with a dancer's request—or any track you want to rediscover—and use
   **Complete Tanda** to surround it with cohesive suggestions
 * Keep the tracks you chose while cycling through different generated
   combinations, making it quick to answer a request or explore overlooked
   connections in your own collection
+* Keep in a clipboard or named collection tracks as you stumble upon them so you can find them easily later.
+* Save partial tandas to a collection or clipboard to come back to later.
 
 ---
 
@@ -79,9 +80,11 @@ Create, refine, and reuse tandas without friction.
 No surprises when you're in front of a room.
 
 * Instant playback and fast transitions
-* Safe “Live Mode” to prevent mistakes
-* Cue and prepare without interrupting flow
+* Safe “Live Mode” to prevent mistakes - no accidental starts or stops
+* Cue and prepare without interrupting flow - separate audio for speakers and headphones
 * Single-click pause after the current tanda for demos, announcements, or organiser interruptions, then single-click resume when ready
+  - Create a "Performance" collection and fill with the special performance tracks
+  - Safe start during a performance and stops after that track - no overrun.
 * Single-click mark the current tanda as the last tanda, so playback and display handling finish cleanly without trimming the playlist by hand
 
 All movements of tandas and tracks is done through keyboard and menus, safer than drag/drop
@@ -104,7 +107,7 @@ Fix common audio issues before they reach the floor.
 
 * Playback level normalization
 * Automatic silence trimming
-* Smooth, predictable transitions
+* Smooth, predictable transitions - automatic fixed spacings between tracks or fade and mix end of cortina into first track of the tanda
 
 ---
 
@@ -159,8 +162,8 @@ Handle cortinas without breaking flow.
 
 An optional companion [DMX Lighting controller](https://github.com/davidgoddard/lighting)
 is also available. When it is running locally, Tanda Forge automatically raises
-the room and ESP-NOW table lights for cortinas, then fades them back to normal
-wandering colours during tandas.
+the DMX connected room and/or ESP-NOW table lights for cortinas, then fades them back to normal
+wandering colours during tandas.  This aids cabacceo and helps build mood lighting without making venues feel too dark.
 
 ---
 
@@ -168,13 +171,9 @@ wandering colours during tandas.
 
 Shape the night, not just the next tanda.
 
-* Build full playlists from tandas
+* Build full playlists from pre saved tandas manually or ask for auto-generation using your tandas or generated tandas to get started
 * Reorder and adapt during play
 * Clear visual indicators of tanda style
-* Save and import native Tanda Forge JSON playlists or grouped M3U/M3U8 files
-* Optionally include cortinas in M3U/M3U8 exports; paths are written relative
-  to the saved playlist so separate sibling music and cortina folders resolve
-  correctly in compatible players
 * See **start times for every tanda** at a glance
 * Detect the same recording or composition even when title, orchestra, file
   format, or transfer metadata differs
@@ -182,8 +181,12 @@ Shape the night, not just the next tanda.
   accidental repeats are visible during preparation and live adaptation
 * Deliberately add an overlap without interruption, then use the continuing
   indicators to inspect exactly where both versions occur
-* Audition confirmed alternatives before adding to a tanda, or replace one
-  affected tanda position while preserving its musical context
+* Audition confirmed alternatives before adding to a tanda, or replace a track (Similar recordings identified during similarity and duplicate song workflow) 
+* Pick cortinas to go with tandas or simply remove all cortinas or replace all with another set
+* Save and import native Tanda Forge JSON playlists or grouped M3U/M3U8 files
+* Optionally include cortinas in M3U/M3U8 exports; paths are written relative
+  to the saved playlist so separate sibling music and cortina folders resolve
+  correctly in compatible players
 
 ---
 
@@ -197,6 +200,7 @@ Work fast without committing too early.
 * Filter Search and Clipboard collections by **star rating**: at least, exactly, at most, or unrated. Tracks use their highest tanda rating, and the filter is easy to clear
 * Move seamlessly from exploration → staging → playlist
 * Ideal for real-time adaptation during a milonga
+* Keep ideas handy in the clipboard (alternate tandas, Cumparsita options etc.)
 
 ---
 
@@ -252,7 +256,7 @@ Show dancers who they are dancing too via a display screen or projector.
 * **What's next** — show style of next tanda
 * **Re-affirm when it's the cortina** — Cortina shows what's coming
 
-Also shows when it is the last tanda and when there is no more - "That's all folks!"
+Also shows when it is the last tanda, about to be a special performance and when there is no more - "That's all folks!"
 
 ---
 
@@ -264,30 +268,32 @@ A typical workflow:
    - music
    - cortinas
    - display board images
-2. Run setup so Tanda Forge scans your music library, imports available metadata and prepares for playback
-3. Review and enrich track metadata such as:
+2. Configure whether to use auto detection of BPM and Style (Vals, Milonga, Tango) when importing tracks
+3. Run setup so Tanda Forge scans your music library, imports available metadata and prepares for playback
+4. Review and enrich track metadata such as:
    - dates
    - notes
    - BPM (Can be auto-derived if enabled)
    - title, artist, singer, style, and other library fields
-4. Use that metadata in different ways:
+5. Use that metadata in different ways:
    - search directly by hand
    - use `find similar` from a track
    - move into tandas (new or old) directly from the metadata editor or drop into the playlist and let it handle tanda construction
-5. Open a tanda in the designer to set the app's context to that tanda’s style and size, making it safer to edit and faster to see suitable alternatives
-6. Use collections to keep longer-term working sets such as:
+6. Open a tanda in the designer to set the app's context to that tanda’s style and size, making it safer to edit and faster to see suitable alternatives
+7. Use collections to keep longer-term working sets such as:
    - favourites
    - crowd-pleasers
    - possible last-tanda choices
+   - Tracks for a dance performance
    - other reusable shortlist ideas
-7. Add tandas to the playlist, swap them about, cue them, and play live
-8. Built in summaries:
+8. Add tandas to the playlist, swap them about, cue them, and play live
+9. Built in summaries:
    - tandas are shown as summaries of artists, years, tempo, Sung/instrumental and DJ added descriptions
    - expand to see the tracks within and send to the editor to change order, add or remove etc.
    - collapse expanded tandas to see more tandas on the screen at once to get a feel for the up-coming tracks and predicted time they will play
-9. Use the display board:
+10. Use the display board:
    - grab some background images and configure their location
-   - Open the display board view
+   - Open the display board view or use another computer and open a web browser on the display page
    - Drag to a window, resize and share with the dancers
    - No manual management
 
