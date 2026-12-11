@@ -43,23 +43,6 @@ Tanda Forge is completely free and open source.
 * Built by tango DJs, for tango DJs
 * Open for contributions and community-driven improvement
 
-### Library maintenance
-
-Tanda Forge stores its library in a straightforward SQLite database named
-`tanda-player.db`. AI coding agents such as ChatGPT Codex can understand this
-database and, once they locate the active data folder, use natural-language
-instructions to inspect or update tandas and track details in bulk. For example,
-an agent can find duplicate tandas, retain the preferred rated version, report
-metadata disagreements, or apply a consistent correction across many tracks.
-
-This makes the curated library accessible without requiring a purpose-built
-screen for every unusual maintenance task. Database changes should still be
-treated with care: ask the agent to identify the active database, create a
-backup, preserve relationships between tables, and verify database integrity
-afterwards. Do not perform bulk maintenance during live playback.
-
-As a side note, some operations have been added to the application for convenience even if very rare, for example, the Styles are editable meaning you can start with "Waltz" and then decide you want "Vals" and the built in rename will fix all tracks, tandas and playlists as well as the application screens.
-
 ---
 
 ## Built for Tango DJing

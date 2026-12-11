@@ -633,6 +633,24 @@ Open **Rating** beside **Tanda size**, below the search styles, choose **At leas
 
 Close the Rating disclosure to save space; its summary still shows the active condition. The **Clear** button beside the summary stars or **Any rating** removes it while preserving other filters. Changing collections preserves the rating filter. The rating filter resets when the app restarts.
 
+### Library maintenance
+
+Tanda Forge stores its library in a SQLite database named `tanda-player.db`.
+An AI coding agent such as ChatGPT Codex can locate the active data folder and
+follow natural-language instructions to inspect or update tandas and track details
+in bulk. For example, it can find duplicate tandas, retain the preferred rated
+version, report metadata disagreements, or apply a consistent correction across
+many tracks.
+
+Before making changes, ask the agent to confirm the active database and create
+a backup. Ask it to preserve relationships between tables and verify database
+integrity after the changes. Avoid bulk maintenance during live playback.
+See [Export and Backup](#export-and-backup) for the built-in backup options.
+
+Tanda Forge also handles some bulk edits directly. For example, use the built-in
+style rename to change **Waltz** to **Vals** across tracks, tandas, playlists,
+and the app’s screens. See [Manage Styles](#6-manage-styles-optional).
+
 ### Export and Backup
 
 To share tonight’s running order, save a playlist. To share reusable sets, export tandas. For recovery after disk loss, use **System Export** and keep a separate backup of your source audio.
