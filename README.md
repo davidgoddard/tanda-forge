@@ -178,7 +178,10 @@ Shape the night, not just the next tanda.
 * Pre-define the style sequence and tanda track size
 * Be warned when violating rules but override as necessary (i.e. Put a tanda together of different styles or add a Vals tanda when a Milonga is expected but do so deliberately, not by accident!)
 * Build full playlists from pre saved tandas manually or ask for auto-generation using your tandas or generated tandas to get started
+* Add single tracks to a playlist to start a new or append an in-progress tanda appending it to the playlist when done
+* Swap tanda track order or remove or replace tracks in a tanda
 * Reorder and adapt during play
+* See unsaved tanda changes - i.e. modified in playlist but not replacing the original, saving tandas is not necessary for playlist only use
 * Clear visual indicators of tanda style
 * See **start times for every tanda** at a glance
 * Detect the same recording or composition even when title, orchestra, file

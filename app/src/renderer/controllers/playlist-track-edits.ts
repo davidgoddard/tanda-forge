@@ -45,7 +45,7 @@ interface PlaylistTrackEditsDependencies {
 export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) => {
   const appendTrackToPlaylist = (
     track: TrackRow,
-    options?: { allowStyleMismatch?: boolean; forcedIndex?: number },
+    options?: { allowStyleMismatch?: boolean; forcedIndex?: number; expectedTandaId?: string },
   ) => {
     deps.normalizePlaylist();
     const targetIndex = deps.getPlaylistTargetIndex();
@@ -85,20 +85,25 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
       return;
     }
     const existing = deps.getItems()[insertIndex];
+    if (options?.expectedTandaId &&
+        (existing?.kind !== "tanda" || existing.tandaId !== options.expectedTandaId)) {
+      return;
+    }
     if (existing?.kind === "tanda") {
       const sourceTanda = deps.resolveTandaDraft(existing.tandaId);
       if (!sourceTanda) {
         return;
       }
-      const emptyIndex = sourceTanda.trackSlots.findIndex((slot) => !slot);
-      if (emptyIndex < 0) {
+      const replacingSingleTrack = insertIndex === targetIndex && sourceTanda.trackSlots.length === 1;
+      const trackIndex = replacingSingleTrack ? 0 : sourceTanda.trackSlots.findIndex((slot) => !slot);
+      if (trackIndex < 0) {
         deps.setStatus(deps.t("statusPlaylistNoEmptySlot"));
         return;
       }
       const previewTrackSlots = [...sourceTanda.trackSlots];
-      previewTrackSlots[emptyIndex] = track.id;
+      previewTrackSlots[trackIndex] = track.id;
       const previewTracks = previewTrackSlots.map((id) =>
-        id ? deps.getCachedTrack(id) : null,
+        id === track.id ? track : id ? deps.getCachedTrack(id) : null,
       );
       const derivedStyles = collectStylesFromTracks(previewTracks, deps.availableStyles);
       const normalizedExisting = sourceTanda.styles
@@ -109,9 +114,9 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
           ),
         )
         .filter(Boolean) as string[];
-      const previewStyles = Array.from(
-        new Set([...normalizedExisting, ...derivedStyles]),
-      );
+      const previewStyles = replacingSingleTrack
+        ? [normalizeStyleName(track.genre ?? "")].filter(Boolean)
+        : Array.from(new Set([...normalizedExisting, ...derivedStyles]));
       const previewTanda: TandaDraft = {
         ...sourceTanda,
         styles: previewStyles,
@@ -133,6 +138,7 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
             appendTrackToPlaylist(track, {
               allowStyleMismatch: true,
               forcedIndex: insertIndex,
+              expectedTandaId: existing.tandaId,
             });
           },
         );
@@ -216,9 +222,13 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
 
   const sendTrackToPlaylistTanda = (track: TrackRow) => {
     deps.normalizePlaylist();
-    const openIndex = deps.getOpenPlaylistTandaIndex();
-    const insertIndex = openIndex ?? Math.max(0, deps.getItems().length - 1);
-    appendTrackToPlaylist(track, { forcedIndex: insertIndex });
+    if (deps.getPlaylistTargetIndex() !== null || deps.getPlaylistTrackTargetIndex() !== null) {
+      appendTrackToPlaylist(track);
+    } else {
+      const openIndex = deps.getOpenPlaylistTandaIndex();
+      const insertIndex = openIndex ?? Math.max(0, deps.getItems().length - 1);
+      appendTrackToPlaylist(track, { forcedIndex: insertIndex });
+    }
     deps.activateRightTab("playlist-tab");
   };
 

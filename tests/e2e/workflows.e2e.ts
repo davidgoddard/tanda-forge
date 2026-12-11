@@ -2628,6 +2628,13 @@ test.describe("Electron app end-to-end workflows", () => {
         await expect(tracks.first()).toHaveAttribute("data-track-id", id);
       }
       await expect(page.locator("#playlist-list .cortina-row")).toHaveCount(0);
+      await clickRowAction(rows.first(), "mark-playlist-target");
+      await expect(rows.first()).toHaveClass(/playlist-target/);
+      await runSearch(page, "Alberto Gomez Tango Dos");
+      await clickRowAction(searchTrackRow(page, "Alberto Gomez Tango Dos"), "add-playlist-track");
+      await expect(rows).toHaveCount(3);
+      await ensureTandaRowExpanded(rows.first());
+      await expect(rows.first().locator(".tanda-detail-line[data-track-id]")).toHaveAttribute("data-track-id", "t2");
     } finally {
       await launched.close();
     }
