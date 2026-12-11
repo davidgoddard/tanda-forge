@@ -203,6 +203,10 @@ Work fast without committing too early.
 * Move seamlessly from exploration → staging → playlist
 * Ideal for real-time adaptation during a milonga
 * Keep ideas handy in the clipboard (alternate tandas, Cumparsita options etc.)
+* Use pre-defined collections of:
+  - your top (by usage) tandas, 
+  - the least used and 
+  - available tandas i.e. tandas you have that are by orchestras not currently in the playlist.
 
 ---
 
