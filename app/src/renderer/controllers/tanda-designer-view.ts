@@ -1,3 +1,4 @@
+import { setRemoveButtonIcon } from "../modules/remove-button.js";
 import type { OutputChannel } from "../playback-types.js";
 import { summarizeTrackArtist,summarizeTandaTracks } from "../../shared/tanda-utils.js";
 import { getTandaCompletionAnchors } from "../../shared/tanda-completion.js";
@@ -478,7 +479,7 @@ export const createTandaDesignerView = (deps: TandaDesignerViewDependencies) => 
       doneButton.dataset.tandaId = tanda.id;
       doneButton.disabled = false;
       const deleteButton = document.createElement("button");
-      deleteButton.textContent = deps.t("tandaDelete");
+      setRemoveButtonIcon(deleteButton, deps.t("tandaDelete"));
       deleteButton.dataset.action = "tanda-delete";
       deleteButton.dataset.tandaId = tanda.id;
       deleteButton.disabled = locked || deps.liveTandaEdit?.original.id === tanda.id;

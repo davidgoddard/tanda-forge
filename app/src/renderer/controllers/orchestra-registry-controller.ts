@@ -1,3 +1,4 @@
+import { setRemoveButtonIcon } from "../modules/remove-button.js";
 import { ORCHESTRA_SEED_DATA } from "../../shared/orchestra-seed.js";
 import {
   buildOrchestraAliasIndex,
@@ -92,7 +93,7 @@ export const createOrchestraRegistryController = (
         });
         const remove = document.createElement("button");
         remove.type = "button";
-        remove.textContent = options.t("orchestraDelete");
+        setRemoveButtonIcon(remove, options.t("orchestraDelete"));
         remove.addEventListener("click", () => {
           registry = registry.filter((item) => item.id !== entry.id);
           save();

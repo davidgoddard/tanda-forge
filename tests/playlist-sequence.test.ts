@@ -69,6 +69,22 @@ describe("playlist sequence parsing", () => {
     expect(validateSequenceSyntax("2T*").ok).toBe(false);
   });
 
+  it("requires every track to match a qualified sub-style", () => {
+    const [rule] = parseSequence("(2T[Alternative Tango] 2*[Alternative])");
+    const map = {
+      T: ["Tango", "Tango - Alternative Tango", "Tango - Alternative"],
+      M: ["Milonga", "Milonga - Alternative"],
+    };
+    expect(formatSequenceRule(rule!)).toBe("(2T[Alternative Tango] 2*[Alternative])");
+    expect(validateTandaForRule(2, [], rule!, map, [
+      "Tango - Alternative", "Milonga - Alternative",
+    ]).ok).toBe(true);
+    expect(validateTandaForRule(2, ["Tango - Alternative"], rule!, map, [
+      "Tango - Alternative", "Tango - Traditional",
+    ])).toEqual({ ok: false, reason: "style" });
+    expect(validateTandaForRule(2, ["Tango - Alternative"], rule!, map).ok).toBe(false);
+  });
+
   it("parses style maps", () => {
     expect(parseStyleMap("T=Tango;Tango Nuevo\nW=Vals, Waltz")).toEqual({
       T: ["Tango", "Nuevo Tango"],
@@ -145,7 +161,7 @@ describe("playlist sequence parsing", () => {
 
   it("formats grouped rules for labels", () => {
     const sequence = parseSequence("3t (2c 3m)");
-    expect(formatSequenceRule(sequence[0]!)).toBe("3t");
-    expect(formatSequenceRule(sequence[1]!)).toBe("(2c 3m)");
+    expect(formatSequenceRule(sequence[0]!)).toBe("3T");
+    expect(formatSequenceRule(sequence[1]!)).toBe("(2C 3M)");
   });
 });

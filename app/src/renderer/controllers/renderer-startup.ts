@@ -8,7 +8,8 @@ import { renderRootRelocationProgress } from "./library-setup-controller.js";
 import { CLIPBOARD_AVAILABLE_ID,CLIPBOARD_LEAST_ID,CLIPBOARD_NEW_ID,CLIPBOARD_STYLE_REVIEW_ID,CLIPBOARD_TOP_ID,CLIPBOARD_UNSTYLED_ID } from "../controllers/clipboard-collections-controller.js";
 import { attachModalDrag } from "../modules/modal-drag.js";
 import { type RatingFilter } from "../../shared/rating-filter.js";
-import { parseSequence,validateSequenceCodes,validateSequenceSyntax } from "../../shared/playlist-sequence.js";
+import { formatSequenceInput,getSequenceAlternativeStyles,parseSequence,validateSequenceCodes,validateSequenceSyntax } from "../../shared/playlist-sequence.js";
+import { initializePlaylistPatterns } from "./settings/playlist-patterns-controller.js";
 import { applyClipboardClear,resolveClipboardSelectionAfterClear } from "../../shared/clipboard-clear.js";
 import { shouldIgnoreNowPlayingSectionClick } from "../modules/now-playing-interactions.js";
 import { initializePlaylistPanelActions } from "./playlist-interactions-controller.js";
@@ -368,26 +369,29 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
       },
     );
 
+    let initializePatterns: (() => void) | undefined;
     if (playlistSequenceInput) {
-      playlistSequenceInput.value = deps.getPlaylistSequenceInput();
-      const applySequenceValidationState = () => {
-        const validation = validateSequenceSyntax(playlistSequenceInput.value);
+      playlistSequenceInput.value = formatSequenceInput(deps.getPlaylistSequenceInput());
+      const getSequenceError = (sequence: string) => {
+        const validation = validateSequenceSyntax(sequence);
         if (!validation.ok) {
-          const message = validation.message ?? deps.t("playlistSequenceInvalidSyntax");
-          playlistSequenceInput.dataset.invalid = "1";
-          playlistSequenceInput.title = message;
-          deps.setStatus(deps.t("statusPlaylistSequenceInvalid", { message }));
-          return false;
+          return deps.t("playlistSequenceInvalidSyntax");
         }
-        const parsed = parseSequence(playlistSequenceInput.value);
-        const codeValidation = validateSequenceCodes(
-          parsed,
-          Object.keys(deps.getPlaylistStyleMap()),
-        );
+        const parsed = parseSequence(sequence);
+        const map = deps.getPlaylistStyleMap();
+        const codeValidation = validateSequenceCodes(parsed, Object.keys(map));
         if (!codeValidation.ok) {
-          const message = deps.t("playlistSequenceUnknownCodes", {
+          return deps.t("playlistSequenceUnknownCodes", {
             codes: codeValidation.unknownCodes.join(", "),
           });
+        }
+        const unknownSubtype = parsed.flatMap(({ alternatives }) => alternatives)
+          .find((alternative) => alternative.subtype && !getSequenceAlternativeStyles(alternative, map).length);
+        return unknownSubtype ? deps.t("playlistPatternUnknownSubtype", { subtype: unknownSubtype.subtype! }) : "";
+      };
+      const applySequenceValidationState = () => {
+        const message = getSequenceError(playlistSequenceInput.value);
+        if (message) {
           playlistSequenceInput.dataset.invalid = "1";
           playlistSequenceInput.title = message;
           deps.setStatus(deps.t("statusPlaylistSequenceInvalid", { message }));
@@ -404,11 +408,34 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
         if (!applySequenceValidationState()) {
           return;
         }
+        playlistSequenceInput.value = formatSequenceInput(playlistSequenceInput.value);
         localStorage.setItem("tanda-playlist-sequence", playlistSequenceInput.value);
         deps.recomputePlaylistMismatches();
         deps.renderPlaylist();
       });
       void applySequenceValidationState();
+      const { playlistCortinaSetSelect, tandaSizeInput } = deps.elements;
+      if (playlistCortinaSetSelect && tandaSizeInput) {
+        initializePatterns = () => initializePlaylistPatterns({
+          sequence: playlistSequenceInput,
+          cortina: playlistCortinaSetSelect,
+          size: tandaSizeInput,
+          readActiveSettings: () => ({
+            sequence: deps.getPlaylistSequenceInput(),
+            cortina: deps.getCortinaSet(),
+            size: deps.getDefaultTandaSize(),
+          }),
+          getStyleMap: deps.getPlaylistStyleMap,
+          validate: (sequence) => {
+            const message = getSequenceError(sequence);
+            if (message) deps.setStatus(deps.t("statusPlaylistSequenceInvalid", { message }));
+            return !message;
+          },
+          canApply: () => deps.playlistPlayback.status === "idle" && deps.appMode !== "live",
+          setStatus: deps.setStatus,
+          t: deps.t,
+        });
+      }
     }
 
     deps.elements.cortinaStopBtn?.addEventListener("click", (event) => {
@@ -817,6 +844,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
     });
 
     await restoreStartupViews(deps, window.tanda);
+    initializePatterns?.();
     deps.initializeBpm(window.tanda);
     document.querySelector("#style-open-review")?.addEventListener("click", async () => {
       await deps.refreshUnstyledCollection();

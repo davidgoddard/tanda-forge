@@ -2690,6 +2690,175 @@ test.describe("Electron app end-to-end workflows", () => {
     }
   });
 
+  test("system form text size scales inputs and labels and survives restart", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      const fontSize = (element: Locator) => element.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+      const examples = [
+        "#playlist-sequence",
+        'label[for="playlist-sequence"]',
+        ".analysis-engine h5",
+        "#style-engine-status",
+        'p[data-i18n="languageHelp"]',
+        "#style-engine-browse",
+      ].map((selector) => page.locator(selector));
+      const defaults = await Promise.all(examples.map(fontSize));
+      await openSettings(page);
+      await page.locator('button[data-tab="system"]').click();
+      const size = page.locator("#form-text-size");
+      await expect(size).toHaveValue("100");
+      await size.selectOption("130");
+      for (const [index, element] of examples.entries()) {
+        expect(await fontSize(element)).toBeCloseTo(defaults[index] * 1.3, 1);
+      }
+      await page.reload();
+      await openSettings(page);
+      await page.locator('button[data-tab="system"]').click();
+      await expect(size).toHaveValue("130");
+      expect(await fontSize(examples[3])).toBeCloseTo(defaults[3] * 1.3, 1);
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("playlist patterns can be built, saved, selected and deleted", async () => {
+    const launched = await launchSeededApp("full", ({ tracks }) => {
+      tracks.find((track) => track.id === "t1")!.genre = "Tango - Alternative";
+    });
+    const { page } = launched;
+    try {
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      const sequence = page.locator("#playlist-sequence");
+      const size = page.locator("#tanda-size-input");
+      const cortina = page.locator("#playlist-cortina-set");
+      const name = page.locator("#playlist-pattern-name");
+      const save = page.locator("#playlist-pattern-save");
+      const cortinaSet = await waitForFirstNamedCortinaSetValue(page);
+      await page.getByRole("button", { name: "Delete Existing settings" }).click();
+      await cortina.selectOption(cortinaSet);
+      await sequence.fill("4T 3W");
+      await size.fill("4");
+      await name.fill("Regular");
+      await save.click();
+
+      await sequence.fill("1*");
+      await page.locator("#playlist-pattern-edit").click();
+      const editor = page.locator("#playlist-pattern-editor");
+      const slot = editor.getByRole("group", { name: "Slot 1" });
+      const addAlternative = slot.getByRole("button", { name: "Add alternative" });
+      await expect(addAlternative).toBeHidden();
+      await slot.locator("summary").click();
+      const actionRows = await slot.locator(".playlist-pattern-action-list button").evaluateAll((buttons) =>
+        new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
+      expect(actionRows).toBe(1);
+      await addAlternative.click();
+      await expect(slot.getByLabel("Style", { exact: true })).toHaveCount(2);
+      await slot.getByRole("button", { name: "Remove alternative" }).last().click();
+      await expect(editor.getByRole("button", { name: "Remove alternative" })).toHaveCount(0);
+      await editor.getByLabel("Style", { exact: true }).selectOption("T");
+      await editor.getByLabel("Sub-style", { exact: true }).selectOption("Alternative");
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(sequence).toHaveValue("1T[Alternative]");
+      await cortina.selectOption("");
+      await size.fill("1");
+      await name.fill("Alternative");
+      await save.click();
+      const table = page.locator("#playlist-pattern-table");
+      await expect(table.locator("tbody tr")).toHaveCount(2);
+      await expect(table.getByRole("cell").filter({
+        has: page.getByRole("button", { name: "Regular", exact: true }),
+      })).toContainText("4T 3W");
+      await table.getByRole("radio", { name: "Use Regular" }).click();
+      await expect(sequence).toHaveValue("4T 3W");
+      await expect(cortina).toHaveValue(cortinaSet);
+      await expect(size).toHaveValue("4");
+
+      await table.getByRole("button", { name: "Regular", exact: true }).click();
+      await expect(name).toHaveValue("Regular");
+      await expect(sequence).toHaveValue("4T 3W");
+      await expect(cortina).toHaveValue(cortinaSet);
+      await expect(size).toHaveValue("4");
+      await size.fill("5");
+      await expect(save).toHaveText("Save changes");
+      await save.click();
+      await expect(table.locator("tbody tr")).toHaveCount(2);
+      expect(await page.evaluate(() => localStorage.getItem("tanda-default-size"))).toBe("4");
+      await name.fill("Regular copy");
+      await expect(save).toHaveText("Save new pattern");
+      await save.click();
+      await expect(table.locator("tbody tr")).toHaveCount(3);
+      await table.getByRole("radio", { name: "Use Regular", exact: true }).check();
+      await expect(size).toHaveValue("5");
+      await table.getByRole("button", { name: "Delete Regular copy" }).click();
+
+      await page.reload();
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await table.getByRole("radio", { name: "Use Alternative" }).check();
+      await expect(sequence).toHaveValue("1T[Alternative]");
+      await expect(cortina).toHaveValue("");
+      await expect(size).toHaveValue("1");
+      await table.getByRole("button", { name: "Delete Regular" }).click();
+      await expect(table.locator("tbody tr")).toHaveCount(1);
+      await closeSettings(page);
+      await clearPlaylistViaUi(page);
+      await page.locator('button[data-tab="search-tracks"]').click();
+      await page.locator("#style-options button").first().click();
+      await runSearch(page, "Alberto Gomez Tango Dos");
+      await clickRowAction(searchTrackRow(page, "Alberto Gomez Tango Dos"), "add-playlist-track");
+      const warning = page.locator(".confirm-modal:not(.hidden)");
+      await expect(warning).toContainText("1T[Alternative]");
+      await warning.getByRole("button", { name: "Cancel", exact: true }).click();
+      await runSearch(page, "Alberto Gomez Tango Uno");
+      await clickRowAction(searchTrackRow(page, "Alberto Gomez Tango Uno"), "add-playlist-track");
+      await expect(warning).toHaveCount(0);
+      const filled = page.locator("#playlist-list .tanda-row:not(.playlist-empty-row)");
+      await expect(filled).toHaveCount(1);
+      await ensureTandaRowExpanded(filled);
+      await expect(filled.locator(".tanda-detail-line[data-track-id]")).toHaveAttribute("data-track-id", "t1");
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("playlist patterns upgrade preserves and selects the previous settings once", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      const cortinaSet = await waitForFirstNamedCortinaSetValue(page);
+      await page.evaluate((set) => {
+        localStorage.removeItem("tanda-playlist-patterns");
+        localStorage.setItem("tanda-playlist-sequence", "4t 3w 2m");
+        localStorage.setItem("tanda-cortina-set", set);
+        localStorage.setItem("tanda-default-size", "4");
+      }, cortinaSet);
+      await page.reload();
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      const row = page.locator("#playlist-pattern-table tbody tr");
+      await expect(row).toHaveCount(1);
+      await expect(row.getByRole("radio", { name: "Use Existing settings" })).toBeChecked();
+      await expect(row).toContainText("4T 3W 2M");
+      await expect(page.locator("#playlist-sequence")).toHaveValue("4T 3W 2M");
+      await expect(page.locator("#playlist-cortina-set")).toHaveValue(cortinaSet);
+      await expect(page.locator("#tanda-size-input")).toHaveValue("4");
+      await row.getByRole("button", { name: "Delete Existing settings" }).click();
+      await page.reload();
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      await expect(row).toHaveCount(0);
+      await expect(page.locator("#playlist-sequence")).toHaveValue("4T 3W 2M");
+      await expect(page.locator("#playlist-cortina-set")).toHaveValue(cortinaSet);
+      await expect(page.locator("#tanda-size-input")).toHaveValue("4");
+    } finally {
+      await launched.close();
+    }
+  });
+
   test("wildcard playlist slot accepts a two-track Tango and Milonga tanda", async () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;

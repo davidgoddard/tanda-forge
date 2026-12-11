@@ -83,9 +83,9 @@ resolveTrackSearchStyles,
 resolveTandaSearchStyles,
 } from "../shared/tanda-search.js";
 import {
-formatSequenceRule,
+formatSequenceInput,formatSequenceRule,
 getSequenceRule,
-ANY_STYLE_CODE,matchesSequenceStyle,parseSequence,validateTandaForRule,
+ANY_STYLE_CODE,getSequenceAlternativeStyles,matchesSequenceStyle,parseSequence,validateTandaForRule,
 type SequenceEntry,
 type StyleMap
 } from "../shared/playlist-sequence.js";
@@ -1703,7 +1703,10 @@ const validateTandaForSlot = (tanda: TandaDraft, slotIndex: number) => {
   }
   const trackCount = tanda.trackSlots.filter(Boolean).length;
   const styleMap = getPlaylistStyleMap();
-  const validation = validateTandaForRule(trackCount, tanda.styles, rule, styleMap);
+  const trackStyles = rule.alternatives.some(({ subtype }) => subtype)
+    ? getTandaTracks(tanda).map((track) => track.genre ?? "")
+    : undefined;
+  const validation = validateTandaForRule(trackCount, tanda.styles, rule, styleMap, trackStyles);
   return { ok: validation.ok, rule, reason: validation.reason, trackCount };
 };
 
@@ -4846,10 +4849,7 @@ const applyPlaylistTargetStyles = (index: number) => {
   const item = playlistItems[index] ?? null;
   const tanda = item?.kind === "tanda" ? resolveTandaDraft(item.tandaId) : null;
   const rule = getRuleForSlot(index);
-  const acceptsAnyStyle = rule?.alternatives.some(({ code }) => code === ANY_STYLE_CODE);
-  selectedStyles = toBaseStyleFilters(
-    rule ? (acceptsAnyStyle ? [] : getDefaultStylesForRule(rule, getPlaylistStyleMap())) : tanda?.styles ?? [],
-  );
+  selectedStyles = rule ? getDefaultPlaylistStyles(index) : toBaseStyleFilters(tanda?.styles ?? []);
   const counts = new Set(rule?.alternatives.map(({ count }) => count));
   const tandaCount = tanda ? getTrackCount(tanda) : 0;
   const slotSize = rule?.count ?? (tandaCount || getDefaultTandaSize());
@@ -5070,8 +5070,12 @@ const getTandaSearchSizeFilter = () => {
 const getDefaultPlaylistTandaSize = (slotIndex: number) =>
   getDefaultSlotSize(getRuleForSlot(slotIndex), getDefaultTandaSize());
 
-const getDefaultPlaylistStyles = (slotIndex: number) =>
-  toBaseStyleFilters(getDefaultStylesForRule(getRuleForSlot(slotIndex), getPlaylistStyleMap()));
+const getDefaultPlaylistStyles = (slotIndex: number) => {
+  const rule = getRuleForSlot(slotIndex);
+  if (rule?.alternatives.some(({ code, subtype }) => code === ANY_STYLE_CODE && !subtype)) return [];
+  const styles = getDefaultStylesForRule(rule, getPlaylistStyleMap());
+  return rule?.alternatives.some(({ subtype }) => subtype) ? styles : toBaseStyleFilters(styles);
+};
 
 const getStyleMismatchForTrack = (slotIndex: number, track: TrackRow) => {
   const rule = getRuleForSlot(slotIndex);
@@ -5080,7 +5084,7 @@ const getStyleMismatchForTrack = (slotIndex: number, track: TrackRow) => {
   }
   const styleMap = getPlaylistStyleMap();
   const alternatives = rule.alternatives.length > 0 ? rule.alternatives : [{ count: rule.count, code: rule.code }];
-  if (alternatives.some((alternative) => alternative.code === ANY_STYLE_CODE)) {
+  if (alternatives.some(({ code, subtype }) => code === ANY_STYLE_CODE && !subtype)) {
     return false;
   }
   const trackStyle = normalizeStyleName(track.genre ?? "");
@@ -5088,9 +5092,9 @@ const getStyleMismatchForTrack = (slotIndex: number, track: TrackRow) => {
     return true;
   }
   return !alternatives.some((alternative) => {
-    const mapped = styleMap[alternative.code] ?? [];
+    const mapped = getSequenceAlternativeStyles(alternative, styleMap);
     if (mapped.length === 0) {
-      return true;
+      return !alternative.subtype;
     }
     return matchesSequenceStyle(trackStyle, mapped);
   });
@@ -7461,13 +7465,13 @@ const styleSettingsController = createStyleSettingsController({
       localStorage.setItem(LEGACY_STYLE_MAPPINGS_KEY, JSON.stringify(legacyStyleMappings));
       savePlaylistToStorage();
     }
-    const sequence = getPlaylistSequenceInput().replace(/(^|[\s(])(\d+)([a-z]+)(?=[\s)]|$)/gi,
+    const sequence = getPlaylistSequenceInput().replace(/(^|[\s(])(\d+)([a-z]+)(?=[\s)\[]|$)/gi,
       (token, prefix: string, count: string, oldCode: string) =>
         oldCode.toUpperCase() === family.code && family.code !== code
           ? prefix + count + (oldCode === oldCode.toLowerCase() ? code.toLowerCase() : code)
           : token);
     localStorage.setItem("tanda-playlist-sequence", sequence);
-    if (playlistSequenceInput) playlistSequenceInput.value = sequence;
+    if (playlistSequenceInput) playlistSequenceInput.value = formatSequenceInput(sequence);
     await setStyleFamilies(styleFamilies.map((other) =>
       other === family ? { ...other, base, code } : other));
     recomputePlaylistMismatches();

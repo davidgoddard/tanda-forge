@@ -180,6 +180,11 @@ Board, Diagnostics, System).
   invalid terms) and invalid input is not persisted.
 - CFG-PL-003.c: Sequence letter codes must resolve to configured style-family letters;
   unknown codes are flagged and not persisted.
+- CFG-PL-003.d: A sequence alternative may qualify its family or wildcard with a
+  configured sub-style. Each track must match the qualifier.
+- CFG-PL-003.e: Playlist settings let users build sequences with slot and
+  alternative controls and save named patterns containing the sequence,
+  cortina set and default tanda size. Users can apply or delete saved patterns.
 - CFG-PL-004: Sequence letters are resolved via Library style families (code->base/sub-styles), not a Playlist-tab text map.
 - CFG-PL-005: Style mismatches prompt an explicit override warning; count mismatches prompt a
   confirmation before allowing the tanda into the slot.

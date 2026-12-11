@@ -3,11 +3,15 @@
 Use this guide to set up a music library, prepare a running order, and DJ an event.
 
 - First installation or migration → [Initial Setup](#initial-setup).
-- Prepare a set → [Music Styles](#music-styles), [Collections](#collections), [Working With Tandas](#working-with-tandas), and [Playlist](#playlist).
+- Prepare a set → [Playlist Setup](#playlist-setup), [Working With Tandas](#working-with-tandas), and [Playlist](#playlist).
 - Run an event → [Modes](#modes), [Controls](#controls), and [Now Playing](#now-playing).
 - Move or recover your work → [Export and Backup](#export-and-backup).
 
 ## Screen font size (zoom)
+
+To enlarge form fields, labels, help text and feedback, use **Form text and
+labels** in **Settings → System**. The setting takes effect immediately and
+is remembered when you reopen Tanda Forge.
 
 The app supports normal browser-style zoom controls so you can change the on-screen font size and layout density:
 
@@ -33,18 +37,12 @@ The app is organized into three main columns plus a settings area:
 
 ## Overview
 
-The application is in effect a single page application where the DJ can build and play a playlist.  A playlist in this context is a pre-defined
-sequence of tandas optionally separated by cortinas.
+A playlist is your running order of tandas and tracks, with optional cortinas.
 
 <img src="../images/user-guide/03-main-buttons.png" width="200px">
 
-The buttons are:
-- Configuration/Setup
-- Full screen toggle
-- Open/close display window
-- Open diversity viewer
-- Toggle themes
-- Close app.
+The top toolbar opens Settings, fullscreen, the Display Board, and playlist
+diversity. It also changes the theme and closes the app.
 
 When Tanda Forge starts, it also performs a lightweight version check against
 the GitHub releases feed when the network is reachable. If a newer release/tag
@@ -53,111 +51,59 @@ is found, the app shows an in-app popup with the new version number.
 this session, and **Skip this version** remembers that version across restarts.
 A newer version can still prompt you. If GitHub cannot be reached, no popup is shown.
 
-The playlist is configured in the "config" page by clicking the "Settings" button in the top right and then clicking on the playlist tab.  The main things
-to set are the size and style of each tanda in the sequence required - typically this seems to be some variation of 3 or 4 tracks per tanda in the sequence of 
-some tangos, then a break such as a Waltz followed by more tangos and a milonga and then the sequence repeats.  This sequence is set using the sequence of numbers
-and letters; 3t or 4T etc.  So a simple playlist might be "4T 4T 3W 4T 4T 3M".  When adding tandas to the playlist the application will check the target position's size
-and style and warn if the user is about to drop a mis-matching tanda into it.
+## Playlist Setup
 
-In the same Playlist settings tab there is now a **Playlist Files** section.  This is for saving or moving the current working playlist without touching the rest of the system data.
+Open **Settings → Playlist** to define the running order you want to build.
+The **Playlist patterns** panel shows your saved patterns and the fields
+for the tanda sequence, cortina set, default tanda size, and pattern name.
 
-#### Playlist Save / Import
+![Playlist Patterns with Traditional starter and Flexible milonga presets, their sequences, cortina sets, and default sizes](../images/user-guide/playlist-patterns.png)
 
-For a backup laptop, save a JSON playlist, import it on the second machine, and review missing-file warnings before the event. Use **Include cortinas** to carry over your cortina choices.
+### Define a Playlist Sequence
 
-![Playlist Files controls](../images/user-guide/playlist-files.png)
+Type directly into **Tanda sequence**, or click **Edit sequence** to choose
+each slot’s track count, style, and optional sub-style. The editor also lets
+you add alternatives, duplicate slots, and move them up or down.
 
-- **Save Playlist** opens a normal file-save dialog.
-- The filename extension controls the format:
-  - save as `.json` for the native Tanda Forge playlist format
-  - save as `.m3u` or `.m3u8` for grouped M3U interchange
-- **Include cortinas** controls whether assigned cortinas are interleaved in the
-  saved playlist. It applies to M3U/M3U8 as well as the native export.
-- **Import Playlist** opens a file picker and loads either format back into the current playlist.
-- For safety, playlist import is only allowed while playlist playback is idle.
+![Sequence editor with track count, style, and sub-style controls for each slot](../images/user-guide/playlist-sequence-editor.png)
 
-#### Native JSON Playlist Format
+Each number is the track count and each letter is a configured style family.
+For example, `4T 4T 3W 4T 4T 3M` repeats two four-track Tango tandas, a
+three-track Waltz or Vals tanda, two more four-track Tango tandas, and a
+three-track Milonga tanda. Tanda Forge warns if a tanda’s style or count
+doesn’t fit its position.
 
-This is the recommended format when the destination machine is also running Tanda Forge.
+The sequence also supports grouped alternatives with independent sizes, for example:
+`3T 3T 3W 3T 3T (2C 3M)`.
+This means that slot can accept either a 2-track Candombe tanda or a 3-track Milonga tanda.
+The sequence field validates both syntax and style letters, so any unknown letter code is flagged until it matches a configured style-family code.
 
-What JSON preserves:
+Use `*` in place of a style letter to accept any style in any app language.
+`1*` accepts one track, and `2*` accepts exactly two tracks, including a mix
+such as one Tango and one Milonga. You can also use the wildcard in a group.
+`(3T 2*)` accepts either a three-track Tango tanda or two tracks of any styles.
 
-- playlist order
-- individual track rows
-- tanda rows as tanda snapshots
-- tanda names
-- tanda track membership
-- mismatch markers
-- selected cortina set name
-- ordered cortina lists, including positions deliberately left empty
+Add a sub-style in square brackets to restrict the slot further.
+`3T[Alternative]` requires three tracks classified as Tango – Alternative.
+`2*[Alternative]` accepts two Alternative tracks from any configured families.
 
-What JSON still depends on:
+### Save and Apply a Pattern
 
-- the destination laptop having access to the same music files
-- those files being matchable by full path or, preferably, by relative path inside the configured music roots
-- if the root layout changed, import also tries a unique relative-path suffix match and then a unique artist-plus-title match before giving up
+Choose a cortina set and default tanda size, name the pattern, and select
+**Save new pattern**. The table shows those three settings for each saved
+pattern. Select a row’s radio button to apply it while the playlist is idle
+and outside Live mode. The trash icon removes the saved definition and leaves
+the current settings and playlist entries in place.
 
-If a track cannot be matched locally during import, that item is skipped and the import result reports warnings.
+Click a saved row to load its name and values for editing. **Save changes**
+updates that row. Change the name and choose **Save new pattern** to keep the
+original and add a copy. Use the radio button to apply the edited pattern.
 
-#### Grouped M3U / M3U8 Playlist Format
+The first time Playlist patterns is available, Tanda Forge saves your current
+sequence, cortina set and default tanda size as **Existing settings** and
+selects it. You can keep using your current setup without taking any action.
 
-This is the portability format.  It is useful when:
-
-- you want to move a playlist to another laptop that has the same music folder layout
-- you want a format that other playlist tools can still open
-- you want a simpler text-based interchange file
-
-How Tanda Forge writes grouped M3U:
-
-- each tanda is written as a contiguous grouped block
-- group information is written using `group-title` and `#EXTGRP`
-- track entries are written using relative paths where possible
-- plain standalone track rows are written as normal ungrouped entries
-- when **Include cortinas** is selected, cortinas are interleaved at their
-  playlist boundaries
-- entry paths are calculated from the folder containing the saved M3U, allowing
-  music and cortina roots to be separate sibling folders
-
-How Tanda Forge reads grouped M3U:
-
-- contiguous entries with the same `group-title` or `#EXTGRP` are treated as one tanda
-- ungrouped entries are imported as standalone track rows
-- tanda boundaries behave like normal tanda gaps after import
-- ungrouped cortina entries are imported like other standalone tracks; M3U does
-  not preserve their Tanda Forge cortina-slot identity
-
-What grouped M3U does **not** fully preserve:
-
-- full tanda metadata beyond basic grouping
-- playlist sequence rules
-- expected tanda sizes from the configured sequence
-- saved cortina slot choices
-- richer Tanda Forge-specific state
-
-So grouped M3U should be treated as a best-effort interchange format, not as the canonical archive format.
-
-#### Cross-Laptop Use
-
-If you are sending a playlist to another laptop, the most reliable arrangement is:
-
-- both machines have the same relative folder structure inside the music roots
-- for example both contain something like `Tango/Di Sarli/...` and `Vals/...`
-- the absolute root path can differ between laptops
-
-This is why relative paths are preferred for grouped M3U import/export.
-For a library with separate `music` and `cortinas` folders, saving the M3U in
-their common parent folder produces entries such as `music/Tango/...` and
-`cortinas/...`. Saving it inside the music folder also works: cortinas use a
-path such as `../cortinas/...`. The playlist no longer has to reside inside the
-music root.
-
-Things that can still cause warnings or skipped items:
-
-- files missing on the destination machine
-- duplicate relative paths in different roots
-- a playlist built from a library that is not organized the same way on the receiving machine
-
-For a reliable backup and restore of a playlist between Tanda Forge systems, JSON remains the recommended format. Grouped M3U is useful when you want a more portable interchange file that other playlist tools can also open.
+### Timing and Cortinas
 
 The playlist timing values affect how one item leads into the next:
 - Positive value: silence/pause before the next track or cortina starts.
@@ -173,29 +119,20 @@ cleared and the playlist reassigns cortinas from the newly selected set. If you
 extend the playlist with more tandas, only the new cortina rows are filled from
 the current set; already assigned cortina rows stay as they were.
 
-<img src="../images/user-guide/04-tanda-sequence.png" width="200px">
+### Build the Running Order
 
-The sequence also supports grouped alternatives with independent sizes, for example:
-`3T 3T 3W 3T 3T (2C 3M)`.
-This means that slot can accept either a 2-track Candombe tanda or a 3-track Milonga tanda.
-The sequence field validates both syntax and style letters, so any unknown letter code is flagged until it matches a configured style-family code.
+You can prepare the playlist before the event or build it one tanda at a time.
+Tanda Forge reopens the current playlist when you restart.
 
-Use `*` in place of a style letter to accept any style in any app language.
-`1*` accepts one track, and `2*` accepts exactly two tracks, including a mix
-such as one Tango and one Milonga. You can also use the wildcard in a group.
-`(3T 2*)` accepts either a three-track Tango tanda or two tracks of any styles.
+- Click an empty slot to set the search filters to the style and size for that
+  position. Use **P** on a tanda or track to add it to the playlist, or drag it
+  into the slot.
+- Use [Clear and Auto-Fill](#clear-and-auto-fill) to build a starting playlist
+  from saved tandas or generate it from library tracks.
+- Use the playlist controls to play or stop, filter the running order, or open
+  the diversity viewer to review it before going live.
 
-The playlist can be pre-built prior to the event or built one tanda at a time as the evening progresses.  Currently the system only supports one playlist
-and re-opening the application will re-open the playlist ready to go.
-
-Across the top are:
-- Button to open the diversity viewer for this playlist
-- Play button
-- Stop button
-- Contents filter - to help see all tandas by one orchestra for example
-- Clear button - clear only, clear and auto-fill, or clear and auto-generate
-
-#### Playlist diversity
+### Playlist diversity
 
 Click the graph button beside **Playlist** before going live. Start with
 **Tandas to review** to find sets worth auditioning, then scan the **Playlist
@@ -300,26 +237,16 @@ can run without cortina audio. During live playback, the action clears only
 upcoming editable positions. Use **Auto-fill playlist cortinas** to bring back
 the cortinas from a chosen set.
 
-Tandas show their overall style letter and then the name of the tanda if specified followed by a summary of the artist composition, whether sung, the years of the tracks in the tanda, the range of tempos in the tanda and the duration of the tanda.
+### Audience Display Board
 
-TIP - If you want to slip a final track in at the end of the evening such as a cumprasita or a venue favourite, add an empty tanda at the end, add your track of choice, then remove the cortina between it and the previous tanda and the song will simply play immediately after the last song of the previous tanda!  No need to modify the tandas in the playlist!
-
-<img src="../images/user-guide/05-playlist.png" width="400px">
-
-Cortinas are optional and if used, the DJ can set up sets of tracks such as Salsa, Swing, Blues or whatever and then choose which set to use for the playlist.
-Once chosen, each new tanda is automatically allocated a track from that set.  Individual cortinas can be changed for any track from any set and the DJ can listen
-on headphones to help choose.
-
-To build tandas, the DJ can pick ready made tandas from one of the built-in collections in the clipboard or start building a tanda, either straight into the playlist or using a tanda designer tab in the right hand column.  
-
-In the top right the DJ can click the display board button and a pop-out window will appear which shows the current playing track information and tanda information from the main output only. Headphone preview is never shown on the audience-facing display board. Drag the wide strip along the top of this frameless window to another monitor, then double-click the strip to maximize or restore it. This makes it easy to fill a connected TV or projector without visible window controls. Background images for this can be configured using the background images folder set in the library tab.
+Use the monitor button in the top toolbar to open the Display Board. It shows
+the main output’s track and tanda information and excludes headphone previews.
+Drag the strip at the top to move it to another screen. Double-click the strip
+to maximize or restore it. Set the background image folder in **Settings → Library**.
 
 See the [remote display guide](remote-display-guide.md) for networked TVs and Raspberry Pi kiosks.
 
-If no images are set up then a simple set of coloured dots will come and go on
-the screen in the background instead. The fallback uses a lighter dark overlay
-so its colours remain visible while the display text stays readable. Images
-work better.
+Without images, the board uses an animated background with coloured dots.
 Some amplifiers and DSP processors buffer audio before playing it, and network
 outputs such as AirPlay/Shairport can add several more seconds. Without
 compensation, the audience screen may announce the next track or cortina before
@@ -331,8 +258,6 @@ the click heard through the selected main output; clicks occur every five
 seconds and each adjustment is saved immediately.
 
 ![Audio/video lag calibration popup with slider and click-track control](../images/user-guide/display-calibration.png)
-
-The audience sees the separate Display Board window. Open it using the monitor button in the main toolbar.
 
 ![Separate audience Display Board showing track and tanda information](../images/user-guide/02-display-board.png)
 
@@ -354,12 +279,14 @@ into Search and start building a tanda.
 
 ### Music Styles
 
-See also the automatic detection of high level music styles, an optional way to get a large collection ready for use even when the tracks do not have suitable metadata embedded in the files.
+See [Automatic style analysis](#automatic-style-analysis) to classify tracks
+with missing style metadata.
 
 If your next slot calls for a traditional vals, open the **Vals** style’s context menu and choose the subtype. Set **Tanda size** to the slot’s required length, then open **Tandas** to compare ready-made sets.
 
-The system is given a number of single letter styles such as **T** or **V** or **M**.  Each one has a name such as "Tango". Then zero or more sub-styles can be added such as "Alternative", "Contemporary", "Traditional".  The system allows tandas that match any of the sub-styles or the
-main style name as valid for a playlist position marked with the single letter such as "T".
+Each style family has a sequence code, such as **T** for Tango, and can have
+sub-styles such as Traditional or Alternative. A rule like `3T` accepts the
+whole family. Use `3T[Traditional]` to require that specific sub-style.
 
 <img src="../images/user-guide/06-styles.png" width="100%">
 
@@ -387,19 +314,17 @@ lets the DJ limit the tanda search to tandas of a specific size such as `3` or
 `4`. Setting it to **Any** removes that size filter, so tandas of all lengths
 can appear in the search results.
 
-Right Clicking (or press and hold) a style pill button will show the sub-styles if available allowing specific searches for "alternative" tracks and tandas.
-Long-pressing a style pill (about 1 second) opens the same sub-style menu.
+Right-click or hold a style button for about a second to open its sub-style filters.
 
 <img src="../images/user-guide/07-search-styles.png" width="400px">
 
-Note, that the sub-styles can be used not only for "Nuevo" or "Traditional" or "Contemporary" but could be "Stompy" and "Lyrical" and "Slow" or "Fast" or whatever might be useful.  The DJ just decides whether to use named collections to track say Lyrical tandas or whether to use styles and then use the search filters.  Whichever works for them.
+Use custom sub-styles such as **Lyrical** when you want to filter or define
+playlist rules. Use a named collection to keep a curated group together.
 
 
 ### Modes
 
 Use **Preparation** to audition candidates, **Edit** to correct several tracks in succession, and **Live** to run the event. Check the mode before clicking a track during the evening.
-
-The system uses modes of operation to make the application easy to use or safe.
 
 <img src="../images/user-guide/08-mode.png" width="200px">
 
@@ -409,10 +334,8 @@ The system uses modes of operation to make the application easy to use or safe.
 
 ### Controls
 
-See playlist image above.
-
-In live mode, to start the playlist, the DJ can click the small "play" button at the top or click a tanda summary in the playlist.  If the chosen tanda starts with a
-cortina, and if cortinas are in use, the system will play that cortina before the tanda begins.
+In Live mode, use **Play** to start or resume the playlist. Playback includes
+the lead-in cortina when one is assigned.
 
 If the DJ clicks an individual track in **Search** or **Clipboard** while
 nothing is playing in **Live** mode, Tanda Forge asks for confirmation and
@@ -441,47 +364,26 @@ If the next item is a tanda and **Gap before tanda** is negative, its first
 track mixes into the end of that fade. **Play** lets the cortina play to its
 end. You can still press **Stop** after choosing **Play**.
 
-Each track has a headphone icon shown next to the elipsis menu button if headphone output has been configured.  The system will try to ensure headphone output is not the live
-output when setting up but some systems can present the same output under different names such as "Default" and "Main speakers" and the app has no way to spot this so it is 
-still possible to set both to the same output but hopefully the DJ knows they have done this and manage the use of headphones appropriately!
-
-The compression slider when available will mix the reduced "dynamic range" version of the song with the normal track allowing some or all of the compression to be used.  Under 
-normal use the DJ should set this to 0%.
+If headphone output is configured, use the headphone icon to preview tracks.
+Two device labels can refer to the same physical output. Test both outputs
+before the event.
 
 <img src="../images/user-guide/09-now-playing.png" width="500px">
 
-When the DJ wants the evening to finish automatically they can set the
-`Remaining Tandas` number first and then enable the control when ready. The
-field stays editable even while the option is off, so the display board does
-not briefly announce the wrong countdown while the DJ changes the value. The
-field supports `0` to `4` and defaults to `1`.
-The current tanda counts as `1`, so:
-- `0` means stop after the current tanda;
-- `1` means stop after the next tanda;
-- higher values keep counting down one tanda at a time until the stop point is reached.
+To end the evening automatically, set **Remaining Tandas** before enabling the
+last-tanda control. Choose `0` to stop after the current tanda, `1` to stop
+after the next, or up to `4` to stop later. The default is `1`. Playback
+includes the final cortina if one is assigned.
 
-If cortinas are enabled, playback still includes the final cortina after the
-stop-triggering tanda. Display behavior is:
-- the final-tanda countdown line appears only when more than one tanda remains;
-- once the actual final tanda starts, the board shows only the final warning, not
-  both a countdown and a duplicate final-tanda message;
-- the audience display uses the full style or sub-style label, then a slightly
-  larger normalized artist line, and then an optional `Singer:` line when singer
-  metadata exists;
-- the progress line shows `Playing N/M`.
-- lead-in cortinas before counted-down tandas stay normal ("Cortina" + "This tanda: {style}" with the artist on the next line);
-- while tracks in the counted-down tandas are playing, the bottom-right area adds
-  a localized countdown line such as "Last two tandas";
-- while tracks in the actual final tanda are playing, that countdown line sits
-  above the localized "This is the last tanda" message;
-- the final cortina after that tanda shows only "That's all folks";
-- after that final cortina ends and playback stops, the display remains on "That's all folks" until new playback/display state replaces it.
+The board shows a countdown while more than one tanda remains, then **This is
+the last tanda** during the final tanda. Lead-in cortinas still announce the
+upcoming tanda. The final cortina shows **That's all folks**, which stays on
+screen after playback stops until new playback or display state replaces it.
 
-During normal playback, the bottom-right `Next tanda` line now includes the
-next tanda style and artist summary, for example `Next tanda: Tango from Di
-Sarli`. If the upcoming tanda has more than one distinct normalized artist, the
-artist part becomes the localized equivalent of `Various artists`. The display
-uses a smaller size and wider right-aligned line there so it is less likely to wrap.
+During normal playback, the board shows the current style or sub-style,
+artist, and singer if known. **Next Tanda** previews the upcoming style and
+artist, or **Various artists** if there is more than one. A multi-track tanda
+shows **Playing N/M**. A single-track tanda omits the counter and uses **Next**.
 
 <img src="../images/user-guide/10-last-tanda.png" width="500px">
 
@@ -656,117 +558,6 @@ Tanda Forge also handles some bulk edits directly. For example, use the built-in
 style rename to change **Waltz** to **Vals** across tracks, tandas, playlists,
 and the app’s screens. See [Manage Styles](#6-manage-styles-optional).
 
-### Export and Backup
-
-To share tonight’s running order, save a playlist. To share reusable sets, export tandas. For recovery after disk loss, use **System Export** and keep a separate backup of your source audio.
-
-![System Export and Import controls](../images/user-guide/system-transfer.png)
-
-There are three different import/export areas in the app and they serve different purposes:
-
-- **Playlist Files** in **Settings > Playlist**
-- **Export Tandas** in **Settings > Library**
-- **System Export / Import** in **Settings > Library**
-
-They are deliberately separate because they back up different levels of information.
-
-#### 1) Playlist Files
-
-Use this when you want to save or move the current playlist only.
-
-- save as JSON for the highest-fidelity Tanda Forge playlist backup
-- save as grouped M3U/M3U8 for broader interoperability
-- optionally include assigned cortinas in M3U/M3U8; their paths and the music
-  paths are resolved from the folder containing the saved playlist
-- import either format back into the current playlist
-
-After a successful import, Tanda Forge closes Settings and returns to the normal
-workspace with the Playlist tab active, so the imported result is immediately
-visible. A cancelled or failed import leaves Settings open for another attempt.
-
-JSON playlist files retain saved-master tanda identity. When importing an older
-JSON file that predates that identity field, Tanda Forge safely relinks a tanda
-to the database only when its name, styles, rating, instrumental state, and
-ordered tracks exactly match one unique saved tanda. Changed or ambiguous
-tandas remain playlist-local snapshots instead of overwriting a saved master.
-
-This does **not** back up your whole library database, saved tandas collection, waveform cache, compressed cache, or all app settings.
-
-#### 2) Export Tandas
-
-Use this when you want to preserve your curated saved tandas without exporting the whole application.
-
-What **Export Tandas** includes:
-
-- saved tanda definitions
-- tanda names
-- tanda styles
-- tanda ratings
-- tanda track membership
-- portable track references for matching on another machine
-
-What it does **not** include:
-
-- the audio files themselves
-- playlist state
-- waveform images
-- compressed playback files
-- application settings
-- logs
-
-This is useful when:
-
-- you have built up good tandas and want to archive them
-- you want to move tanda curation separately from the rest of the app state
-- you want a smaller export than a full system backup
-
-#### 3) System Export / Import
-
-Use this when you want a complete backup or a machine-to-machine restoration of the app state.
-
-What **System Export** includes:
-
-- database records
-- saved tandas
-- playlist persistence state
-- waveform cache
-- compressed cache
-- playable AIFF/AIF compatibility cache
-- logs
-- persisted application settings
-- only Tanda Forge-managed data files; Electron runtime cache folders such as `DawnCache` are excluded and recreated automatically
-
-What it does **not** include:
-
-- the external music files in your configured music folder
-- the external cortina files in your configured cortina folder
-- the external display-image files in your configured background-image folder
-
-This is the right option when:
-
-- you are backing up the working state of the application
-- you are moving to another laptop and want the same database and caches
-- you want the easiest restore path after corruption or accidental reset
-
-System Export now runs in the background after you choose the destination
-folder. You can keep using the app while the backup is written. If you try to
-close the app before it finishes, Tanda Forge warns that the backup is still
-running.
-
-While the backup runs, the same card shows a live checklist of the managed app
-data entries being copied. Each completed item receives a green circular tick,
-so you can see which parts are done and which part is currently in progress.
-
-#### Practical Recommendation
-
-Choose the export/import path based on what you are trying to preserve:
-
-- **Current playlist only**: use **Playlist Files**
-- **Saved tandas only**: use **Export Tandas**
-- **Everything about the app state**: use **System Export / Import**
-
-If in doubt, use **System Export** for backup and **JSON playlist export** for sharing or transferring a currently prepared playlist.
-
 ### Working With Tandas
 
 For a dancer’s request, send the recording to Designer with **T** and choose **Complete Tanda** to keep it as an anchor. Audition the suggested companions, then add the tanda to the intended playlist slot.
@@ -906,26 +697,16 @@ new empty tanda at the configured default size and occupies its first slot.
 Further tracks sent with **T** are added to the next slots of that same tanda in
 the order sent. The **P** action remains the separate playlist-building path.
 
-Deleting or removing a tanda depends on where you are looking at it:
-
-In a playlist tanda's compact menu, **C** copies the tanda to the active
-clipboard collection and leaves the playlist unchanged. The localized remove
-letter (for example **R** in English) asks whether to send the tanda to the
-active clipboard collection before removing it, remove it only from the
-playlist, or cancel. Either removal choice leaves an empty playlist slot.
-
-- **Delete a saved tanda itself**: open it in the Tanda Designer with **T**, then click **Delete**. This removes the tanda record, so it disappears from collections and can no longer be used in playlists.
-- **Remove a tanda from a clipboard collection only**: use **R** on the tanda in that collection. This removes it from that collection view, but does not delete the tanda from the library if it still exists elsewhere.
-- **Remove or delete from the playlist editor**: click **Delete tanda** to choose
-  **Remove from playlist** or **Delete from database**. Removal clears only that
-  playlist slot and keeps the saved tanda. Database deletion permanently removes
-  the saved master from collections and every occurrence in the current
-  playlist. For a tanda that exists only in the playlist, **Delete from
-  database** is not shown because there is no saved record; the tanda does not
-  need to be saved. The playlist keeps its sequence
-  shape by leaving an empty placeholder slot. The tanda row's **R** action remains
-  the quick remove-only path.
-- **Delete a tanda seen in a collection**: as a safe rule, use **T** to send it to the Tanda Designer and then use **Delete** there.
+- **Playlist row:** **C** copies the tanda to the active collection. **R**
+  offers to send it to that collection and remove it, remove it only, or cancel.
+  Both removal options leave the slot empty.
+- **Clipboard collection:** **R** removes the tanda from that collection.
+- **Playlist editor:** the trash icon offers **Remove from playlist**, which
+  keeps the saved tanda and leaves an empty slot, or **Delete from database**,
+  which removes the saved tanda from collections and every occurrence in the
+  current playlist. A playlist-only tanda has no database record to delete.
+- **Tanda Designer:** use **T** to open the saved tanda, then use the trash
+  icon to delete its library record.
 
 Re-ordering can happen in more than one place:
 
@@ -937,18 +718,17 @@ Re-ordering can happen in more than one place:
 
 ![Now Playing](../images/user-guide/15-now-playing-waveform.png)
 
-The bar across the top of the app shows the song now playing.  As well as the artist and title etc. it also shows the "waveform" of the song's loudness over time.  In modes other than 
-"Live" clicking somewhere on that waveform will skip the playback to that position either forwards or backwards.  This is useful to quickly assess if there is singing in a song when 
-classifying or simply to hear how a track ends.
+The top bar shows the current track and its waveform. Outside Live mode, click
+the waveform to jump to a position, for example to check for vocals or hear
+the ending.
 
 Waveform images are derived cache files stored beside the database, rather than
 binary data inside it. Selecting a track normally loads its existing cache; if
 one is genuinely missing or invalid, the app can regenerate it on demand.
 
-Below the now playing text is a compression control.  "Compression" in this context is a dynamic-range compression in which the quieter parts of the track are made louder - almost as loud
-as the loudest parts of the song.  This removes the dynamic effects the orchestra intended but is useful when there is a lot of chatter on the dance floor, perhaps at the start of a new
-tanda or song as it makes the details otherwise lost stand out.  The DJ does not need to turn up the amplifier or mixer's volume control which might make the louder parts too loud and painful to hear.  This in turn allows those who wish to dance to hear the music's beat or details well enough to start dancing.  Once the chatter dies down
-the DJ can return the dynamic range by reducing the compression level back to zero.
+The [Compression slider](#compression-slider-behavior) helps lift quiet
+passages above room noise. Leave it at `0%` when the original dynamics are
+audible.
 
 ## Playlist
 
@@ -973,8 +753,6 @@ auto-generated tanda above a playlist-only variation that exceeds the slot size.
 
 The red **!** checks a tanda against its playlist slot. The [Playlist diversity](#playlist-diversity) report checks the tracks *within* each tanda for consistency.
 
-A playlist can be built up as required and then cleared using the **Clear** button.  This button will offer to just clear or to clear and re-fill.
-
 ### Clear and Auto-Fill
 
 Before replacing the running order, save it so you can return to it. Choose **Clear and auto-fill** to draw on established tandas, or **Clear and auto-generate** to build from individual tracks. Review the result before going live.
@@ -991,7 +769,7 @@ Before replacing the running order, save it so you can return to it. Choose **Cl
   consistent instrumental/sung and singer metadata, then close years and tempos.
   Those preferences relax progressively only when the library cannot otherwise
   fill a slot.
-- At the bottom of **Settings → Playlist**, the **Auto-generation** section sets
+- In **Settings → Playlist**, the **Auto-generation** section above **Playlist Files** sets
   the minimum time between tandas by the same orchestra. This is a firm rule for
   both auto-fill and auto-generation: at 60 minutes, another D'Arienzo tanda
   cannot be selected until its projected start is at least 60 minutes after the
@@ -1014,21 +792,218 @@ Before replacing the running order, save it so you can return to it. Choose **Cl
 
 If the tanda sequence configured uses a grouped option such as "3t 3t 3w 3t 3t (3m 3c 3f)" (where 'c' might be Candombe and 'f' might be Foxtrot) then a tanda matching any of those styles will be picked or built if required.
 
+**DJ hint: Generate a traditional starting playlist, then loosen the rules.**
+Save a **Traditional starter** pattern with the Traditional sub-style selected
+for each slot, for example `3T[Traditional] 3T[Traditional] 3W[Traditional] 3T[Traditional] 3T[Traditional] 3M[Traditional]`.
+Apply it in Preparation mode and choose **Clear and auto-generate** to build
+your starting playlist from tracks classified as Traditional. Review the
+result before going live.
+
+Then select a saved **Flexible milonga** pattern with the same sizes and
+style order, such as `3T 3T 3W 3T 3T 3M`. Switching patterns keeps the tandas
+you’ve already generated and lets you add or swap in Alternative tandas of the
+right style and size without a sub-style warning. Keep the same cortina set
+in both patterns if you want to preserve your cortina assignments.
+
+## Export and Backup
+
+To share tonight’s running order, save a playlist. To share reusable sets, export tandas. For recovery after disk loss, use **System Export** and keep a separate backup of your source audio.
+
+![System Export and Import controls](../images/user-guide/system-transfer.png)
+
+There are three different import/export areas in the app and they serve different purposes:
+
+- **Playlist Files** in **Settings > Playlist**
+- **Export Tandas** in **Settings > Library**
+- **System Export / Import** in **Settings > Library**
+
+They are deliberately separate because they back up different levels of information.
+
+### 1) Playlist Files
+
+Use **Settings → Playlist → Playlist Files** to save or move the current
+running order. For the full library and app data, use [System Export / Import](#3-system-export--import).
+
+#### Playlist Save / Import
+
+![Playlist Files controls](../images/user-guide/playlist-files.png)
+
+- **Save Playlist** uses the filename extension to set the format. Use `.json`
+  for Tanda Forge or `.m3u` / `.m3u8` for grouped interchange.
+- Select **Include cortinas** to export their assignments in JSON or interleave
+  their tracks in M3U/M3U8.
+- **Import Playlist** loads either format while playback is idle. On success,
+  Settings closes and the Playlist tab opens. On cancellation or failure,
+  Settings stays open.
+
+#### Native JSON Playlist Format
+
+This is the recommended format when the destination machine is also running Tanda Forge.
+
+JSON retains links to saved master tandas. Older JSON files without those
+links relink only when one saved tanda uniquely matches the name, styles,
+rating, instrumental state, and ordered tracks. Changed or ambiguous tandas
+stay as playlist-local snapshots. Playlist export excludes the full library,
+unrelated saved tandas, caches, and settings.
+
+What JSON preserves:
+
+- playlist order
+- individual track rows
+- tanda rows as tanda snapshots
+- tanda names
+- tanda track membership
+- mismatch markers
+- selected cortina set name
+- ordered cortina lists, including positions deliberately left empty
+
+What JSON still depends on:
+
+- the destination laptop having access to the same music files
+- those files being matchable by full path or, preferably, by relative path inside the configured music roots
+- if the root layout changed, import also tries a unique relative-path suffix match and then a unique artist-plus-title match before giving up
+
+If a track cannot be matched locally during import, that item is skipped and the import result reports warnings.
+
+#### Grouped M3U / M3U8 Playlist Format
+
+This is the portability format.  It is useful when:
+
+- you want to move a playlist to another laptop that has the same music folder layout
+- you want a format that other playlist tools can still open
+- you want a simpler text-based interchange file
+
+How Tanda Forge writes grouped M3U:
+
+- each tanda is written as a contiguous grouped block
+- group information is written using `group-title` and `#EXTGRP`
+- track entries are written using relative paths where possible
+- plain standalone track rows are written as normal ungrouped entries
+- when **Include cortinas** is selected, cortinas are interleaved at their
+  playlist boundaries
+- entry paths are calculated from the folder containing the saved M3U, allowing
+  music and cortina roots to be separate sibling folders
+
+How Tanda Forge reads grouped M3U:
+
+- contiguous entries with the same `group-title` or `#EXTGRP` are treated as one tanda
+- ungrouped entries are imported as standalone track rows
+- tanda boundaries behave like normal tanda gaps after import
+- ungrouped cortina entries are imported like other standalone tracks; M3U does
+  not preserve their Tanda Forge cortina-slot identity
+
+What grouped M3U does **not** fully preserve:
+
+- full tanda metadata beyond basic grouping
+- playlist sequence rules
+- expected tanda sizes from the configured sequence
+- saved cortina slot choices
+- richer Tanda Forge-specific state
+
+So grouped M3U should be treated as a best-effort interchange format, not as the canonical archive format.
+
+#### Cross-Laptop Use
+
+1. Save the playlist from the first laptop. Choose JSON for Tanda Forge or
+   grouped M3U/M3U8 for another player. Select **Include cortinas** if needed.
+2. Copy the playlist file to the other laptop. Keep the same relative folder
+   structure inside its music and cortina roots. The absolute roots can differ.
+3. Open **Settings → Playlist → Import Playlist** on the receiving laptop
+   and review any warnings. Missing files and duplicate or changed relative
+   paths can prevent matching.
+
+For M3U with sibling music and cortina folders, save the playlist in their
+common parent so it can refer to `music/Tango/...` and `cortinas/...`. Saving
+inside the music folder also works, with paths such as `../cortinas/...`.
+Use [System Export / Import](#3-system-export--import) to move the app’s full
+data folder.
+
+### 2) Export Tandas
+
+Use this when you want to preserve your curated saved tandas without exporting the whole application.
+
+What **Export Tandas** includes:
+
+- saved tanda definitions
+- tanda names
+- tanda styles
+- tanda ratings
+- tanda track membership
+- portable track references for matching on another machine
+
+What it does **not** include:
+
+- the audio files themselves
+- playlist state
+- waveform images
+- compressed playback files
+- application settings
+- logs
+
+This is useful when:
+
+- you have built up good tandas and want to archive them
+- you want to move tanda curation separately from the rest of the app state
+- you want a smaller export than a full system backup
+
+### 3) System Export / Import
+
+Use this when you want a complete backup or a machine-to-machine restoration of the app state.
+
+What **System Export** includes:
+
+- database records
+- saved tandas
+- playlist persistence state
+- waveform cache
+- compressed cache
+- playable AIFF/AIF compatibility cache
+- logs
+- persisted application settings
+- only Tanda Forge-managed data files; Electron runtime cache folders such as `DawnCache` are excluded and recreated automatically
+
+What it does **not** include:
+
+- the external music files in your configured music folder
+- the external cortina files in your configured cortina folder
+- the external display-image files in your configured background-image folder
+
+This is the right option when:
+
+- you are backing up the working state of the application
+- you are moving to another laptop and want the same database and caches
+- you want the easiest restore path after corruption or accidental reset
+
+System Export now runs in the background after you choose the destination
+folder. You can keep using the app while the backup is written. If you try to
+close the app before it finishes, Tanda Forge warns that the backup is still
+running.
+
+While the backup runs, the same card shows a live checklist of the managed app
+data entries being copied. Each completed item receives a green circular tick,
+so you can see which parts are done and which part is currently in progress.
+
+### Practical Recommendation
+
+Choose the export/import path based on what you are trying to preserve:
+
+- **Current playlist only**: use **Playlist Files**
+- **Saved tandas only**: use **Export Tandas**
+- **Everything about the app state**: use **System Export / Import**
+
+If in doubt, use **System Export** for backup and **JSON playlist export** for sharing or transferring a currently prepared playlist.
+
 ## Track Meta data
 
 If several recordings have inconsistent orchestra credits, open the editor with **E** and use the artist field’s **S** button to find related entries. Switch to **Edit** mode for a series of corrections.
 
-Any track data can be modified by using the **E** menu option which opens the editor or alternatively if doing many, set the mode to **Editor** which will keep the editor window open allowing single clicks on tracks to load the data for editing.
-
-Each field can be modified and can also be used to add to a search for similar items using the **S** button next to each field - the current field value is appended to the search
-
-Field labels and supporting text use softer colours from the selected theme so
-editable values stand out.
+Use **E** to edit a track. In **Edit** mode, the editor stays open as you
+select tracks. Use **S** beside a field to add its value to the search.
 
 For entered BPM, automatic estimates and confirmed tap-tempo corrections, see
 [BPM values in the track editor](#bpm-values-in-the-track-editor).
 
-To remove an unwanted track, open it in the editor and choose **Delete track**.
+To remove an unwanted track, open it in the editor and click the trash icon.
 After confirmation the track is logically removed: it no longer appears in
 searches, restored collections, tanda building, playlist playback, or auto-fill,
 even after later rescans. The confirmation includes an optional, unchecked choice
@@ -1249,7 +1224,7 @@ Follow the Library setup flow from adding roots to checking readiness. If you ar
 You need at least one music folder and, for a full DJ setup, a cortina folder.
 
 1. Open **Settings** (gear icon).
-2. In **System**, click **Add Music Folder** and choose a folder.
+2. In **Library**, click **Add Music Folder** and choose a folder.
 3. (Optional) Click **Add Cortina Folder** and choose a folder.
 4. Follow the **Library setup flow** shown in **Settings > Library**.
 5. If migrating from an older Tanda Player system, review style mappings and use **Legacy Import** first.
@@ -1307,22 +1282,8 @@ If the database has been erased or corrupted and you do **not** have a full syst
 
 ### 5) Importing a Playlist Onto Another Laptop
 
-For a second laptop with access to the same music library layout:
-
-1. Export the playlist from the first laptop:
-   - use JSON for the most faithful Tanda Forge transfer
-   - use grouped M3U/M3U8 for broader compatibility, selecting **Include
-     cortinas** when the receiving player should play them
-2. Copy the playlist file to the second laptop.
-3. Ensure the second laptop has the same relative music and cortina folder
-   layout. Keeping the M3U in the common parent of those folders is the clearest
-   portable arrangement.
-4. Open **Settings > Playlist** on the second laptop.
-5. Use **Import Playlist**.
-6. Review any warnings about missing or ambiguous files.
-
-If your goal is to move the whole application state rather than just the playlist, use **System Export / Import** instead.
-
+See [Cross-Laptop Use](#cross-laptop-use) for file formats, folder layout, and
+import checks.
 
 ### 2) Select Audio Outputs
 
@@ -1366,13 +1327,9 @@ overrides during playback can change the actual finish.
 
 ### 5) Configure Playlist Defaults (Optional)
 
-For a repeating programme, enter a sequence such as `4T 4T 3W 4T 4T 3M`. The sequence gives each playlist slot a target style and length, while the default size gives a new draft a starting point.
-
-![Tanda sequence field and syntax hint](../images/user-guide/playlist-settings.png)
-
-1. In **Settings → Playlist**, set **Default tanda size** beside **Tanda sequence**,
-   and set your start time in **Schedule**.
-2. Choose a **Cortina Set** and **Duration** if you use cortinas.
+See [Playlist Setup](#playlist-setup) for sequence, cortina set, and default
+tanda size. In **Settings → Playlist → Schedule**, set your start and expected
+end times. Set **Cortina duration** if you use cortinas.
 
 To reset playback counters, use **Settings → System → Collections → Clear play
 counts**. This control is separate from playlist sequence and tanda size.
@@ -1476,12 +1433,11 @@ In **Settings -> Library**, the controls are grouped by purpose and tied togethe
   Before scanning, rename files such as `Lisboa%20-%20Final%20Edit.m4a` to
   `Lisboa - Final Edit.m4a`. If the file is already in the library, rescan the
   relevant folder after renaming it.
-- In normal use, this means a rescan should skim quickly over existing known files and only do real work for genuinely new or changed files. If you add one CD's worth of tracks, the scan should mostly skim the existing collection and then spend its effort on that newly added material.
-- A normal rescan can still fill in metadata for a track if the stored Tanda Forge field is blank and the rescan can now read a non-blank value from the file or imported metadata source.
+- Rescans focus analysis on new or changed files and can fill blank metadata
+  when the file or import provides a value.
 - **Remove** beside a configured root unloads that folder from the library after an explicit warning about the tracks removed and dependent tandas/playlists invalidated.
-- If you intentionally want to rebuild track text fields from stored tags after parser changes, use **Re-parse Stored Metadata** instead of a normal scan.
-- **Re-parse Stored Metadata** rebuilds title, artist, artist summary, and singer from already stored tag data.
-  - Use this after parser changes or metadata cleanup when you want to refresh credits without rerunning ffmpeg analysis, waveform PNG generation, or compressed-cache work.
+- **Re-parse Stored Metadata** refreshes title, artist, artist summary, and
+  singer from stored tags without reanalysing audio or rebuilding caches.
 - **Audio Similarity**, immediately after Re-parse Stored Metadata, is a
   post-setup maintenance panel for opening or generating the similarity report.
   It is separate from folder configuration because it operates on an already
@@ -1490,9 +1446,6 @@ In **Settings -> Library**, the controls are grouped by purpose and tied togethe
 - **Library Maintenance** contains database-only cleanup.
 - **System Export / Import** backs up or restores the complete application data folder (database, caches, logs, and persisted settings).
 - **System Export** must be written outside the active Tanda Forge data folder. Exporting into a subfolder of the live data directory is blocked to prevent recursive self-copy and runaway disk usage.
-- The startup update popup is informational only. It points you at the GitHub releases page but does not auto-update the app.
-
-The legacy migration card is shown separately from the resumable startup flow, and the remaining scan/cache/maintenance/backup tools sit inside one shared manual-tools area so their optional/manual role is clear.
 
 AIFF/AIF and Apple Lossless (ALAC) M4A files are supported even when
 Electron/Chromium cannot play the source directly. Tanda Forge uses FFmpeg to
@@ -1573,8 +1526,8 @@ Check **Settings → Diagnostics** for:
 
 If Search shows two transfers of a favourite recording, compare the same relative passage in the report. Check affected tandas before choosing which version to use in a particular slot.
 
-Tanda Forge 0.4.0 adds a local audio-similarity report. Open **Settings →
-Library → Audio similarity report**, then choose **Generate report**. The first
+Open **Settings → Library → Audio similarity report**, then choose
+**Generate report**. The first
 run decodes each active music track after its saved start/end trims; later runs
 reuse unchanged analysis data while analysing newly imported or changed tracks.
 The report enters its progress state as soon as generation starts, and you can

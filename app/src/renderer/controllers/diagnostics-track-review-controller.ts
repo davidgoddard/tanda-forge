@@ -1,3 +1,4 @@
+import { setRemoveButtonIcon } from "../modules/remove-button.js";
 import { localAudioUrl } from "../modules/local-audio-url.js";
 
 export interface DiagnosticsTrackReviewOptions {
@@ -245,12 +246,13 @@ export const createDiagnosticsTrackReview = (options: DiagnosticsTrackReviewOpti
         setStatus(message);
       });
       okButton.disabled = track.acknowledged;
-      addButton(t("trackEditorDelete"), async () => {
+      const deleteButton = addButton(t("trackEditorDelete"), async () => {
         const removeFile = await showDeleteTrackModal();
         if (removeFile === null) return;
         const result = await window.tanda!.deleteTrack({ id: track.id, removeFile });
         if (result.ok) await renderDiagnosticsDataReadiness();
       });
+      setRemoveButtonIcon(deleteButton, t("trackEditorDelete"));
       panel.append(heading, sourcePath, reviewNotice, playbackState, waveform, startLabel, endLabel, actions);
     };
 

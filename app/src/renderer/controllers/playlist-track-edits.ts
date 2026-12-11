@@ -122,6 +122,7 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
         styles: previewStyles,
         trackSlots: previewTrackSlots,
       };
+      deps.cacheTrack(track);
       const validation = deps.validateTandaForSlot(previewTanda, insertIndex);
       if (
         validation.reason === "style" &&
@@ -150,7 +151,6 @@ export const createPlaylistTrackEdits = (deps: PlaylistTrackEditsDependencies) =
       }
       tanda.trackSlots = previewTrackSlots;
       tanda.styles = previewStyles;
-      deps.cacheTrack(track);
       const mismatch =
         validation.reason === "style" || validation.reason === "count"
           ? validation.reason

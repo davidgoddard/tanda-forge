@@ -1,3 +1,4 @@
+import { setRemoveButtonIcon } from "../modules/remove-button.js";
 import type { PlaylistPlaybackState } from "../playback-types.js";
 import type { TandaDraft } from "../domain.js";
 import type { AppApi, LibraryRoot } from "../../shared/types.js";
@@ -312,7 +313,7 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
       path.textContent = root.path;
       path.title = root.path;
       const removeBtn = document.createElement("button");
-      removeBtn.textContent = deps.t("removeRootButton");
+      setRemoveButtonIcon(removeBtn, deps.t("removeRootButton"));
       removeBtn.addEventListener("click", async () => {
         await withLibraryMaintenanceProgress(removeBtn, "remove", async () => {
           const preview = await window.tanda?.getRootRemovalPreview(root.id);

@@ -113,7 +113,7 @@ Fix common audio issues before they reach the floor.
 
 ---
 
-### Optional automatic BPM measurement
+### ⏱️ Optional automatic BPM measurement
 
 Enable **Automatic BPM analysis** in **Settings → System** to measure BPM for
 existing music and newly imported tracks. The analyser was developed against
@@ -129,7 +129,9 @@ half/double-time interpretations can differ. See the
 [enable, disable and override instructions](docs/user-guide.md#automatic-bpm-measurement)
 and [illustrated explanation for technically interested DJs](docs/bpm-measurement.md).
 
-### Optional automatic style detection
+---
+
+### 🏷️ Optional automatic style detection
 
 Have thousands of tracks but no easy way to find the valses or milongas?
 The optional **Tango Audio Engine** was designed around traditional tango
@@ -199,14 +201,15 @@ Shape the night, not just the next tanda.
 
 ### 🗂 Traditional and Alternative Milongas
 
-Support evenings with structure such as tanda style sequence (Vals, Tango or Milonga) and use any size of tandas
+Supports differnt types of events, define the sizes and sequence of styles to play per tanda.  Define the start and end times and then see each tanda with an estimate of when it will play.
 
 * Use sub-styles in music classifications to distinguish traditional, contemporary, alternative or electronic versions of each style
 * Use searches on a sub-style to see only relevant options
+* Define the playlist style sequence broadly such as "4T" or if you have tagged traditional versus contemporary or alternative etc. then use "4T[Traditional]" so you only see relevant tandas and tracks.
 
 #### For traditional Milonga
 
-* Set the sequence to "4T 4T 3V 4T 4T 3M" or "3T 3T 3V 3T 3M" or any combination of size and style.
+* Set the sequence to "4T 4T 3V 4T 4T 3M" or "3T 3T 3V 3T 3M" or any combination of size and style and sub-styles.
 * Set cortina use to "none" or any named set you have, cortinas are automatically added between every tanda if enabled.
 * Playlist shows empty slots and existing tandas, click on them to set the search scope to that style and size of tanda automatically, then find the tanda you want and use 'P' menu to send to playlist.  Use 'M' to mark the tanda you wish to replace and the next 'P' will replace it - no drag/drop.
 
@@ -216,6 +219,8 @@ Support evenings with structure such as tanda style sequence (Vals, Tango or Mil
 * Set cortina use to "none" in the playlist
 * Set default tanda size to 1
 * Add individual tracks to the playlist
+
+---
 
 ### 📋 Clipboard & Collections Workflow
 

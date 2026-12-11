@@ -2,11 +2,12 @@ import { normalizeStyleName } from "./tanda-utils.js";
 import { splitStyleLabel } from "./style-families.js";
 
 export const ANY_STYLE_CODE = "*";
+export type SequenceAlternative = { count: number; code: string; subtype?: string };
 
 export type SequenceEntry = {
   count: number;
   code: string;
-  alternatives: Array<{ count: number; code: string }>;
+  alternatives: SequenceAlternative[];
 };
 
 export type StyleMap = Record<string, string[]>;
@@ -49,7 +50,7 @@ export const matchesSequenceStyle = (style: string, mappedStyles: string[]) => {
 };
 
 const parseSequenceToken = (token: string) => {
-  const match = token.match(/^(\d+)\s*([a-zA-Z]+|\*)$/);
+  const match = token.match(/^(\d+)\s*([a-zA-Z]+|\*)(?:\[([^\[\]()]+)\])?$/);
   if (!match) {
     return null;
   }
@@ -57,13 +58,22 @@ const parseSequenceToken = (token: string) => {
   if (!Number.isFinite(count) || count <= 0) {
     return null;
   }
-  return { count, code: match[2].toUpperCase() };
+  const subtype = match[3]?.trim();
+  if (match[3] && !subtype) return null;
+  return { count, code: match[2].toUpperCase(), ...(subtype ? { subtype } : {}) };
 };
 
 const tokenizeSequence = (input: string) => {
   const tokens: string[] = [];
   let current = "";
+  let inSubtype = false;
   for (const char of input) {
+    if (char === "[") inSubtype = true;
+    if (inSubtype) {
+      current += char;
+      if (char === "]") inSubtype = false;
+      continue;
+    }
     if (char === "(" || char === ")") {
       if (current.trim()) {
         tokens.push(current.trim());
@@ -87,7 +97,7 @@ const tokenizeSequence = (input: string) => {
   return tokens;
 };
 
-const normalizeSequenceEntry = (alternatives: Array<{ count: number; code: string }>) => {
+const normalizeSequenceEntry = (alternatives: SequenceAlternative[]) => {
   const primary = alternatives[0] ?? { count: 0, code: "?" };
   return {
     count: primary.count,
@@ -107,7 +117,7 @@ const parseSequenceInternal = (input: string) => {
     }
     if (token === "(") {
       index += 1;
-      const alternatives: Array<{ count: number; code: string }> = [];
+      const alternatives: SequenceAlternative[] = [];
       while (index < tokens.length && tokens[index] !== ")") {
         if (tokens[index] === "(") {
           return { entries, error: `Nested '(' is not allowed at token ${index + 1}.` };
@@ -234,17 +244,35 @@ export const getSequenceRule = (
   return sequence[wrappedIndex] ?? null;
 };
 
+const formatAlternative = ({ count, code, subtype }: SequenceAlternative) =>
+  `${count}${code.toUpperCase()}${subtype ? `[${subtype}]` : ""}`;
+
+export const getSequenceAlternativeStyles = (alternative: SequenceAlternative, map: StyleMap) => {
+  const styles = alternative.code === ANY_STYLE_CODE
+    ? Object.values(map).flat()
+    : map[alternative.code] ?? [];
+  return alternative.subtype
+    ? styles.filter((style) =>
+        normalizeStyleName(splitStyleLabel(style).variant) === normalizeStyleName(alternative.subtype!))
+    : alternative.code === ANY_STYLE_CODE ? [] : styles;
+};
+
 export const formatSequenceRule = (rule: SequenceEntry) => {
   if (!rule.alternatives || rule.alternatives.length === 0) {
-    return `${rule.count}${rule.code.toLowerCase()}`;
+    return `${rule.count}${rule.code.toUpperCase()}`;
   }
   if (rule.alternatives.length === 1) {
     const only = rule.alternatives[0];
-    return `${only.count}${only.code.toLowerCase()}`;
+    return formatAlternative(only);
   }
   return `(${rule.alternatives
-    .map((entry) => `${entry.count}${entry.code.toLowerCase()}`)
+    .map(formatAlternative)
     .join(" ")})`;
+};
+
+export const formatSequenceInput = (input: string) => {
+  const { entries, error } = parseSequenceInternal(input);
+  return error ? input : entries.map(formatSequenceRule).join(" ");
 };
 
 export const validateTandaForRule = (
@@ -252,6 +280,7 @@ export const validateTandaForRule = (
   styles: string[],
   rule: SequenceEntry,
   styleMap: StyleMap,
+  trackStyles?: string[],
 ): SequenceValidation => {
   const normalizedStyles = styles
     .map((style) => canonicalizeStyle(style))
@@ -262,6 +291,13 @@ export const validateTandaForRule = (
       continue;
     }
     anyCountMatch = true;
+    if (alternative.subtype) {
+      const mapped = getSequenceAlternativeStyles(alternative, styleMap);
+      if (trackStyles?.length === trackCount && trackStyles.every((style) => matchesSequenceStyle(style, mapped))) {
+        return { ok: true };
+      }
+      continue;
+    }
     if (alternative.code === ANY_STYLE_CODE) {
       return { ok: true };
     }

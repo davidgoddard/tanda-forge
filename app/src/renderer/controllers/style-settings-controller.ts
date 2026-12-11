@@ -1,3 +1,4 @@
+import { setRemoveButtonIcon } from "../modules/remove-button.js";
 import { sortBaseStyles, splitStyleLabel, composeStyleLabel, serializeStyleFamilies } from "../../shared/style-families.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
 import type { StyleFamily } from "../../shared/style-families.js";
@@ -219,8 +220,7 @@ export const createStyleSettingsController = (options: StyleSettingsControllerOp
 
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = t("styleRemove");
-      remove.setAttribute("aria-label", t("styleRemoveLabel", { style: family.base }));
+      setRemoveButtonIcon(remove, t("styleRemoveLabel", { style: family.base }));
       remove.addEventListener("click", async () => {
         const next = options.styleFamilies.filter((item) => item.code !== family.code);
         await setStyleFamilies(next);

@@ -309,6 +309,7 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
     storage: localStorage,
     elements: {
       languageSelect: deps.elements.languageSelect,
+      formTextSizeSelect: document.querySelector<HTMLSelectElement>("#form-text-size"),
       modeSelect: deps.elements.modeSelect,
       mainOutputSelect: deps.elements.mainOutputSelect,
       headphoneOutputSelect: deps.elements.headphoneOutputSelect,

@@ -1,4 +1,4 @@
-import type { SequenceEntry, StyleMap } from "./playlist-sequence.js";
+import { getSequenceAlternativeStyles, type SequenceEntry, type StyleMap } from "./playlist-sequence.js";
 
 export const getDefaultSlotSize = (
   rule: SequenceEntry | null,
@@ -22,10 +22,10 @@ export const getDefaultStylesForRule = (
       ? rule.alternatives
       : [{ count: rule.count, code: rule.code }];
   const styles = alternatives.flatMap((alternative) => {
-    if (alternative.code === "*" || alternative.code === "ANY") {
+    if (alternative.code === "ANY") {
       return [] as string[];
     }
-    return styleMap[alternative.code] ?? [];
+    return getSequenceAlternativeStyles(alternative, styleMap);
   });
   return Array.from(new Set(styles));
 };

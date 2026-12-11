@@ -2,6 +2,7 @@ type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 type GeneralSettingsElements = {
   languageSelect?: HTMLSelectElement | null;
+  formTextSizeSelect?: HTMLSelectElement | null;
   modeSelect?: HTMLSelectElement | null;
   mainOutputSelect?: HTMLSelectElement | null;
   headphoneOutputSelect?: HTMLSelectElement | null;
@@ -36,7 +37,21 @@ export type SettingsGeneralControllerDeps = {
 
 export const createSettingsGeneralController = (deps: SettingsGeneralControllerDeps) => {
   const initialize = () => {
-    const { languageSelect, modeSelect, mainOutputSelect, headphoneOutputSelect } = deps.elements;
+    const { languageSelect, formTextSizeSelect, modeSelect, mainOutputSelect, headphoneOutputSelect } = deps.elements;
+
+    if (formTextSizeSelect) {
+      const key = "tanda-form-text-size";
+      const apply = (value: string) => {
+        const size = ["100", "110", "120", "130"].includes(value) ? value : "100";
+        formTextSizeSelect.value = size;
+        formTextSizeSelect.ownerDocument.documentElement.style.setProperty("--form-text-scale", String(Number(size) / 100));
+        return size;
+      };
+      apply(deps.storage.getItem(key) ?? "100");
+      formTextSizeSelect.addEventListener("change", () => {
+        deps.storage.setItem(key, apply(formTextSizeSelect.value));
+      });
+    }
 
     if (languageSelect) {
       languageSelect.value = deps.readers.getLanguage();

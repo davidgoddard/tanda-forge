@@ -700,9 +700,8 @@
             </div>
           </div>
           <footer class="modal-footer">
-            <button id="track-editor-delete" class="danger" data-i18n="trackEditorDelete">
-              Delete track
-            </button>
+            <button id="track-editor-delete" class="danger remove-icon-button" data-i18n="trackEditorDelete"
+              data-i18n-attr="title,aria-label" aria-label="Delete track"></button>
             <button id="track-editor-close" data-i18n="close">
               Close
             </button>
@@ -735,7 +734,8 @@
           <footer class="cortina-picker-actions">
             <button id="cortina-modal-add" disabled data-i18n="cortinaAdd">Add</button>
             <button id="cortina-modal-replace" disabled data-i18n="cortinaReplace">Replace</button>
-            <button id="cortina-modal-remove" disabled data-i18n="cortinaRemove">Remove</button>
+            <button id="cortina-modal-remove" class="remove-icon-button" disabled data-i18n="cortinaRemove"
+              data-i18n-attr="title,aria-label" aria-label="Remove cortina"></button>
             <button id="cortina-modal-remove-all" disabled data-i18n="cortinaRemoveAll">Remove all cortinas</button>
             <button id="cortina-modal-autofill" data-i18n="cortinaAutofill">Auto-fill playlist cortinas</button>
           </footer>
@@ -1388,12 +1388,6 @@
                 />
               </div>
               <div class="settings-field">
-                <label for="playlist-cortina-set" data-i18n="cortinaSetLabel">
-                  Cortina set
-                </label>
-                <select id="playlist-cortina-set"></select>
-              </div>
-              <div class="settings-field">
                 <label for="playlist-cortina-duration" data-i18n="cortinaDurationLabel">
                   Cortina duration (sec)
                 </label>
@@ -1440,22 +1434,26 @@
                   </div>
                 </div>
               </section>
-              <div class="settings-field">
+              <section class="settings-subgroup settings-field wide" id="playlist-patterns">
+                <h4 data-i18n="playlistPatternsTitle">Playlist patterns</h4>
+                <div class="settings-field">
                 <label for="playlist-sequence" data-i18n="playlistSequenceLabel">
                   Tanda sequence
                 </label>
                 <input
                   id="playlist-sequence"
                   type="text"
-                  placeholder="3t 3t 3w"
+                  placeholder="3T 3T 3W"
                   data-i18n-attr="placeholder"
                   data-i18n="playlistSequencePlaceholder"
                 />
-                <p data-i18n="playlistSequenceHelp">
-                  Example: 3t 3t 3w 3t 3t (2c 3m). Group alternatives in brackets.
-                </p>
-              </div>
-              <div class="settings-field">
+                <button id="playlist-pattern-edit" type="button" data-i18n="playlistPatternEdit">Edit sequence</button>
+                </div>
+                <div class="settings-field">
+                  <label for="playlist-cortina-set" data-i18n="cortinaSetLabel">Cortina set</label>
+                  <select id="playlist-cortina-set"></select>
+                </div>
+                <div class="settings-field">
                 <label for="tanda-size-input" data-i18n="defaultTandaSize">
                   Default tanda size
                 </label>
@@ -1466,28 +1464,32 @@
                   max="10"
                   step="1"
                 />
-              </div>
-              <section class="settings-subgroup settings-field wide">
-                <h4 data-i18n="playlistTransferTitle">Playlist Files</h4>
-                <p data-i18n="playlistTransferSummary">
-                  Save the current playlist to JSON, or import a Tanda Forge playlist or track-only M3U/M3U8 file.
-                </p>
-                <p data-i18n="playlistTransferHelp">
-                  M3U import brings in individual tracks only. It does not preserve tanda grouping, cortina planning, or playlist settings.
-                </p>
-                <label class="settings-checkbox" for="playlist-save-cortinas">
-                  <input id="playlist-save-cortinas" type="checkbox" checked />
-                  <span data-i18n="playlistSaveCortinas">Include cortinas</span>
-                </label>
-                <div class="settings-actions">
-                  <button id="playlist-save-button" data-i18n="playlistSaveButton">
-                    Save Playlist
-                  </button>
-                  <button id="playlist-import-button" data-i18n="playlistImportButton">
-                    Import Playlist
-                  </button>
                 </div>
-                <div id="playlist-transfer-result" class="diagnostics-result diagnostics-log"></div>
+                <div class="settings-field">
+                  <label for="playlist-pattern-name" data-i18n="playlistPatternName">Pattern name</label>
+                  <input id="playlist-pattern-name" type="text" maxlength="80" />
+                  <button id="playlist-pattern-save" type="button" data-i18n="playlistPatternSave">Save new pattern</button>
+                  <button id="playlist-pattern-reset" type="button" data-i18n="playlistPatternReset">Use current values</button>
+                </div>
+                <table id="playlist-pattern-table">
+                  <thead><tr>
+                    <th scope="col" data-i18n="playlistPatternUse">Use</th>
+                    <th scope="col" data-i18n="playlistPatternColumn">Pattern</th>
+                    <th scope="col" data-i18n="cortinaSetLabel">Cortina set</th>
+                    <th scope="col" data-i18n="defaultTandaSize">Default tanda size</th>
+                    <th scope="col" data-i18n="playlistPatternActions">Actions</th>
+                  </tr></thead>
+                  <tbody></tbody>
+                </table>
+                <dialog id="playlist-pattern-editor" aria-labelledby="playlist-pattern-editor-title">
+                  <h4 id="playlist-pattern-editor-title" data-i18n="playlistPatternEdit">Edit sequence</h4>
+                  <div id="playlist-pattern-slots"></div>
+                  <footer class="playlist-pattern-footer">
+                    <button id="playlist-pattern-add-slot" type="button" data-i18n="playlistPatternAddSlot">Add slot</button>
+                    <form method="dialog"><button data-i18n="playlistPatternCancel">Cancel</button></form>
+                    <button id="playlist-pattern-editor-save" type="button" data-i18n="playlistPatternDone">Done</button>
+                  </footer>
+                </dialog>
               </section>
               <section class="settings-subgroup settings-field wide" id="playlist-auto-generation-settings">
                 <h4 data-i18n="playlistAutoGenerationSettingsTitle">Auto-generation</h4>
@@ -1510,6 +1512,28 @@
                   </p>
                 </div>
               </section>
+              <section class="settings-subgroup settings-field wide">
+                <h4 data-i18n="playlistTransferTitle">Playlist Files</h4>
+                <p data-i18n="playlistTransferSummary">
+                  Save the current playlist to JSON, or import a Tanda Forge playlist or track-only M3U/M3U8 file.
+                </p>
+                <p data-i18n="playlistTransferHelp">
+                  M3U import brings in individual tracks only. It does not preserve tanda grouping, cortina planning, or playlist settings.
+                </p>
+                <label class="settings-checkbox" for="playlist-save-cortinas">
+                  <input id="playlist-save-cortinas" type="checkbox" checked />
+                  <span data-i18n="playlistSaveCortinas">Include cortinas</span>
+                </label>
+                <div class="settings-actions">
+                  <button id="playlist-save-button" data-i18n="playlistSaveButton">
+                    Save Playlist
+                  </button>
+                  <button id="playlist-import-button" data-i18n="playlistImportButton">
+                    Import Playlist
+                  </button>
+                </div>
+                <div id="playlist-transfer-result" class="diagnostics-result diagnostics-log"></div>
+              </section>
             </div>
           </div>
           <div class="settings-tab" data-tab="system">
@@ -1526,6 +1550,15 @@
                     <p data-i18n="languageHelp">
                       Language selection affects UI labels and formatting.
                     </p>
+                  </div>
+                  <div class="settings-field">
+                    <label for="form-text-size" data-i18n="formTextSize">Form text and labels</label>
+                    <select id="form-text-size">
+                      <option value="100">100%</option>
+                      <option value="110">110%</option>
+                      <option value="120">120%</option>
+                      <option value="130">130%</option>
+                    </select>
                   </div>
                 </div>
               </section>
