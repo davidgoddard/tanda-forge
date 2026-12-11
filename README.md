@@ -85,7 +85,9 @@ No surprises when you're in front of a room.
 * Single-click pause after the current tanda for demos, announcements, or organiser interruptions, then single-click resume when ready
   - Create a "Performance" collection and fill with the special performance tracks
   - Safe start during a performance and stops after that track - no overrun.
-* Single-click mark the current tanda as the last tanda, so playback and display handling finish cleanly without trimming the playlist by hand
+  - Marker added to playlist where you left off
+  - Clicking first song of a tanda to resume will automatically play the cortina first
+* Single-click mark the current tanda as the last tanda, so playback and display handling finish cleanly without trimming the playlist by hand and you can work one tanda at a time, i.e. just because there is no next tanda yet does not cause the display board to say 'last tanda'.
 
 All movements of tandas and tracks is done through keyboard and menus, safer than drag/drop
 
@@ -235,6 +237,8 @@ Find, test, and assemble music quickly.
   every saved tanda containing one of those versions under Tandas
 * Stage ideas in clipboard collections
 * Iterate before committing to the playlist
+* Searches for names uses normalised names improving matching ability
+* Search results are scoped to current style, rating and tanda size of your current context.
 
 ---
 
