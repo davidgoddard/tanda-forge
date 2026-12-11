@@ -32,6 +32,8 @@ export const createSearchRequestLifecycle = (
     },
     beginExactSearch: () => {
       cancelQueuedQuery();
+      if (queuedInput !== undefined) timers.clearTimeout(queuedInput);
+      queuedInput = undefined;
       ++tandaRevision;
       return ++refreshRevision;
     },

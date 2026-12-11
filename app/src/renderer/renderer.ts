@@ -3424,51 +3424,59 @@ const runFindTandasForTrack = async (track: TrackRow) => {
   if (!window.tanda || !searchInput) return;
   // Exact results must supersede queued and in-flight text searches.
   const version = searchRequests.beginExactSearch();
-  const usage = (await window.tanda.getTrackTandaUsage([track.id]))[0];
-  if (version !== searchRequests.getRefreshRevision()) return;
-  if (!usage) return;
-  trackTandaUsageCache.set(track.id, usage);
-  const ids = [track.id, ...usage.recordingTrackIds.filter((id) => id !== track.id)];
-  const tracks = await window.tanda.getTracksByIds(ids);
-  const order = new Map(ids.map((id, index) => [id, index]));
-  tracks.sort((left, right) => (order.get(left.id) ?? ids.length) - (order.get(right.id) ?? ids.length));
-  tracks.forEach((item) => trackCache.set(item.id, item));
-  const matchingTandas = await window.tanda.getTandasByIds(usage.tandaIds);
-  if (version !== searchRequests.getRefreshRevision()) return;
-  matchingTandas.forEach(upsertTandaCache);
-  tandaSearchResults = matchingTandas.map((tanda) => ({
-    id: tanda.id,
-    name: tanda.name,
-    styles: [...tanda.styles],
-    rating: tanda.rating,
-    instrumental: tanda.instrumental,
-    total_duration_ms: tanda.total_duration_ms,
-    slot_count: tanda.slot_count,
-    track_count: tanda.track_slots.filter(Boolean).length,
-  }));
-  exactTrackTandaSearch = {
-    query: track.title.trim(), tracks, tandas: tandaSearchResults,
-  };
-  searchInput.value = track.title;
-  selectedStyles = [];
-  loadStyles();
-  setSearchState({
-    ...rendererUiStore.getState().search,
-    items: tracks,
-    total: tracks.length,
-    offsetStart: 0,
-    isLoading: false,
-    lastQuery: track.title,
-  });
-  renderSearchResults();
-  renderTandaSearchResults(true);
-  setActiveSearchTabState("search-tandas");
-  updateSearchTabVisibility();
-  // Show the tab without its click handler launching a general text search.
-  const panel = getSearchPanel();
-  const button = panel?.querySelector<HTMLElement>('button[data-tab="search-tandas"]');
-  if (panel && button) showPanelTab(button, panel, "search-tandas");
-  applySearchUiState("idle", version, tracks.length);
+  try {
+    const usage = (await window.tanda.getTrackTandaUsage([track.id]))[0];
+    if (version !== searchRequests.getRefreshRevision()) return;
+    if (!usage) return;
+    const ids = [track.id, ...usage.recordingTrackIds.filter((id) => id !== track.id)];
+    const tracks = await window.tanda.getTracksByIds(ids);
+    const order = new Map(ids.map((id, index) => [id, index]));
+    tracks.sort((left, right) => (order.get(left.id) ?? ids.length) - (order.get(right.id) ?? ids.length));
+    const matchingTandas = await window.tanda.getTandasByIds(usage.tandaIds);
+    if (version !== searchRequests.getRefreshRevision()) return;
+    trackTandaUsageCache.set(track.id, usage);
+    tracks.forEach((item) => trackCache.set(item.id, item));
+    matchingTandas.forEach(upsertTandaCache);
+    tandaSearchResults = matchingTandas.map((tanda) => ({
+      id: tanda.id,
+      name: tanda.name,
+      styles: [...tanda.styles],
+      rating: tanda.rating,
+      instrumental: tanda.instrumental,
+      total_duration_ms: tanda.total_duration_ms,
+      slot_count: tanda.slot_count,
+      track_count: tanda.track_slots.filter(Boolean).length,
+    }));
+    exactTrackTandaSearch = {
+      query: track.title.trim(), tracks, tandas: tandaSearchResults,
+    };
+    searchInput.value = track.title;
+    selectedStyles = [];
+    loadStyles();
+    setSearchState({
+      ...rendererUiStore.getState().search,
+      items: tracks,
+      total: tracks.length,
+      offsetStart: 0,
+      isLoading: false,
+      lastQuery: track.title,
+    });
+    renderSearchResults();
+    renderTandaSearchResults(true);
+    setActiveSearchTabState("search-tandas");
+    updateSearchTabVisibility();
+    // Show the tab without its click handler launching a general text search.
+    const panel = getSearchPanel();
+    const button = panel?.querySelector<HTMLElement>('button[data-tab="search-tandas"]');
+    if (panel && button) showPanelTab(button, panel, "search-tandas");
+  } catch (error) {
+    console.warn("Could not find tandas for track", error);
+  } finally {
+    if (version === searchRequests.getRefreshRevision()) {
+      patchSearchState({ isLoading: false });
+      applySearchUiState("idle", version, rendererUiStore.getState().search.total);
+    }
+  }
 };
 
 const resolveSearchStylesForPlaylistIndex = (index: number) => {

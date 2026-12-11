@@ -100,6 +100,30 @@ describe("desktop background selection reporting", () => {
 });
 
 describe("browser display background transitions", () => {
+  it("fades to the default background if a replacement stays unavailable", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const runtime = fs.readFileSync(path.join(process.cwd(), "app/src/renderer/remote-board.js"), "utf8");
+    const display = { mode: "normal", useBackgroundImages: true };
+    const changes: unknown[] = [];
+    let now = 4999;
+    const draw = runInNewContext(
+      runtime.slice(0, runtime.indexOf("const nodes")) +
+      runtime.slice(runtime.indexOf("const draw"), runtime.indexOf("const syncFullscreenButton")) + "draw",
+      {
+        latest: { display, background: { group: "images", normalAssets: [{ id: "next" }],
+          timeline: { assetIds: ["next"], epochMs: 0, intervalMs: 20000, fadeMs: 2500 } } },
+        shown: display, shownGroup: "cortina_images", pendingMode: "normal", pendingSince: 0,
+        performance: { now: () => now }, clockOffset: 0, cache: new Map(),
+        updateAssets: () => {}, setImage: (...args: unknown[]) => changes.push(args),
+      },
+    );
+    draw();
+    expect(changes).toEqual([]);
+    now = 5000;
+    draw();
+    expect(changes).toEqual([[undefined, 2500]]);
+  });
+
   it("fades the undimmed cortina layer above the normal image in both directions", async () => {
     const { runInNewContext } = await import("node:vm");
     const runtime = fs.readFileSync(

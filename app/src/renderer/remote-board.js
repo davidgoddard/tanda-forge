@@ -1,6 +1,7 @@
 const api = "/api/display/v1";
 const storageKey = "tanda-browser-display";
 const cortinaFadeMs = 1000;
+const backgroundFallbackMs = 5000;
 const nodes = Object.fromEntries(
   ["background", "background-next", "board", "title", "artist", "singer", "progress", "hint", "tanda", "status", "join", "code", "fullscreen"]
     .map((id) => [id, document.getElementById(id)]),
@@ -236,10 +237,11 @@ const draw = () => {
   const changedMode = shown?.mode !== "cortina" ? mode === "cortina" : mode === "normal";
   const expected = mode === "cortina" ? background.cortinaAssets : background.normalAssets;
   if (changedMode && display.useBackgroundImages && expected?.length && !ready && now - pendingSince < 750) return;
-  // Keep the outgoing image available until its replacement can actually fade in.
+  // Give delayed downloads time to crossfade, then fall back if the mode's image is still missing.
+  const expiredModeImage = shownGroup !== group && now - pendingSince >= backgroundFallbackMs;
   if (ready) setImage(target, timeline.fadeMs, group, background.dimOpacity ?? (mode === "cortina" ? 0 : 0.68));
   else if (!display.useBackgroundImages) setImage(undefined);
-  else if (!expected?.length || (matchesMode && !target)) setImage(undefined, 2500);
+  else if (!expected?.length || (matchesMode && !target) || expiredModeImage) setImage(undefined, 2500);
   if (shown === display) return;
   const layoutChanged = ["title", "artist", "singer", "progressText", "nextTandaHintText", "nextTandaText",
     "mode", "fontScale", "cortinaFontScale", "edgePaddingVmin", "autoFitText"]
