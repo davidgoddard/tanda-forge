@@ -26,6 +26,11 @@ identified as `DATA-<section>.R<n>` in order under each section. Sub-bullets use
 - DATA-002.R5: Platform user-data examples remain relevant only as defaults:
   macOS `~/Library/Application Support/<app>/`, Windows `%APPDATA%\\<app>\\`,
   Linux `~/.config/<app>/`.
+- DATA-002.R6: Only one running Tanda Forge process may own a configured data
+  root at a time, including when the root is shared by multiple computers. The
+  application must acquire an automatically released filesystem-backed lock
+  before opening the primary database and refuse startup or a location change
+  while another owner holds that lock.
 
 ## DATA-003 — Database Files
 

@@ -19,8 +19,9 @@ import { toDataURL } from "qrcode";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
 import { renameStyleFamily } from "./style/rename-family";
-import { getDataPaths, getDataRoot, getDefaultDataPath, setDataRoot,
+import { getDataPaths, getDataRoot, getDefaultDataPath, restoreDataRoot, setDataRoot,
   getTangoAudioEnginePath, setTangoAudioEnginePath } from "./data-location";
+import { DataRootInUseError, DataRootLock } from "./data-root-lock";
 import {
   appendLogEntry,
   clearDiagnosticsLogs,
@@ -177,11 +178,19 @@ import {
   ENGINE_RELEASES_URL,
   getEngineRelease,
 } from "./release-check";
+import { acquireSingleInstanceLock } from "./single-instance";
 
 const forcedUserDataRoot = process.env.TANDA_USER_DATA_ROOT?.trim();
 if (forcedUserDataRoot) {
   app.setPath("userData", path.resolve(forcedUserDataRoot));
 }
+
+let mainAppWindow: BrowserWindow | null = null;
+const ownsSingleInstanceLock = acquireSingleInstanceLock(app, () => mainAppWindow);
+if (!ownsSingleInstanceLock) {
+  app.quit();
+}
+const dataRootLock = new DataRootLock();
 
 let scanInProgress = false;
 const maintenance = new MaintenanceCoordinator();
@@ -196,7 +205,6 @@ const closeStateByWebContentsId = new Map<
   number,
   { allowClose: boolean; closeRequested: boolean }
 >();
-let mainAppWindow: BrowserWindow | null = null;
 let displayWindow: BrowserWindow | null = null;
 let lastDisplayPayload: DisplayUpdatePayload = {};
 const DEFAULT_MAIN_WINDOW_ZOOM_FACTOR = 0.72;
@@ -1160,7 +1168,16 @@ const registerIpc = () => {
   }));
 
   ipc.handle("data:setLocation", async (_event, selectedPath: string | null) => {
+    const previous = getDataRoot();
     const next = setDataRoot(selectedPath);
+    closeDb();
+    try {
+      dataRootLock.acquire(next);
+    } catch (error) {
+      restoreDataRoot(previous);
+      reopenDb();
+      throw error;
+    }
     legacyOverridesByRootId = new Map();
     reopenDb();
     loadLegacyOverrides();
@@ -3295,37 +3312,48 @@ const configureSessionPermissions = () => {
   );
 };
 
-app.whenReady().then(() => {
-  try {
-    initDb();
-    loadLegacyOverrides();
-    loadFfmpegToolsDir();
-  } catch (error) {
-    dialog.showErrorBox(
-      "Database Error",
-      error instanceof Error ? error.message : "Failed to initialize database.",
-    );
-    app.quit();
-    return;
-  }
-  configureSessionPermissions();
-  registerIpc();
-  createWindow();
-  schedulePlayableWarmup();
-  bpmService.start();
-});
-
-app.on("before-quit", () => {
-  remoteDisplay.stop();
-  bpmService.stop();
-});
-
-app.on("activate", () => {
-  if (!mainAppWindow || mainAppWindow.isDestroyed()) {
+if (ownsSingleInstanceLock) {
+  app.whenReady().then(() => {
+    try {
+      dataRootLock.acquire(getDataRoot());
+      initDb();
+      loadLegacyOverrides();
+      loadFfmpegToolsDir();
+    } catch (error) {
+      const dataRootInUse = error instanceof DataRootInUseError;
+      dialog.showErrorBox(
+        dataRootInUse ? "Data Location In Use" : "Database Error",
+        dataRootInUse
+          ? "Another computer or Tanda Forge process is already using this data location. Close it there before opening the location here."
+          : error instanceof Error ? error.message : "Failed to initialize database.",
+      );
+      app.quit();
+      return;
+    }
+    configureSessionPermissions();
+    registerIpc();
     createWindow();
-  }
-});
+    schedulePlayableWarmup();
+    bpmService.start();
+  });
 
-app.on("window-all-closed", () => {
-  app.quit();
-});
+  app.on("before-quit", () => {
+    remoteDisplay.stop();
+    bpmService.stop();
+  });
+
+  app.on("will-quit", () => {
+    closeDb();
+    dataRootLock.release();
+  });
+
+  app.on("activate", () => {
+    if (!mainAppWindow || mainAppWindow.isDestroyed()) {
+      createWindow();
+    }
+  });
+
+  app.on("window-all-closed", () => {
+    app.quit();
+  });
+}

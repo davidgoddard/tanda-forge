@@ -122,6 +122,16 @@ export const setDataRoot = (selectedPath: string | null) => {
   return target;
 };
 
+export const restoreDataRoot = (dataRoot: string) => {
+  cachedDataRoot = path.resolve(dataRoot);
+  const defaultRoot = path.resolve(getDefaultDataRoot());
+  writeConfig({
+    ...readConfig(),
+    dataRoot: cachedDataRoot === defaultRoot ? undefined : cachedDataRoot,
+  });
+  return cachedDataRoot;
+};
+
 export const getDataPaths = () => {
   const root = getDataRoot();
   return {
