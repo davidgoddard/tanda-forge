@@ -10,6 +10,7 @@ import { splitStyleLabel } from "../../../shared/style-families.js";
 import { setRemoveButtonIcon } from "../../modules/remove-button.js";
 
 const STORAGE_KEY = "tanda-playlist-patterns";
+const ACTIVE_PATTERN_KEY = "tanda-playlist-active-pattern";
 
 type Pattern = {
   id: string;
@@ -42,7 +43,7 @@ export const initializePlaylistPatterns = (deps: {
   size: HTMLInputElement;
   readActiveSettings: () => Pick<Pattern, "sequence" | "cortina" | "size">;
   getStyleMap: () => StyleMap;
-  validate: (sequence: string) => boolean;
+  getSequenceError: (sequence: string) => string;
   canApply: () => boolean;
   setStatus: (message: string) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -64,7 +65,7 @@ export const initializePlaylistPatterns = (deps: {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(patterns));
   }
   let draft: SequenceAlternative[][] = [];
-  let chosenId: string | undefined;
+  let chosenId = localStorage.getItem(ACTIVE_PATTERN_KEY);
   let editingId: string | undefined;
   const save = root.querySelector<HTMLButtonElement>("#playlist-pattern-save");
   const button = (key: string, action: () => void) => {
@@ -113,9 +114,11 @@ export const initializePlaylistPatterns = (deps: {
     loadFields(deps.readActiveSettings());
     updateSaveLabel();
   };
+  const getActivePattern = () =>
+    patterns.find((pattern) => pattern.id === chosenId && matchesActive(pattern)) ??
+    patterns.find(matchesActive);
   const updateSelection = () => {
-    const active = patterns.find((pattern) => pattern.id === chosenId && matchesActive(pattern)) ??
-      patterns.find(matchesActive);
+    const active = getActivePattern();
     table.querySelectorAll<HTMLInputElement>("input[type=radio]").forEach((radio) => {
       radio.checked = radio.value === active?.id;
     });
@@ -125,25 +128,39 @@ export const initializePlaylistPatterns = (deps: {
     patterns = next;
     renderTable();
   };
-  const apply = (pattern: Pattern) => {
+  const getValidationError = (sequence: string) => {
+    const message = deps.getSequenceError(sequence);
+    return message ? deps.t("statusPlaylistSequenceInvalid", { message }) : "";
+  };
+  const validate = (sequence: string) => {
+    const error = getValidationError(sequence);
+    if (error) deps.setStatus(error);
+    return !error;
+  };
+  const apply = (pattern: Pattern): string => {
     if (!deps.canApply()) {
-      deps.setStatus(deps.t("playlistPatternStopPlayback"));
-    } else if (!Array.from(deps.cortina.options).some((option) => option.value === pattern.cortina && !option.disabled)) {
-      deps.setStatus(deps.t("playlistPatternMissingCortina"));
-    } else if (deps.validate(pattern.sequence)) {
-      chosenId = pattern.id;
-      const cortinaChanged = deps.readActiveSettings().cortina !== pattern.cortina;
-      resetEditor();
-      deps.size.value = String(pattern.size);
-      deps.size.dispatchEvent(new Event("change"));
-      deps.sequence.value = pattern.sequence;
-      deps.sequence.dispatchEvent(new Event("change"));
-      if (cortinaChanged) {
-        deps.cortina.value = pattern.cortina;
-        deps.cortina.dispatchEvent(new Event("change"));
-      }
+      return deps.t("playlistPatternStopPlayback");
+    }
+    if (!Array.from(deps.cortina.options).some((option) => option.value === pattern.cortina && !option.disabled)) {
+      return deps.t("playlistPatternMissingCortina");
+    }
+    const error = getValidationError(pattern.sequence);
+    if (error) return error;
+
+    chosenId = pattern.id;
+    localStorage.setItem(ACTIVE_PATTERN_KEY, chosenId);
+    const cortinaChanged = deps.readActiveSettings().cortina !== pattern.cortina;
+    resetEditor();
+    deps.size.value = String(pattern.size);
+    deps.size.dispatchEvent(new Event("change"));
+    deps.sequence.value = pattern.sequence;
+    deps.sequence.dispatchEvent(new Event("change"));
+    if (cortinaChanged) {
+      deps.cortina.value = pattern.cortina;
+      deps.cortina.dispatchEvent(new Event("change"));
     }
     updateSelection();
+    return "";
   };
   function renderTable() {
     table!.replaceChildren();
@@ -154,7 +171,13 @@ export const initializePlaylistPatterns = (deps: {
       radio.name = "playlist-pattern";
       radio.value = pattern.id;
       radio.setAttribute("aria-label", deps.t("playlistPatternSelect", { name: pattern.name }));
-      radio.addEventListener("click", () => apply(pattern));
+      radio.addEventListener("click", () => {
+        const error = apply(pattern);
+        if (error) {
+          deps.setStatus(error);
+          updateSelection();
+        }
+      });
       row.insertCell().append(radio);
       const edit = button("playlistPatternEdit", () => {
         loadForEditing(pattern);
@@ -174,6 +197,10 @@ export const initializePlaylistPatterns = (deps: {
       }
       const remove = button("playlistPatternDelete", () => {
         if (editingId === pattern.id) resetEditor();
+        if (chosenId === pattern.id) {
+          chosenId = null;
+          localStorage.removeItem(ACTIVE_PATTERN_KEY);
+        }
         write(patterns.filter(({ id }) => id !== pattern.id));
       });
       setRemoveButtonIcon(remove, deps.t("playlistPatternDeleteNamed", { name: pattern.name }));
@@ -191,7 +218,7 @@ export const initializePlaylistPatterns = (deps: {
       name.focus();
       return;
     }
-    if (!Number.isInteger(size) || size < 1 || !deps.validate(sequence)) return;
+    if (!Number.isInteger(size) || size < 1 || !validate(sequence)) return;
     const original = patterns.find(({ id }) => id === editingId);
     const replace = original?.name === patternName;
     const pattern = {
@@ -339,10 +366,20 @@ export const initializePlaylistPatterns = (deps: {
       if (!input.reportValidity()) return;
     }
     const sequence = draft.map((alternatives) => formatSequenceRule({ ...alternatives[0], alternatives })).join(" ");
-    if (!deps.validate(sequence)) return;
+    if (!validate(sequence)) return;
     deps.sequence.value = sequence;
     deps.sequence.dispatchEvent(new Event("change"));
     editor.close();
   });
   renderTable();
+  return {
+    getClearDialogPatterns: () => ({
+      activeId: getActivePattern()?.id,
+      options: patterns.map((pattern) => ({
+        id: pattern.id,
+        label: `${pattern.name} — ${formatSequenceInput(pattern.sequence)}`,
+        apply: () => apply(pattern),
+      })),
+    }),
+  };
 };

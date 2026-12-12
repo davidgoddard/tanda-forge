@@ -7,6 +7,7 @@ TandaDraft,
 TandaSlotValidation,
 } from "../domain.js";
 import { toggleDetailMenu } from "../modules/row-menu.js";
+import type { createClearDialogs, PlaylistClearPatterns } from "../modules/clear-dialogs.js";
 import type { queryRendererElements } from "../modules/renderer-elements.js";
 
 type TrackData = {
@@ -794,7 +795,7 @@ interface PlaylistPanelActions {
   readonly clearPlaylistFilterTimer: () => void;
   readonly activeRightTab: RightPanelTab;
   readonly clearTandaDesignerDrafts: () => Promise<void>;
-  readonly showPlaylistClearModal: () => Promise<"clear" | "autofill" | "generate" | null>;
+  readonly showPlaylistClearModal: ReturnType<typeof createClearDialogs>["showPlaylistClearModal"];
   readonly clearAndAutofillPlaylist: (options?: { generateOnly?: boolean; }) => Promise<void>;
   readonly clearPlaylist: () => Promise<void>;
   readonly renderPlaylistStats: () => void;
@@ -803,7 +804,10 @@ interface PlaylistPanelActions {
   "playlistFilterInput" | "playlistClearBtn" | "playlistStatsBtn" | "playlistStatsCloseBtn" | "playlistStatsModal">;
 }
 
-export const initializePlaylistPanelActions = (deps: PlaylistPanelActions) => {
+export const initializePlaylistPanelActions = (
+  deps: PlaylistPanelActions,
+  getClearDialogPatterns: () => PlaylistClearPatterns | undefined,
+) => {
   const { playlistFilterInput } = deps.elements;
   if (playlistFilterInput) {
     playlistFilterInput.value = deps.playlistFilterText;
@@ -844,7 +848,7 @@ export const initializePlaylistPanelActions = (deps: PlaylistPanelActions) => {
       await deps.clearTandaDesignerDrafts();
       return;
     }
-    const selection = await deps.showPlaylistClearModal();
+    const selection = await deps.showPlaylistClearModal(getClearDialogPatterns());
     if (!selection) {
       return;
     }

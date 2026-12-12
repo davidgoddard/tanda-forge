@@ -419,10 +419,13 @@ The red **!** checks a tanda against its playlist slot. The [Playlist diversity]
 
 Before replacing the running order, save it so you can return to it. Choose **Clear and auto-fill** to draw on established tandas, or **Clear and auto-generate** to build from individual tracks. Review the result before going live.
 
-![Playlist Clear options and Cancel](../images/user-guide/clear-options.png)
+![Playlist Clear dialog with the Traditional milonga pattern selected](../images/user-guide/clear-options.png)
 
 - Click **Clear** in the playlist header to open playlist clear options.
-- Choose **Clear playlist** to empty the list without changing configuration.
+- Pick a saved **Pattern** to apply its sequence, cortina set, and default
+  tanda size with any clear action. The confirmed pattern is preselected next
+  time. **Cancel** leaves the playlist and its pattern as they were.
+- Choose **Clear playlist** to start with an empty playlist.
 - Choose **Clear and auto-fill** to rebuild the playlist from your saved tandas
   and sequence rules until projected playback reaches the configured end time.
 - Choose **Clear and auto-generate** to ignore all saved tandas and construct a

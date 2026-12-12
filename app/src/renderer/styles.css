@@ -2890,6 +2890,15 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   font-size: 1.05rem;
 }
 
+.playlist-clear-pattern[hidden] {
+  display: none;
+}
+
+.playlist-clear-pattern select {
+  width: 100%;
+  min-width: 0;
+}
+
 .playlist-clear-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

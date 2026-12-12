@@ -1,6 +1,7 @@
 import type { createCortinaPickerController } from "./cortina-picker-controller.js";
 import type { PlaylistPlaybackState,PlaybackState,OutputChannel,AudioDynamicsConfig,CortinaDisplayPhase } from "../playback-types.js";
 import type { queryRendererElements } from "../modules/renderer-elements.js";
+import type { createClearDialogs } from "../modules/clear-dialogs.js";
 import type { DisplayLagScheduler } from "../modules/display-lag.js";
 import { type RatingFilter } from "../../shared/rating-filter.js";
 import type { ClipboardCollection,PlaylistItem,TandaDraft } from "../domain.js";
@@ -314,7 +315,7 @@ export interface RendererStartupDependencies {
   readonly clearPlaylistFilterTimer: () => void;
   readonly activeRightTab: RightPanelTab;
   readonly clearTandaDesignerDrafts: () => Promise<void>;
-  readonly showPlaylistClearModal: () => Promise<"clear" | "autofill" | "generate" | null>;
+  readonly showPlaylistClearModal: ReturnType<typeof createClearDialogs>["showPlaylistClearModal"];
   readonly clearAndAutofillPlaylist: (options?: { generateOnly?: boolean; }) => Promise<void>;
   readonly clearPlaylist: () => Promise<void>;
   readonly renderPlaylistStats: () => void;

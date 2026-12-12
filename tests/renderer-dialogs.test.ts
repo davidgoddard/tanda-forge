@@ -7,6 +7,8 @@ import { createClearDialogs } from "../app/src/renderer/modules/clear-dialogs";
 class Element extends EventTarget {
   constructor(readonly tag = "div") { super(); }
   dataset: Record<string, string> = {};
+  attributes = new Map<string, string>();
+  id = "";
   value = "";
   type = "";
   set innerHTML(value: string) { if (value === "") this.children = []; }
@@ -27,6 +29,7 @@ class Element extends EventTarget {
   children: Element[] = [];
   className = "";
   textContent = "";
+  hidden = false;
   checked = false;
   disabled = false;
   removed = false;
@@ -37,19 +40,41 @@ class Element extends EventTarget {
   };
   append(...elements: Element[]) { this.children.push(...elements); }
   appendChild(element: Element) { this.append(element); }
+  replaceChildren(...elements: Element[]) { this.children = elements; }
+  add(option: Element) { this.append(option); }
+  setAttribute(name: string, value: string) { this.attributes.set(name, value); }
+  focus() { testDocument.activeElement = this; }
   remove() { this.removed = true; }
   click() { this.dispatchEvent(new Event("click")); }
 }
 
+class SelectOption extends Element {
+  constructor(text: string, value: string) {
+    super("option");
+    this.textContent = text;
+    this.value = value;
+  }
+}
+
 let body: Element;
 let elements: Element[];
+let testDocument: { body: Element; activeElement: Element; createElement: (tag: string) => Element };
 const find = (text: string) => elements.find(element => element.textContent === text)!;
 beforeEach(() => {
   body = new Element();
   elements = [];
-  vi.stubGlobal("document", { body, createElement: (tag: string) => {
-    const element = new Element(tag); elements.push(element); return element;
-  } });
+  testDocument = {
+    body,
+    activeElement: body,
+    createElement: (tag) => {
+      const element = new Element(tag);
+      elements.push(element);
+      return element;
+    },
+  };
+  vi.stubGlobal("document", testDocument);
+  vi.stubGlobal("HTMLElement", Element);
+  vi.stubGlobal("Option", SelectOption);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -131,5 +156,36 @@ describe("clear dialogs", () => {
     expect(await showPlaylistClearModal()).toBeNull();
     body.querySelector(`.confirm-ok[data-option="${choice}"]`)!.click();
     expect(await pending).toBe(choice);
+  });
+
+  it("keeps the dialog open when the selected pattern cannot be applied", async () => {
+    const { showPlaylistClearModal } = createClearDialogs(key => key);
+    const applyActive = vi.fn(() => "");
+    const applyUnavailable = vi.fn(() => "Cortina set unavailable");
+    const pending = showPlaylistClearModal({
+      activeId: "active",
+      options: [
+        { id: "active", label: "Active", apply: applyActive },
+        { id: "unavailable", label: "Unavailable", apply: applyUnavailable },
+      ],
+    });
+    const modal = body.querySelector(".playlist-clear-modal")!;
+    const select = modal.querySelector("select")!;
+    const error = modal.querySelector(".playlist-clear-pattern-error")!;
+    expect(select.value).toBe("active");
+
+    select.value = "unavailable";
+    find("playlistClearAutofill").click();
+    expect(applyUnavailable).toHaveBeenCalledOnce();
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toBe("Cortina set unavailable");
+    expect(modal.className).not.toContain("hidden");
+
+    select.value = "active";
+    select.dispatchEvent(new Event("change"));
+    expect(error.hidden).toBe(true);
+    find("playlistClearAutofill").click();
+    expect(await pending).toBe("autofill");
+    expect(applyActive).not.toHaveBeenCalled();
   });
 });

@@ -203,6 +203,9 @@ Board, Diagnostics, System).
   - CFG-PL-010.a: Clear playlist only.
   - CFG-PL-010.b: Clear and auto-fill playlist.
   - CFG-PL-010.c: Clear and auto-generate from tracks without saved tandas.
+  - CFG-PL-010.d: Choose a saved playlist pattern before clearing. Confirming
+    any clear action applies the selected pattern and remembers it for later
+    use. Cancelling leaves the playlist and active pattern unchanged.
 - CFG-PL-011: Auto-fill follows the configured sequence/style map and keeps adding
   tandas until projected playback reaches the configured end window.
 - CFG-PL-012: Auto-fill prioritizes saved tandas and avoids duplicate track titles.

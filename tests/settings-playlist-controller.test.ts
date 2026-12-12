@@ -64,7 +64,7 @@ describe("settings playlist controller", () => {
     expect(input.checked).toBe(true);
   });
 
-  it("places the hard orchestra repeat interval in the final auto-generation section", () => {
+  it("places the orchestra repeat interval in Auto-generation above Playlist Files", () => {
     const html = fs.readFileSync(
       path.join(process.cwd(), "app/src/renderer/index.html"),
       "utf8",
@@ -75,9 +75,11 @@ describe("settings playlist controller", () => {
     );
     const autoGeneration = playlistTab.indexOf('id="playlist-auto-generation-settings"');
     const transfer = playlistTab.indexOf('data-i18n="playlistTransferTitle"');
-    expect(autoGeneration).toBeGreaterThan(transfer);
-    expect(playlistTab).toContain('id="playlist-artist-repeat-gap"');
-    expect(playlistTab).toContain('data-i18n="playlistAutoGenerationSettingsTitle"');
+    expect(autoGeneration).toBeGreaterThanOrEqual(0);
+    expect(transfer).toBeGreaterThan(autoGeneration);
+    const section = playlistTab.slice(autoGeneration, playlistTab.indexOf("</section>", autoGeneration));
+    expect(section).toContain('id="playlist-artist-repeat-gap"');
+    expect(section).toContain('data-i18n="playlistAutoGenerationSettingsTitle"');
   });
   it("persists the display AV lag slider with millisecond precision", () => {
     const input = new FakeInput() as unknown as HTMLInputElement;

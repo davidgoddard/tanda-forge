@@ -1,5 +1,10 @@
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
+export type PlaylistClearPatterns = {
+  activeId?: string;
+  options: ReadonlyArray<{ id: string; label: string; apply: () => string }>;
+};
+
 export const createClearDialogs = (t: Translate) => {
   let clipboardClearModalEl: HTMLDivElement | null = null;
   let clipboardClearModalResolve:
@@ -9,6 +14,8 @@ export const createClearDialogs = (t: Translate) => {
   let playlistClearModalResolve:
     | ((value: "clear" | "autofill" | "generate" | null) => void)
     | null = null;
+  let playlistClearPatterns: PlaylistClearPatterns | undefined;
+  let playlistClearReturnFocus: HTMLElement | null = null;
 
   const ensureClipboardClearModal = () => {
     if (clipboardClearModalEl) {
@@ -137,10 +144,23 @@ export const createClearDialogs = (t: Translate) => {
     overlay.className = "confirm-modal hidden playlist-clear-modal";
     const dialog = document.createElement("div");
     dialog.className = "confirm-dialog playlist-clear-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "playlist-clear-title");
     const title = document.createElement("div");
     title.className = "playlist-clear-title";
+    title.id = "playlist-clear-title";
     const help = document.createElement("div");
     help.className = "confirm-message playlist-clear-help";
+    const patternField = document.createElement("label");
+    patternField.className = "modal-field playlist-clear-pattern";
+    const patternLabel = document.createElement("span");
+    const patternSelect = document.createElement("select");
+    patternField.append(patternLabel, patternSelect);
+    const patternError = document.createElement("div");
+    patternError.className = "confirm-message playlist-clear-pattern-error";
+    patternError.setAttribute("role", "alert");
+    patternError.hidden = true;
     const actions = document.createElement("div");
     actions.className = "confirm-actions playlist-clear-actions";
     const cancelBtn = document.createElement("button");
@@ -159,7 +179,7 @@ export const createClearDialogs = (t: Translate) => {
     generateBtn.className = "confirm-ok";
     generateBtn.dataset.option = "generate";
     actions.append(cancelBtn, clearBtn, autofillBtn, generateBtn);
-    dialog.append(title, help, actions);
+    dialog.append(title, help, patternField, patternError, actions);
     overlay.append(dialog);
     document.body.appendChild(overlay);
     playlistClearModalEl = overlay;
@@ -168,7 +188,19 @@ export const createClearDialogs = (t: Translate) => {
       if (!playlistClearModalEl) {
         return;
       }
+      if (result && patternSelect.value !== playlistClearPatterns?.activeId) {
+        const selected = playlistClearPatterns?.options.find(({ id }) => id === patternSelect.value);
+        const error = selected?.apply();
+        if (error) {
+          patternError.textContent = error;
+          patternError.hidden = false;
+          return;
+        }
+      }
+      playlistClearPatterns = undefined;
       playlistClearModalEl.classList.add("hidden");
+      playlistClearReturnFocus?.focus();
+      playlistClearReturnFocus = null;
       const resolve = playlistClearModalResolve;
       playlistClearModalResolve = null;
       if (resolve) {
@@ -180,6 +212,24 @@ export const createClearDialogs = (t: Translate) => {
     clearBtn.addEventListener("click", () => closeModal("clear"));
     autofillBtn.addEventListener("click", () => closeModal("autofill"));
     generateBtn.addEventListener("click", () => closeModal("generate"));
+    patternSelect.addEventListener("change", () => {
+      patternError.textContent = "";
+      patternError.hidden = true;
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeModal(null);
+      }
+      if (event.key === "Tab") {
+        const first = patternField.hidden ? cancelBtn : patternSelect;
+        const edge = event.shiftKey ? first : generateBtn;
+        if (event.target === edge) {
+          event.preventDefault();
+          (event.shiftKey ? generateBtn : first).focus();
+        }
+      }
+    });
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) {
         closeModal(null);
@@ -187,7 +237,7 @@ export const createClearDialogs = (t: Translate) => {
     });
   };
 
-  const showPlaylistClearModal = async () => {
+  const showPlaylistClearModal = async (patterns?: PlaylistClearPatterns) => {
     ensurePlaylistClearModal();
     if (!playlistClearModalEl) {
       return null;
@@ -197,6 +247,10 @@ export const createClearDialogs = (t: Translate) => {
     }
     const title = playlistClearModalEl.querySelector<HTMLElement>(".playlist-clear-title");
     const help = playlistClearModalEl.querySelector<HTMLElement>(".playlist-clear-help");
+    const patternField = playlistClearModalEl.querySelector<HTMLLabelElement>(".playlist-clear-pattern");
+    const patternLabel = patternField?.querySelector("span");
+    const patternSelect = patternField?.querySelector("select");
+    const patternError = playlistClearModalEl.querySelector<HTMLElement>(".playlist-clear-pattern-error");
     const cancelButton = playlistClearModalEl.querySelector<HTMLButtonElement>(".confirm-cancel");
     const clearButton = playlistClearModalEl.querySelector<HTMLButtonElement>(
       ".confirm-ok[data-option=\"clear\"]",
@@ -207,17 +261,31 @@ export const createClearDialogs = (t: Translate) => {
     const generateButton = playlistClearModalEl.querySelector<HTMLButtonElement>(
       ".confirm-ok[data-option=\"generate\"]",
     );
-    if (!title || !help || !cancelButton || !clearButton || !autofillButton || !generateButton) {
+    if (!title || !help || !patternField || !patternLabel || !patternSelect || !patternError ||
+      !cancelButton || !clearButton || !autofillButton || !generateButton) {
       return null;
     }
     title.textContent = t("playlistClearTitle");
     help.textContent = t("playlistClearGenerateHelp");
+    playlistClearPatterns = patterns;
+    patternField.hidden = !patterns?.options.length;
+    patternLabel.textContent = t("playlistPatternColumn");
+    patternSelect.replaceChildren();
+    if (patterns) {
+      if (!patterns.activeId) patternSelect.add(new Option(t("playlistPatternReset"), ""));
+      for (const { label, id } of patterns.options) patternSelect.add(new Option(label, id));
+      patternSelect.value = patterns.activeId ?? "";
+    }
+    patternError.textContent = "";
+    patternError.hidden = true;
     cancelButton.textContent = t("cancel");
     clearButton.textContent = t("playlistClearOnly");
     autofillButton.textContent = t("playlistClearAutofill");
     generateButton.textContent = t("playlistClearGenerate");
     generateButton.title = t("playlistClearGenerateHelp");
+    playlistClearReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     playlistClearModalEl.classList.remove("hidden");
+    (patternField.hidden ? cancelButton : patternSelect).focus();
     return new Promise<"clear" | "autofill" | "generate" | null>((resolve) => {
       playlistClearModalResolve = resolve;
     });

@@ -427,7 +427,7 @@ export const createPlaylistViewController = (deps: PlaylistViewControllerDepende
       );
     }
     if (deps.playlistClearBtn) {
-      deps.playlistClearBtn.disabled = deps.appMode === "live";
+      deps.playlistClearBtn.disabled = deps.appMode === "live" || deps.playlistAutofillInProgress;
     }
     deps.updateE2eRuntimeSnapshot();
   };

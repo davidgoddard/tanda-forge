@@ -189,7 +189,8 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
       });
     }
 
-    initializePlaylistPanelActions(deps);
+    let playlistPatterns: ReturnType<typeof initializePlaylistPatterns>;
+    initializePlaylistPanelActions(deps, () => playlistPatterns?.getClearDialogPatterns());
     searchDiversityBtn?.addEventListener("click", () => {
       if (deps.searchDiversityRenderInFlight) {
         return;
@@ -369,7 +370,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
       },
     );
 
-    let initializePatterns: (() => void) | undefined;
+    let initializePatterns: (() => ReturnType<typeof initializePlaylistPatterns>) | undefined;
     if (playlistSequenceInput) {
       playlistSequenceInput.value = formatSequenceInput(deps.getPlaylistSequenceInput());
       const getSequenceError = (sequence: string) => {
@@ -426,11 +427,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
             size: deps.getDefaultTandaSize(),
           }),
           getStyleMap: deps.getPlaylistStyleMap,
-          validate: (sequence) => {
-            const message = getSequenceError(sequence);
-            if (message) deps.setStatus(deps.t("statusPlaylistSequenceInvalid", { message }));
-            return !message;
-          },
+          getSequenceError,
           canApply: () => deps.playlistPlayback.status === "idle" && deps.appMode !== "live",
           setStatus: deps.setStatus,
           t: deps.t,
@@ -844,7 +841,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
     });
 
     await restoreStartupViews(deps, window.tanda);
-    initializePatterns?.();
+    playlistPatterns = initializePatterns?.();
     deps.initializeBpm(window.tanda);
     document.querySelector("#style-open-review")?.addEventListener("click", async () => {
       await deps.refreshUnstyledCollection();

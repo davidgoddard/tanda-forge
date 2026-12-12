@@ -2202,6 +2202,65 @@ test.describe("Electron app end-to-end workflows", () => {
     }
   });
 
+  test("playlist clear applies and remembers a saved pattern", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await openSettings(page);
+      await page.locator('button[data-tab="playlist"]').click();
+      const cortinaSet = await waitForFirstNamedCortinaSetValue(page);
+      await page.locator("#playlist-start-time").fill("20:00");
+      await page.locator("#playlist-end-time").fill("20:15");
+      await page.locator("#playlist-sequence").fill("3W");
+      await page.locator("#playlist-cortina-set").selectOption(cortinaSet);
+      await page.locator("#tanda-size-input").fill("2");
+      for (const name of ["Vals night", "Weekend vals"]) {
+        await page.locator("#playlist-pattern-name").fill(name);
+        await page.locator("#playlist-pattern-save").click();
+      }
+      await page.getByRole("radio", { name: "Use Existing settings" }).click();
+      await closeSettings(page);
+
+      await page.locator('button[data-tab="search-tandas"]').click();
+      await runSearch(page, "Tango Trio");
+      await clickRowAction(searchTandaRow(page, "Tango Trio"), "add-playlist-tanda");
+      await expect(playlistTandaRow(page, "Tango Trio")).toBeVisible();
+
+      const clear = page.locator("#playlist-clear");
+      const modal = page.locator(".playlist-clear-modal");
+      const pattern = modal.getByRole("combobox", { name: "Pattern" });
+      const original = pattern.locator("option", { hasText: /^Existing settings/ });
+      const weekend = pattern.locator("option", { hasText: "Weekend vals — 3W" });
+      await clear.click();
+      await expect(original).toHaveJSProperty("selected", true);
+      await pattern.selectOption({ label: "Weekend vals — 3W" });
+      await modal.getByRole("button", { name: "Cancel" }).click();
+      await expect(playlistTandaRow(page, "Tango Trio")).toBeVisible();
+
+      await clear.click();
+      await expect(original).toHaveJSProperty("selected", true);
+      await pattern.selectOption({ label: "Weekend vals — 3W" });
+      await modal.getByRole("button", { name: "Clear and auto-fill" }).click();
+      await expect(playlistTandaRow(page, "Waltz Trio")).toBeVisible();
+      await expect(playlistTandaRow(page, "Tango Trio")).toHaveCount(0);
+      await expect(page.locator("#playlist-cortina-set")).toHaveValue(cortinaSet);
+      await expect(page.locator("#tanda-size-input")).toHaveValue("2");
+
+      await page.reload();
+      await expect(playlistTandaRow(page, "Waltz Trio")).toBeVisible();
+      await clear.click();
+      await expect(weekend).toHaveJSProperty("selected", true);
+      await pattern.selectOption({ value: await original.getAttribute("value") ?? "" });
+      await modal.getByRole("button", { name: "Clear playlist", exact: true }).click();
+      await expect(playlistTandaRow(page, "Waltz Trio")).toHaveCount(0);
+      await expect(page.locator("#playlist-list .playlist-empty-row .tanda-style-badge")).toHaveText("T");
+      await clear.click();
+      await expect(original).toHaveJSProperty("selected", true);
+    } finally {
+      await launched.close();
+    }
+  });
+
   test("20 - playlist clear in designer tab resets drafts without modal", async () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;
@@ -4086,6 +4145,9 @@ test.describe("Electron app end-to-end workflows", () => {
         await expect(page.locator(`#${id}`)).toHaveValue(value);
       }
       await page.locator('button[data-tab="display-board"]').click();
+      await expect(page.locator("#display-remote-enabled")).toBeVisible();
+      await expect(page.locator("#display-remote-enabled")).not.toBeChecked();
+      await expect(page.locator("#display-remote-connection")).toBeHidden();
       await expect(page.locator("#display-use-images")).not.toBeChecked();
       await expect(page.locator("#display-auto-fit-text")).toBeChecked();
       for (const [id, value] of Object.entries({
