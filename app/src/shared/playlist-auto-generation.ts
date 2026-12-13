@@ -6,6 +6,24 @@ export type TandaGenerationTrackTraits = {
   bpm: number | null;
 };
 
+export const createAutofillStylePoolResolver = <T>(params: {
+  items: T[];
+  matchesTargets: (item: T, targets: string[]) => boolean;
+}) => {
+  const cache = new Map<string, T[]>();
+  return (targets: string[]) => {
+    if (targets.length === 0) return params.items;
+    const normalizedTargets = [...new Set(targets.map((target) => target.trim()).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right));
+    const key = normalizedTargets.join("\u0000");
+    const existing = cache.get(key);
+    if (existing) return existing;
+    const pool = params.items.filter((item) => params.matchesTargets(item, normalizedTargets));
+    cache.set(key, pool);
+    return pool;
+  };
+};
+
 export type TandaGenerationPhase =
   | "strict"
   | "same-artist-relaxed"

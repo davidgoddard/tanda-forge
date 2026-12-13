@@ -278,7 +278,7 @@ export interface RendererStartupDependencies {
   readonly createPlaylistTandaForSlot: (slotIndex: number, track?: TrackRow) => TandaDraft;
   readonly ensureTandaDraft: (tanda: TandaDraft, origin?: TandaDraft["origin"]) => void;
   readonly startPlaylistFrom: (index: number, trackId?: string | null) => void;
-  readonly placeTandaInPlaylistSlot: (tandaId: string, index: number, options?: { allowStyleMismatch?: boolean; allowCountMismatch?: boolean; }) => boolean;
+  readonly placeTandaInPlaylistSlot: (tandaId: string, index: number, options?: { allowStyleMismatch?: boolean; allowCountMismatch?: boolean; deferUi?: boolean; }) => boolean;
   readonly availableStyles: string[];
   readonly getSequenceLabel: (rule: SequenceEntry) => string;
   readonly getTandaSequenceLabel: (tanda: TandaDraft) => string;

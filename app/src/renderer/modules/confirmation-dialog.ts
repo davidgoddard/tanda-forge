@@ -75,6 +75,7 @@ export const createConfirmationDialog = (t: Translate) => {
       title?: string;
       cancelLabel?: string;
       alternate?: { label: string; select: () => void };
+      dismissOnly?: boolean;
     },
   ) => {
     ensureConfirmModal();
@@ -97,6 +98,7 @@ export const createConfirmationDialog = (t: Translate) => {
     confirmModalMessage.textContent = message;
     confirmModalOk.textContent = confirmLabel ?? t("confirmOk");
     confirmModalCancel.textContent = options?.cancelLabel ?? t("cancel");
+    confirmModalCancel.hidden = options?.dismissOnly === true;
     const alternate = options?.alternate;
     confirmModalAlternate.hidden = !alternate;
     confirmModalAlternate.textContent = alternate?.label ?? "";

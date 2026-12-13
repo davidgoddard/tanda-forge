@@ -65,6 +65,7 @@ export const restoreStartupViews = async (deps: Pick<RendererStartupDependencies
       console.warn("Could not check the library analysis version", error);
       return null;
     });
+    document.documentElement.dataset.analysisRefreshCheckStarted = "1";
     await deps.maybeShowAnalysisRefreshPopup(analysisRefreshVersion ?? null);
     await deps.maybeShowReleaseUpdatePopup();
   }, 300);

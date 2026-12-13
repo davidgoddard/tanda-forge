@@ -67,6 +67,7 @@ summarizeTrackArtist,
 displayArtistName
 } from "../shared/tanda-utils.js";
 import { applySearchSortDefaults } from "../shared/search-sort.js";
+import { createAutofillStylePoolResolver } from "../shared/playlist-auto-generation.js";
 
 import type {
 ClipboardCollection,
@@ -4283,15 +4284,13 @@ const registerAutofillUsage = (
 
 const createAutofillPlaceholderTandaForSlot = (slotIndex: number) => {
   const targetCount = Math.max(1, getDefaultPlaylistTandaSize(slotIndex));
-  const styles = Array.from(new Set(getDefaultPlaylistStyles(slotIndex)));
-  const assumedDurationMs = 9 * 60 * 1000;
   const tanda: TandaDraft = {
     id: crypto.randomUUID(),
     name: "",
-    styles,
+    styles: Array.from(new Set(getDefaultPlaylistStyles(slotIndex))),
     rating: 0,
     trackSlots: Array.from({ length: targetCount }, () => null),
-    totalDurationMs: assumedDurationMs,
+    totalDurationMs: 0,
     origin: "playlist",
   };
   ensureTandaDraft(tanda, "playlist");
@@ -4386,6 +4385,10 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
     const targetWindowMs = getPlaylistTargetWindowMs();
     const allTracks = await window.tanda.listTracks();
     allTracks.forEach((track) => trackCache.set(track.id, track));
+    const resolveStylePool = createAutofillStylePoolResolver({
+      items: allTracks,
+      matchesTargets: (track, targets) => styleMatchesFilter(track.genre ?? "", targets),
+    });
     const savedTandas = await collectSavedAutofillTandas();
     const candidateTandas = options?.generateOnly ? [] : savedTandas.candidates;
     const usedTrackTitles = collectUsedTrackTitles();
@@ -4395,9 +4398,11 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
     const recentYears: number[] = [];
     const recentBpms: number[] = [];
     const repeatGapMs = getPlaylistArtistRepeatGapMinutes() * 60 * 1000;
+    const sequenceLength = Math.max(1, getPlaylistSequence().length);
     let slotIndex = 0;
     let added = 0;
     let blocked = false;
+    let consecutiveUnfilledSlots = 0;
 
     while (true) {
       const currentTotalMs = getPlaylistTotalDurationMs();
@@ -4420,7 +4425,7 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
         ) ??
         pickGeneratedTandaForSlot(
           slotIndex,
-          allTracks,
+          resolveStylePool(getDefaultPlaylistStyles(slotIndex)),
           savedTandas.persisted,
           usedTrackTitles,
           artistCounts,
@@ -4433,13 +4438,12 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
         placeTandaInPlaylistSlot(placeholder.id, slotIndex, {
           allowCountMismatch: true,
           allowStyleMismatch: true,
+          deferUi: true,
         });
         blocked = true;
-        added += 1;
+        consecutiveUnfilledSlots += 1;
         slotIndex += 1;
-        if (slotIndex > 300) {
-          break;
-        }
+        if (consecutiveUnfilledSlots >= sequenceLength) break;
         continue;
       }
       const candidateDurationMs = getTandaDurationMs(selected);
@@ -4448,13 +4452,12 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
         placeTandaInPlaylistSlot(placeholder.id, slotIndex, {
           allowCountMismatch: true,
           allowStyleMismatch: true,
+          deferUi: true,
         });
         blocked = true;
-        added += 1;
+        consecutiveUnfilledSlots += 1;
         slotIndex += 1;
-        if (slotIndex > 300) {
-          break;
-        }
+        if (consecutiveUnfilledSlots >= sequenceLength) break;
         continue;
       }
       if (currentTotalMs + candidateDurationMs > targetWindowMs) {
@@ -4464,6 +4467,7 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
       const placed = placeTandaInPlaylistSlot(selected.id, slotIndex, {
         allowCountMismatch: false,
         allowStyleMismatch: false,
+        deferUi: true,
       });
       if (!placed) {
         blocked = true;
@@ -4485,6 +4489,7 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
         artistLastPlayedAtMs,
         currentTotalMs,
       );
+      consecutiveUnfilledSlots = 0;
       added += 1;
       slotIndex += 1;
       if (slotIndex > 300) {
@@ -4511,7 +4516,9 @@ const clearAndAutofillPlaylist = async (options?: { generateOnly?: boolean }) =>
       getPlaylistStartTimeMinutes() +
       Math.round(getPlaylistTotalDurationMs() / 60000);
     if (blocked) {
-      setStatus(t("statusPlaylistAutofillPartial", { count: added }));
+      const message = t("statusPlaylistAutofillPartial", { count: added });
+      setStatus(message);
+      await showConfirmModal(message, t("confirmOk"), { dismissOnly: true });
       return;
     }
     setStatus(

@@ -102,6 +102,17 @@ describe("extracted renderer dialogs", () => {
     expect(await pending).toBe(false);
   });
 
+  it("shows a dismiss-only notice without a cancel action", async () => {
+    const pending = createConfirmationDialog(key => key).showConfirmModal(
+      "incomplete",
+      "OK",
+      { dismissOnly: true },
+    );
+    expect(find("cancel").hidden).toBe(true);
+    find("OK").click();
+    expect(await pending).toBe(true);
+  });
+
   it("keeps unsaved tanda removal separate from deleting a saved tanda", async () => {
     const dialogs = createChoiceDialogs(key => key);
     const unsaved = dialogs.showPlaylistTandaDeleteModal(false);

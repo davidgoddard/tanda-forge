@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createAutofillStylePoolResolver,
   findExactOrderedTandaMatch,
   filterForArtistDiversity,
   getTandaGenerationPhaseRules,
@@ -9,6 +10,40 @@ import {
   scoreTandaTrackCohesion,
   TANDA_GENERATION_PHASES,
 } from "../app/src/shared/playlist-auto-generation";
+
+describe("autofill style pools", () => {
+  it("filters each distinct style target once and reuses the prepared pool", () => {
+    const tracks = [
+      { id: "pop", style: "Other - Pop" },
+      { id: "swing", style: "Other - Swing" },
+      { id: "tango", style: "Tango - Traditional" },
+    ];
+    let checks = 0;
+    const resolve = createAutofillStylePoolResolver({
+      items: tracks,
+      matchesTargets: (track, targets) => {
+        checks += 1;
+        return targets.includes(track.style);
+      },
+    });
+
+    expect(resolve(["Other - Swing", "Other - Pop"]).map(({ id }) => id))
+      .toEqual(["pop", "swing"]);
+    expect(checks).toBe(3);
+    expect(resolve(["Other - Pop", "Other - Swing"]).map(({ id }) => id))
+      .toEqual(["pop", "swing"]);
+    expect(checks).toBe(3);
+  });
+
+  it("keeps every track available for an unrestricted slot", () => {
+    const tracks = [{ id: "one" }, { id: "two" }];
+    const resolve = createAutofillStylePoolResolver({
+      items: tracks,
+      matchesTargets: () => false,
+    });
+    expect(resolve([])).toBe(tracks);
+  });
+});
 
 describe("orderTandaTracksByBpm", () => {
   it("puts the fastest known-BPM track last", () => {

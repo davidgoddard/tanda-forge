@@ -2,7 +2,11 @@ import fs from "fs";
 import { execFileSync } from "child_process";
 import path from "path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { launchSeededApp, relaunchSeededApp } from "./support/electron-app";
+import {
+  dismissAnalysisRefreshReminder,
+  launchSeededApp,
+  relaunchSeededApp,
+} from "./support/electron-app";
 
 type LibraryWorkflowStepKey =
   | "roots"
@@ -2206,6 +2210,69 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(firstTanda).toBeVisible();
       await ensureTandaRowExpanded(firstTanda);
       await expect(firstTanda.locator('.tanda-detail-line[data-track-id]')).toHaveCount(3);
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("incomplete auto-generation keeps one exhausted cycle of typed placeholders", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await page.evaluate(() => {
+        localStorage.setItem("tanda-playlist-sequence", "10T[Alternative]");
+        localStorage.setItem("tanda-playlist-start-time", "20:00");
+        localStorage.setItem("tanda-playlist-end-time", "20:10");
+        localStorage.setItem("tanda-playlist-artist-repeat-gap-min", "0");
+      });
+      await page.reload();
+      await page.waitForSelector("#search-input");
+      await ensurePlaylistTab(page);
+      await page.locator("#playlist-clear").click();
+      await page.locator('.playlist-clear-modal button[data-option="generate"]').click();
+
+      const warning = page.locator(".confirm-modal:not(.hidden)");
+      await expect(warning).toContainText("Playlist auto-fill stopped after 0 tanda(s)");
+      await expect(warning.locator(".confirm-cancel")).toBeHidden();
+      const placeholder = page.locator("#playlist-list .tanda-row").first();
+      await expect(placeholder).toHaveAttribute("data-index", "0");
+      await expect(placeholder.locator(".tanda-style-badge")).toContainText("T");
+      await ensureTandaRowExpanded(placeholder);
+      await expect(placeholder.locator('.tanda-detail-line[data-track-id]')).toHaveCount(0);
+      await warning.getByRole("button", { name: "OK", exact: true }).click();
+      await expect(warning).toHaveCount(0);
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("auto-generation skips an impossible style while later sequence styles remain viable", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await page.evaluate(() => {
+        localStorage.setItem("tanda-playlist-sequence", "10T 1W");
+        localStorage.setItem("tanda-playlist-start-time", "20:00");
+        localStorage.setItem("tanda-playlist-end-time", "20:10");
+        localStorage.setItem("tanda-playlist-artist-repeat-gap-min", "0");
+      });
+      await page.reload();
+      await page.waitForSelector("#search-input");
+      await ensurePlaylistTab(page);
+      await page.locator("#playlist-clear").click();
+      await page.locator('.playlist-clear-modal button[data-option="generate"]').click();
+
+      const warning = page.locator(".confirm-modal:not(.hidden)");
+      await expect(warning).toContainText("Playlist auto-fill stopped after");
+      const rows = page.locator("#playlist-list .tanda-row");
+      const placeholder = rows.nth(0);
+      await expect(placeholder).toHaveAttribute("data-index", "0");
+      await expect(placeholder.locator(".tanda-style-badge")).toContainText("T");
+      const generated = rows.nth(1);
+      await expect(generated).toHaveAttribute("data-index", "1");
+      await ensureTandaRowExpanded(generated);
+      await expect(generated.locator('.tanda-detail-line[data-track-id]')).toHaveCount(1);
+      await warning.getByRole("button", { name: "OK", exact: true }).click();
     } finally {
       await launched.close();
     }
@@ -5276,6 +5343,9 @@ test.describe("Electron app end-to-end workflows", () => {
         const token = document.querySelector("#search-tracks")?.getAttribute("data-ready-token");
         return token !== null && Number.parseInt(token, 10) > 0;
       });
+      // The reminder is scheduled shortly after workspace readiness. Settle it
+      // before starting this unrelated workflow so it cannot cover later UI.
+      await dismissAnalysisRefreshReminder(page);
 
       await openSettings(page);
       await page.locator('button[data-tab="library"]').click();
@@ -5290,14 +5360,7 @@ test.describe("Electron app end-to-end workflows", () => {
         })
         .toBe(true);
       await expandLibraryWorkflowStep(page, "analysis");
-      const analysisReminder = page.locator(".confirm-modal:visible", {
-        hasText: "Library analysis update",
-      });
       const setupButton = page.locator("#startup-flow-button");
-      if (await page.evaluate(() => window.tanda!.getAnalysisRefreshVersion()) !== null) {
-        await analysisReminder.getByRole("button", { name: "Remind me next time" }).click();
-        await expect(analysisReminder).toBeHidden();
-      }
       await setupButton.click();
       await expect(page.locator("#startup-flow-result")).toContainText("Setup complete", {
         timeout: 30_000,

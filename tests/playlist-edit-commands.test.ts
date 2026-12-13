@@ -56,3 +56,29 @@ it("checks the slot lock again when an override is confirmed", () => {
   expect(setSlot).not.toHaveBeenCalled();
   expect(setStatus).toHaveBeenCalledWith("statusPlaylistLocked");
 });
+
+it("can batch playlist tanda placement without rendering each slot", () => {
+  const renderPlaylist = vi.fn();
+  const showPlaylistPanel = vi.fn();
+  const markPlaylistPulse = vi.fn();
+  const setSlot = vi.fn();
+  const normalizePlaylist = vi.fn();
+  const edits = createPlaylistTandaEdits({
+    getItems: () => [null],
+    isPlaylistIndexLocked: () => false,
+    resolveTandaDraft: () => ({ id: "tanda", trackSlots: ["track"], styles: ["Other - Pop"] }),
+    validateTandaForSlot: () => ({ ok: true, rule: null }),
+    setSlot,
+    normalizePlaylist,
+    renderPlaylist,
+    showPlaylistPanel,
+    markPlaylistPulse,
+  } as unknown as Parameters<typeof createPlaylistTandaEdits>[0]);
+
+  expect(edits.placeTandaInPlaylistSlot("tanda", 0, { deferUi: true })).toBe(true);
+  expect(setSlot).toHaveBeenCalledOnce();
+  expect(normalizePlaylist).toHaveBeenCalledOnce();
+  expect(renderPlaylist).not.toHaveBeenCalled();
+  expect(showPlaylistPanel).not.toHaveBeenCalled();
+  expect(markPlaylistPulse).not.toHaveBeenCalled();
+});

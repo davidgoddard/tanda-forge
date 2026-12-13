@@ -211,6 +211,9 @@ Keep the same set when switching patterns if you want to keep your choices.
 #### Playlist Timing
 
 In **Settings → Playlist → Schedule**, set your start and expected end times.
+If the end time is earlier than the start time, Tanda Forge treats it as the
+following day: for example, `20:00` to `06:00` creates a 10-hour overnight
+playlist target. Identical start and end times request a 24-hour playlist.
 Set **Cortina duration** if you use cortinas.
 
 1. **Gap between tracks** controls transitions inside a tanda and between playlist items when there is no cortina.

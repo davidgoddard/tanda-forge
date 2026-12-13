@@ -13,7 +13,7 @@ test("a current library has no analysis refresh reminder", async () => {
 test("an older track triggers a startup reminder until this version is dismissed", async () => {
   const launched = await launchSeededApp("full", (payload) => {
     payload.tracks[0]!.analysisPipelineVersion = 0;
-  });
+  }, { preserveAnalysisRefreshReminder: true });
   let relaunched: Awaited<ReturnType<typeof relaunchSeededApp>> | undefined;
   let firstClosed = false;
   try {

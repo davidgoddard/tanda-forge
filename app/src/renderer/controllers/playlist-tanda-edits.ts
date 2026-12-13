@@ -61,7 +61,11 @@ export const createPlaylistTandaEdits = (deps: PlaylistTandaEditsDependencies) =
   const placeTandaInPlaylistSlot = (
     tandaId: string,
     index: number,
-    options?: { allowStyleMismatch?: boolean; allowCountMismatch?: boolean },
+    options?: {
+      allowStyleMismatch?: boolean;
+      allowCountMismatch?: boolean;
+      deferUi?: boolean;
+    },
   ) => {
     if (index < 0 || index >= deps.getItems().length) {
       return false;
@@ -123,9 +127,11 @@ export const createPlaylistTandaEdits = (deps: PlaylistTandaEditsDependencies) =
           : undefined;
       deps.setSlot(index, { kind: "tanda", tandaId, mismatch });
       deps.normalizePlaylist();
-      deps.showPlaylistPanel();
-      deps.markPlaylistPulse(index);
-      deps.renderPlaylist();
+      if (!options?.deferUi) {
+        deps.showPlaylistPanel();
+        deps.markPlaylistPulse(index);
+        deps.renderPlaylist();
+      }
       return true;
     }
     return false;

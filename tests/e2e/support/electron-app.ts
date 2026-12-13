@@ -12,12 +12,27 @@ export type LaunchedApp = {
   close: (options?: { cleanup?: boolean }) => Promise<void>;
 };
 
+type LaunchOptions = {
+  preserveAnalysisRefreshReminder?: boolean;
+};
+
 const waitForRendererReady = async (page: Page) => {
   await page.waitForSelector("#search-input");
   await page.waitForFunction(() => {
     const token = document.querySelector("#search-tracks")?.getAttribute("data-ready-token");
     return token !== null && Number.parseInt(token, 10) > 0;
   });
+};
+
+export const dismissAnalysisRefreshReminder = async (page: Page) => {
+  await page.waitForFunction(() =>
+    document.documentElement.dataset.analysisRefreshCheckStarted === "1");
+  const reminder = page.locator(".confirm-modal:visible", {
+    hasText: "Library analysis update",
+  });
+  if (!await reminder.isVisible()) return;
+  await reminder.getByRole("button", { name: "Remind me next time" }).click();
+  await reminder.waitFor({ state: "hidden" });
 };
 
 const launchWithRoots = async (
@@ -56,6 +71,7 @@ const launchWithRoots = async (
 export const launchSeededApp = async (
   kind: SeedKind,
   customize?: (payload: import("../../../app/src/shared/types").E2ESeedPayload) => void,
+  options?: LaunchOptions,
 ): Promise<LaunchedApp> => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "tpl-e2e-"));
   const dataRoot = path.join(tempRoot, "data");
@@ -69,6 +85,9 @@ export const launchSeededApp = async (
     }, seeded.payload);
     await launched.page.reload();
     await waitForRendererReady(launched.page);
+  }
+  if (!options?.preserveAnalysisRefreshReminder) {
+    await dismissAnalysisRefreshReminder(launched.page);
   }
   return launched;
 };
