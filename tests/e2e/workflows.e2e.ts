@@ -204,21 +204,30 @@ const createClipboardCollection = async (page: Page, name: string) => {
 };
 
 const clipboardCollectionTandaIds = async (page: Page, collectionId: string) => {
-  return await page.evaluate((targetId) => {
-    const raw = localStorage.getItem("tanda-clipboard-collections");
-    if (!raw) {
-      return [] as string[];
-    }
-    try {
-      const parsed = JSON.parse(raw) as Array<{
+  return await page.evaluate(async (targetId) => {
+    const parsed = await window.tanda?.getLibrarySetting("clipboard.collections.v1") as Array<{
         id?: string;
         tandaIds?: string[];
-      }>;
-      const collection = parsed.find((item) => item.id === targetId);
-      return Array.isArray(collection?.tandaIds) ? collection!.tandaIds : [];
-    } catch {
+      }> | null;
+    if (!Array.isArray(parsed)) {
       return [] as string[];
     }
+    const collection = parsed.find((item) => item.id === targetId);
+    return Array.isArray(collection?.tandaIds) ? collection.tandaIds : [];
+  }, collectionId);
+};
+
+const clipboardCollectionTrackIds = async (page: Page, collectionId: string) => {
+  return await page.evaluate(async (targetId) => {
+    const parsed = await window.tanda?.getLibrarySetting("clipboard.collections.v1") as Array<{
+      id?: string;
+      trackIds?: string[];
+    }> | null;
+    if (!Array.isArray(parsed)) {
+      return [] as string[];
+    }
+    const collection = parsed.find((item) => item.id === targetId);
+    return Array.isArray(collection?.trackIds) ? collection.trackIds : [];
   }, collectionId);
 };
 
@@ -2650,10 +2659,15 @@ test.describe("Electron app end-to-end workflows", () => {
     });
     const { page } = launched;
     try {
-      // The English default uses W for Waltz. Configure V for this sequence.
-      await page.evaluate(() => localStorage.setItem(
-        "tanda-style-families", "T=Tango\nV=Waltz\nM=Milonga",
-      ));
+      // The English default uses W for Waltz. Configure V in the database for this sequence.
+      await page.evaluate(async () => {
+        const result = await window.tanda?.replaceStyleFamilies([
+          { code: "T", base: "Tango", variants: [] },
+          { code: "V", base: "Waltz", variants: [] },
+          { code: "M", base: "Milonga", variants: [] },
+        ]);
+        if (!result?.ok) throw new Error("Failed to configure test style families");
+      });
       await page.reload();
       await clearPlaylistViaUi(page);
       await openSettings(page);
@@ -2889,7 +2903,8 @@ test.describe("Electron app end-to-end workflows", () => {
       await openSettings(page);
       await page.locator('button[data-tab="playlist"]').click();
       const cortinaSet = await waitForFirstNamedCortinaSetValue(page);
-      await page.evaluate((set) => {
+      await page.evaluate(async (set) => {
+        await window.tanda?.setLibrarySetting("playlist.patterns.v1", null);
         localStorage.removeItem("tanda-playlist-patterns");
         localStorage.setItem("tanda-playlist-sequence", "4t 3w 2m");
         localStorage.setItem("tanda-cortina-set", set);
@@ -2915,6 +2930,64 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(page.locator("#tanda-size-input")).toHaveValue("4");
     } finally {
       await launched.close();
+    }
+  });
+
+  test("database-owned clipboard collections and playlist patterns survive restart", async () => {
+    let launched = await launchSeededApp("full");
+    const tempRoot = launched.tempRoot;
+    try {
+      const collectionId = await createClipboardCollection(launched.page, "Persistent Picks");
+      await selectClipboardCollection(launched.page, collectionId);
+      await expect.poll(async () => launched.page.evaluate(() =>
+        localStorage.getItem("tanda-clipboard-active"))).toBe(collectionId);
+      await launched.page.locator('button[data-tab="search-tracks"]').click();
+      await runSearch(launched.page, "Alberto Gomez Tango Uno");
+      await expect(searchTrackRow(launched.page, "Alberto Gomez Tango Uno")).toBeVisible();
+      await clickRowAction(searchTrackRow(launched.page, "Alberto Gomez Tango Uno"), "add-clip");
+      await expect.poll(async () => clipboardCollectionTrackIds(launched.page, collectionId))
+        .toContain("t1");
+
+      await openSettings(launched.page);
+      await launched.page.locator('button[data-tab="playlist"]').click();
+      await launched.page.locator("#playlist-pattern-name").fill("Persistent Pattern");
+      await launched.page.locator("#playlist-pattern-save").click();
+      await expect(launched.page.getByRole("button", { name: "Persistent Pattern", exact: true }))
+        .toBeVisible();
+      const patternRadio = launched.page.getByRole("radio", { name: "Use Persistent Pattern" });
+      await patternRadio.click();
+      await expect(patternRadio).toBeChecked();
+      await expect.poll(async () => launched.page.evaluate(async () => ({
+        collections: await window.tanda?.getLibrarySetting("clipboard.collections.v1"),
+        patterns: await window.tanda?.getLibrarySetting("playlist.patterns.v1"),
+        activeCollection: localStorage.getItem("tanda-clipboard-active"),
+        activePattern: localStorage.getItem("tanda-playlist-active-pattern"),
+      }))).toMatchObject({
+        collections: expect.arrayContaining([expect.objectContaining({ id: collectionId })]),
+        patterns: expect.arrayContaining([expect.objectContaining({ name: "Persistent Pattern" })]),
+        activeCollection: collectionId,
+        activePattern: expect.any(String),
+      });
+      await launched.page.evaluate(() => {
+        localStorage.removeItem("tanda-clipboard-collections");
+        localStorage.removeItem("tanda-playlist-patterns");
+      });
+      await launched.close({ cleanup: false });
+
+      launched = await relaunchSeededApp(tempRoot);
+      await expect.poll(async () => launched.page.evaluate(() =>
+        localStorage.getItem("tanda-clipboard-active"))).toBe(collectionId);
+      await selectClipboardCollection(launched.page, collectionId);
+      await launched.page.locator('button[data-tab="clip-tracks"]').click();
+      await expect(clipboardTrackRow(launched.page, "Alberto Gomez Tango Uno")).toBeVisible();
+      await openSettings(launched.page);
+      await launched.page.locator('button[data-tab="playlist"]').click();
+      await expect(launched.page.getByRole("button", { name: "Persistent Pattern", exact: true }))
+        .toBeVisible();
+      await expect(launched.page.getByRole("radio", { name: "Use Persistent Pattern" }))
+        .toBeChecked();
+    } finally {
+      await launched.close().catch(() => undefined);
     }
   });
 

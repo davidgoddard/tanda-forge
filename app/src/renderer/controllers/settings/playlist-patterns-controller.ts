@@ -10,6 +10,7 @@ import { splitStyleLabel } from "../../../shared/style-families.js";
 import { setRemoveButtonIcon } from "../../modules/remove-button.js";
 
 const STORAGE_KEY = "tanda-playlist-patterns";
+const DB_KEY = "playlist.patterns.v1";
 const ACTIVE_PATTERN_KEY = "tanda-playlist-active-pattern";
 
 type Pattern = {
@@ -28,7 +29,7 @@ const isPattern = (value: unknown): value is Pattern => {
     typeof row.size === "number" && Number.isInteger(row.size) && row.size > 0;
 };
 
-const loadPatterns = (): Pattern[] => {
+const readLegacyPatterns = (): Pattern[] => {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
     return Array.isArray(value) ? value.filter(isPattern) : [];
@@ -37,7 +38,7 @@ const loadPatterns = (): Pattern[] => {
   }
 };
 
-export const initializePlaylistPatterns = (deps: {
+export const initializePlaylistPatterns = async (deps: {
   sequence: HTMLInputElement;
   cortina: HTMLSelectElement;
   size: HTMLInputElement;
@@ -55,14 +56,18 @@ export const initializePlaylistPatterns = (deps: {
   const slots = root?.querySelector("#playlist-pattern-slots");
   if (!root || !table || !name || !editor || !slots) return;
 
-  let patterns = loadPatterns();
-  if (localStorage.getItem(STORAGE_KEY) === null) {
+  const stored = await window.tanda?.getLibrarySetting(DB_KEY);
+  let patterns = Array.isArray(stored) ? stored.filter(isPattern) : readLegacyPatterns();
+  if (!Array.isArray(stored) && localStorage.getItem(STORAGE_KEY) === null) {
     patterns = [{
       id: crypto.randomUUID(),
       name: deps.t("playlistPatternExisting"),
       ...deps.readActiveSettings(),
     }];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(patterns));
+  }
+  if (!Array.isArray(stored)) {
+    const result = await window.tanda?.setLibrarySetting(DB_KEY, patterns);
+    if (result?.ok) localStorage.removeItem(STORAGE_KEY);
   }
   let draft: SequenceAlternative[][] = [];
   let chosenId = localStorage.getItem(ACTIVE_PATTERN_KEY);
@@ -124,7 +129,7 @@ export const initializePlaylistPatterns = (deps: {
     });
   };
   const write = (next: Pattern[]) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    void window.tanda?.setLibrarySetting(DB_KEY, next);
     patterns = next;
     renderTable();
   };

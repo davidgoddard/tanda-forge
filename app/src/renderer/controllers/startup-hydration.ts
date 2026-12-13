@@ -20,7 +20,7 @@ api: Pick<AppApi, "ping">) => {
   await deps.loadTandaDrafts();
   deps.loadPlayCounts();
   deps.orchestraRegistry.load();
-  deps.loadClipboardCollections();
+  await deps.loadClipboardCollections();
   deps.invalidateSmartCollectionsCache();
   await deps.refreshNewCollectionTracks();
   deps.renderClipboardCollections();

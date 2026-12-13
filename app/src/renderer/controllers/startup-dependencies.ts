@@ -298,7 +298,7 @@ export interface RendererStartupDependencies {
   readonly showAlert: (message: string) => void;
   readonly formatAlertErrorMessage: (message: unknown) => string;
   readonly loadPlayCounts: () => void;
-  readonly loadClipboardCollections: () => void;
+  readonly loadClipboardCollections: () => Promise<void>;
   readonly invalidateSmartCollectionsCache: () => void;
   readonly showClipboardClearModal: (clipboardCollections: ReadonlyArray<{ id: string; name: string; }>, activeClipboardCollectionId: string | null, isReadOnlyCollectionId: (id: string) => boolean) => Promise<{ selectedIds: string[]; removeEmpty: boolean; } | null>;
   readonly isReadOnlyCollectionId: (id: string) => boolean;

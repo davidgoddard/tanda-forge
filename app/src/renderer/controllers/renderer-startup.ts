@@ -189,7 +189,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
       });
     }
 
-    let playlistPatterns: ReturnType<typeof initializePlaylistPatterns>;
+    let playlistPatterns: Awaited<ReturnType<typeof initializePlaylistPatterns>>;
     initializePlaylistPanelActions(deps, () => playlistPatterns?.getClearDialogPatterns());
     searchDiversityBtn?.addEventListener("click", () => {
       if (deps.searchDiversityRenderInFlight) {
@@ -841,7 +841,7 @@ export const createRendererStartup = (deps: RendererStartupDependencies) => {
     });
 
     await restoreStartupViews(deps, window.tanda);
-    playlistPatterns = initializePatterns?.();
+    playlistPatterns = await initializePatterns?.();
     deps.initializeBpm(window.tanda);
     document.querySelector("#style-open-review")?.addEventListener("click", async () => {
       await deps.refreshUnstyledCollection();

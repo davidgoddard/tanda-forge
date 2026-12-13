@@ -20,6 +20,7 @@ import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
 import { renameStyleFamily } from "./style/rename-family";
 import { attachStyleToExistingFamily,listStyleFamilies,replaceStyleFamilies } from "./style/families-store";
+import { getLibrarySetting,setLibrarySetting } from "./library/settings-store";
 import { getDataPaths, getDataRoot, getDefaultDataPath, restoreDataRoot, setDataRoot,
   getTangoAudioEnginePath, setTangoAudioEnginePath } from "./data-location";
 import { DataRootInUseError, DataRootLock } from "./data-root-lock";
@@ -2224,6 +2225,12 @@ const registerIpc = () => {
 
   ipc.handle("styles:replaceFamilies", (_event, families) => ({
     ok: Array.isArray(families) && replaceStyleFamilies(getDb(), families),
+  }));
+
+  ipc.handle("library-settings:get", (_event, key: string) =>
+    typeof key === "string" ? getLibrarySetting(getDb(), key) : null);
+  ipc.handle("library-settings:set", (_event, key: string, value: unknown) => ({
+    ok: typeof key === "string" && setLibrarySetting(getDb(), key, value),
   }));
 
   ipc.handle("styles:renameFamily", (_event, from: string, to: string) => {

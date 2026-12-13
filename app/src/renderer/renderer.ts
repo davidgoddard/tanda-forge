@@ -808,6 +808,7 @@ let styleVariantMenuEl: HTMLDivElement | null = null;
 let collectionTargetMenuEl: HTMLDivElement | null = null;
 
 const CLIPBOARD_COLLECTIONS_KEY = "tanda-clipboard-collections";
+const CLIPBOARD_COLLECTIONS_DB_KEY = "clipboard.collections.v1";
 const CLIPBOARD_ACTIVE_KEY = "tanda-clipboard-active";
 const CLIPBOARD_INCLUDE_KEY = "tanda-clipboard-include";
 const CLIPBOARD_NEW_LIMIT_KEY = "tanda-clipboard-new-limit";
@@ -6109,10 +6110,7 @@ const collectionIsSmart = (collectionId: string) =>
   collectionId === CLIPBOARD_STYLE_REVIEW_ID;
 
 const saveClipboardCollections = () => {
-  localStorage.setItem(
-    CLIPBOARD_COLLECTIONS_KEY,
-    JSON.stringify(clipboardCollections),
-  );
+  void window.tanda?.setLibrarySetting(CLIPBOARD_COLLECTIONS_DB_KEY, clipboardCollections);
   if (activeClipboardCollectionId) {
     localStorage.setItem(CLIPBOARD_ACTIVE_KEY, activeClipboardCollectionId);
   }
@@ -6129,10 +6127,18 @@ const commitClipboardCollections = (collections: ClipboardCollection[]) => {
   void renderClipboard();
 };
 
-const loadClipboardCollections = () => {
+const loadClipboardCollections = async () => {
+  const stored = await window.tanda?.getLibrarySetting(CLIPBOARD_COLLECTIONS_DB_KEY);
   const raw = localStorage.getItem(CLIPBOARD_COLLECTIONS_KEY);
   clipboardCollections = [];
-  if (raw) {
+  if (Array.isArray(stored)) {
+    clipboardCollections = (stored as ClipboardCollection[]).map((item) => ({
+      id: item.id,
+      name: item.name,
+      trackIds: Array.isArray(item.trackIds) ? item.trackIds : [],
+      tandaIds: Array.isArray(item.tandaIds) ? item.tandaIds : [],
+    }));
+  } else if (raw) {
     try {
       const parsed = JSON.parse(raw) as ClipboardCollection[];
       if (Array.isArray(parsed)) {
@@ -6162,6 +6168,13 @@ const loadClipboardCollections = () => {
   ensureTopCollection();
   ensureLeastCollection();
   ensureAvailableCollection();
+  if (!Array.isArray(stored) && clipboardCollections.length > 0) {
+    const result = await window.tanda?.setLibrarySetting(
+      CLIPBOARD_COLLECTIONS_DB_KEY,
+      clipboardCollections,
+    );
+    if (result?.ok) localStorage.removeItem(CLIPBOARD_COLLECTIONS_KEY);
+  }
   activeClipboardCollectionId =
     localStorage.getItem(CLIPBOARD_ACTIVE_KEY) ??
     clipboardCollections[0]?.id ??
