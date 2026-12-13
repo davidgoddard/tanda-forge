@@ -363,7 +363,10 @@ export const initializePlaylistPatterns = async (deps: {
     groupAt(draft.length - 1)?.querySelector("input")?.focus();
   });
   root.querySelector("#playlist-pattern-editor-save")?.addEventListener("click", () => {
-    if (!deps.canApply()) {
+    // Editing a stored pattern does not apply it to the live playlist: field
+    // change propagation is suppressed while editingId is set. Only protect
+    // edits to the current, active sequence during playback or Live mode.
+    if (!editingId && !deps.canApply()) {
       deps.setStatus(deps.t("playlistPatternStopPlayback"));
       return;
     }

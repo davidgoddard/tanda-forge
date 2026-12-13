@@ -2853,6 +2853,12 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(sequence).toHaveValue("4T 3W");
       await expect(cortina).toHaveValue(cortinaSet);
       await expect(size).toHaveValue("4");
+      await page.locator("#mode-select").selectOption("live");
+      await page.locator("#playlist-pattern-edit").click();
+      await expect(editor).toBeVisible();
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(editor).toBeHidden();
+      await page.locator("#mode-select").selectOption("prep");
       await size.fill("5");
       await expect(save).toHaveText("Save changes");
       await save.click();
