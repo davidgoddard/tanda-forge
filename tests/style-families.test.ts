@@ -5,6 +5,7 @@ import {
   deriveFamiliesFromStyles,
   expandStyleFilters,
   formatStylePillLabel,
+  mergeFamilyVariantsFromStyles,
   parseStyleFamilies,
   sortBaseStyles,
   serializeStyleFamilies,
@@ -56,6 +57,13 @@ describe("style families", () => {
       { code: "T", base: "Tango", variants: ["Nuevo", "Traditional"] },
       { code: "W", base: "Waltz", variants: [] },
     ]);
+  });
+
+  test("merges catalog subtypes into an existing configured family", () => {
+    expect(mergeFamilyVariantsFromStyles(
+      [{ code: "O", base: "Other", variants: [] }],
+      ["Other", "Other - Tango", "Tango - Traditional"],
+    )).toEqual([{ code: "O", base: "Other", variants: ["Tango"] }]);
   });
 
   test("expands base filter to all family variants", () => {

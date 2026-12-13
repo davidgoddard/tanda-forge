@@ -4,7 +4,7 @@ import { createStyleSettingsController, type StyleSettingsControllerOptions } fr
 const setup = () => {
   const options: StyleSettingsControllerOptions = {
     styleFamilies: [], availableStyles: [], getPlaylistStyleMap: () => ({}),
-    STYLE_FAMILIES_KEY: "tanda-style-families", loadStyles: vi.fn(async () => {}),
+    loadStyles: vi.fn(async () => {}),
     renderTandaDesigner: vi.fn(), refreshSearch: vi.fn(async () => {}), styleFamilyList: null,
     t: key => key, styleFamilyCodeInput: null, styleFamilyBaseInput: null, styleFamilyVariantsInput: null,
     LEGACY_STYLE_MAPPINGS_KEY: "tanda-legacy-style-mappings-v1", legacyStyleMappings: {},
@@ -26,13 +26,12 @@ describe("style settings controller", () => {
   });
 
   it("normalizes family updates, persists them, and refreshes dependent views", async () => {
-    const setItem = vi.fn();
-    vi.stubGlobal("localStorage", { setItem });
-    vi.stubGlobal("window", {});
+    const replaceStyleFamilies = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("window", { tanda: { replaceStyleFamilies } });
     const { options, controller } = setup();
     await controller.setStyleFamilies([{ code: " t ", base: "Tango", variants: ["Traditional", ""] }]);
     expect(options.styleFamilies).toEqual([{ code: "T", base: "Tango", variants: ["Traditional"] }]);
-    expect(setItem).toHaveBeenCalledWith("tanda-style-families", expect.stringContaining("Tango"));
+    expect(replaceStyleFamilies).toHaveBeenCalledWith(options.styleFamilies);
     expect(options.loadStyles).toHaveBeenCalledOnce();
     expect(options.renderTandaDesigner).toHaveBeenCalledOnce();
     expect(options.refreshSearch).toHaveBeenCalledOnce();

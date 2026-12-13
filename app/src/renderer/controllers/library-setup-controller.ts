@@ -6,6 +6,7 @@ import type { queryRendererElements } from "../modules/renderer-elements.js";
 import { scrollSettingsContentTo } from "../modules/settings-view.js";
 import { deriveLibraryWorkflow,getLibraryWorkflowGuidanceKey,resolveLibraryWorkflowExpandedStep,type LibraryWorkflowReadiness,type LibraryWorkflowStepKey } from "../modules/library-workflow.js";
 import { type OutputMode } from "../state/renderer-ui-store.js";
+import { displayArtistName } from "../../shared/tanda-utils.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
@@ -394,7 +395,7 @@ export const createLibrarySetupController = (deps: LibrarySetupControllerDepende
       const text = document.createElement("span");
       text.textContent = deps.t("undeleteTrackLabel", {
         title: track.title || deps.t("unknownTitle"),
-        artist: track.artist || deps.t("unknownArtist"),
+        artist: displayArtistName(track.artist) || deps.t("unknownArtist"),
       });
       label.append(checkbox, text);
       undeleteTracksList.appendChild(label);

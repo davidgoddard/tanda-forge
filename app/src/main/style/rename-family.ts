@@ -38,6 +38,9 @@ export const renameStyleFamily = (db: Database.Database, from: string, to: strin
     const addAlias = db.prepare(`insert into style_aliases (style_name, alias, alias_normalized)
       values (?, ?, ?) on conflict(alias_normalized) do update set style_name = excluded.style_name`);
     const moveTandas = db.prepare("update tanda_styles set style_name = ? where style_name = ?");
+    const moveFamilyMember = db.prepare(
+      "update style_family_members set style_name = ?, variant = ? where style_name = ?",
+    );
     const moveTracks = sources.map((column) =>
       db.prepare(`update tracks set ${column} = ? where ${column} = ?`));
     for (const [label, target] of mappings) {
@@ -45,8 +48,11 @@ export const renameStyleFamily = (db: Database.Database, from: string, to: strin
       moveAliases.run(target, label);
       addAlias.run(target, label, label.toLowerCase());
       moveTandas.run(target, label);
+      moveFamilyMember.run(target, splitStyleLabel(target).variant, label);
       for (const move of moveTracks) move.run(target, label);
       deleteStyle.run(label);
     }
+    db.prepare("update style_families set base_style = ? where lower(base_style) = lower(?)")
+      .run(to, from);
     return true;
   })();

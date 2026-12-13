@@ -19,6 +19,7 @@ import { toDataURL } from "qrcode";
 import path from "path";
 import { initDb, getDb, resetDb, reopenDb, closeDb } from "./db";
 import { renameStyleFamily } from "./style/rename-family";
+import { attachStyleToExistingFamily,listStyleFamilies,replaceStyleFamilies } from "./style/families-store";
 import { getDataPaths, getDataRoot, getDefaultDataPath, restoreDataRoot, setDataRoot,
   getTangoAudioEnginePath, setTangoAudioEnginePath } from "./data-location";
 import { DataRootInUseError, DataRootLock } from "./data-root-lock";
@@ -2219,6 +2220,12 @@ const registerIpc = () => {
     }));
   });
 
+  ipc.handle("styles:listFamilies", () => listStyleFamilies(getDb()));
+
+  ipc.handle("styles:replaceFamilies", (_event, families) => ({
+    ok: Array.isArray(families) && replaceStyleFamilies(getDb(), families),
+  }));
+
   ipc.handle("styles:renameFamily", (_event, from: string, to: string) => {
     if (scanInProgress || maintenance.busy || typeof from !== "string" || typeof to !== "string") {
       return { ok: false };
@@ -2240,6 +2247,7 @@ const registerIpc = () => {
         parsed.canonical,
         parsed.canonical.toLowerCase(),
       );
+      attachStyleToExistingFamily(db, parsed.canonical);
       const existingAliases = db
         .prepare("select alias from style_aliases where style_name = ?")
         .all(parsed.canonical) as { alias: string }[];
@@ -2272,6 +2280,7 @@ const registerIpc = () => {
       normalized.toLowerCase(),
     );
     db.prepare("delete from style_aliases where style_name = ?").run(normalized);
+    db.prepare("delete from style_family_members where style_name = ?").run(normalized);
     for (const column of ["imported_style","user_style","derived_style"]) {
       db.prepare(`update tracks set ${column}=null where ${column}=?`).run(normalized);
     }
@@ -2315,6 +2324,8 @@ const registerIpc = () => {
         });
         db.prepare("delete from styles").run();
         db.prepare("delete from style_aliases").run();
+        db.prepare("delete from style_family_members").run();
+        db.prepare("delete from style_families").run();
         normalizedNew.forEach((style) => {
           db.prepare(
             "insert or ignore into styles (name, normalized) values (?, ?)",

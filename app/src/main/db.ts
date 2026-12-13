@@ -1,4 +1,5 @@
 import { ensureStyleAnalysisSchema } from "./style/store";
+import { ensureStyleFamilySchema } from "./style/families-store";
 import { ensureBpmSchema } from "./bpm/store";
 import Database from "better-sqlite3";
 import path from "path";
@@ -274,6 +275,7 @@ export const initDb = (dataRoot?: string) => {
   } catch {}
   ensureBpmSchema(db);
   ensureStyleAnalysisSchema(db);
+  ensureStyleFamilySchema(db);
   const searchMigration = ensureSearchSchema(db);
   if ("error" in searchMigration) {
     console.warn(`Search index migration failed; using compatibility search: ${searchMigration.error}`);

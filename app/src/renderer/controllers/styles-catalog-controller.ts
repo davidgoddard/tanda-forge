@@ -1,6 +1,6 @@
 import type { TrackEditorDraft } from "../modules/track-editor-view.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
-import { buildFamilyStyleIndex,deriveFamiliesFromStyles,expandStyleFilters,formatStylePillLabel,parseStyleFamilies,serializeStyleFamilies,splitStyleLabel,styleFamilyMapFromFamilies,type StyleFamily } from "../../shared/style-families.js";
+import { buildFamilyStyleIndex,deriveFamiliesFromStyles,expandStyleFilters,formatStylePillLabel,mergeFamilyVariantsFromStyles,parseStyleFamilies,serializeStyleFamilies,splitStyleLabel,styleFamilyMapFromFamilies,type StyleFamily } from "../../shared/style-families.js";
 import { type LanguageKey } from "../i18n.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
@@ -126,16 +126,27 @@ export const createStylesCatalogController = (deps: StylesCatalogControllerDepen
     }
     deps.availableStyles = styles;
     deps.styleDefinitions = await window.tanda.listStyleDefinitions();
-    deps.styleFamilies = deps.getStyleFamilies();
+    deps.styleFamilies = await window.tanda.listStyleFamilies();
     if (deps.styleFamilies.length === 0) {
-      const derived = deriveFamiliesFromStyles(deps.availableStyles);
-      if (derived.length > 0) {
-        deps.styleFamilies = derived;
-        localStorage.setItem(deps.STYLE_FAMILIES_KEY, serializeStyleFamilies(deps.styleFamilies));
-      } else {
-        deps.styleFamilies = parseStyleFamilies(deps.DEFAULT_STYLE_FAMILIES);
-        localStorage.setItem(deps.STYLE_FAMILIES_KEY, deps.DEFAULT_STYLE_FAMILIES);
-      }
+      const legacy = deps.getStyleFamilies();
+      const initial = legacy.length > 0
+        ? legacy
+        : deriveFamiliesFromStyles(deps.availableStyles).length > 0
+          ? deriveFamiliesFromStyles(deps.availableStyles)
+          : parseStyleFamilies(deps.DEFAULT_STYLE_FAMILIES);
+      deps.styleFamilies = mergeFamilyVariantsFromStyles(initial, deps.availableStyles);
+      const result = await window.tanda.replaceStyleFamilies(deps.styleFamilies);
+      if (result.ok) localStorage.removeItem(deps.STYLE_FAMILIES_KEY);
+      deps.styleFamilies = await window.tanda.listStyleFamilies();
+    }
+    if (deps.styleFamilies.length > 0) {
+      localStorage.removeItem(deps.STYLE_FAMILIES_KEY);
+    }
+    const storedFamilies = serializeStyleFamilies(deps.styleFamilies);
+    deps.styleFamilies = mergeFamilyVariantsFromStyles(deps.styleFamilies, deps.availableStyles);
+    const reconciledFamilies = serializeStyleFamilies(deps.styleFamilies);
+    if (reconciledFamilies !== storedFamilies) {
+      await window.tanda.replaceStyleFamilies(deps.styleFamilies);
     }
     const desiredStyles = new Set(
       Object.values(styleFamilyMapFromFamilies(deps.styleFamilies)).flat().map((style) =>

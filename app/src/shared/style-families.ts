@@ -135,6 +135,25 @@ export const deriveFamiliesFromStyles = (styles: string[]): StyleFamily[] => {
   }));
 };
 
+export const mergeFamilyVariantsFromStyles = (
+  families: StyleFamily[],
+  styles: string[],
+): StyleFamily[] => {
+  const variantsByBase = new Map<string, Set<string>>();
+  styles.forEach((style) => {
+    const { base, variant } = splitStyleLabel(style);
+    if (!base || !variant) return;
+    const variants = variantsByBase.get(base) ?? new Set<string>();
+    variants.add(variant);
+    variantsByBase.set(base, variants);
+  });
+  return families.map((family) => {
+    const variants = new Set(family.variants.map((variant) => normalizeStyleName(variant)));
+    variantsByBase.get(normalizeStyleName(family.base))?.forEach((variant) => variants.add(variant));
+    return { ...family, variants: Array.from(variants).filter(Boolean) };
+  });
+};
+
 export const buildFamilyStyleIndex = (styles: string[]) => {
   const index = new Map<string, string[]>();
   styles.forEach((style) => {

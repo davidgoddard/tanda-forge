@@ -12,9 +12,23 @@ import {
   restoreEquivalentArtistSpelling,
   extractArtistCandidates,
   extractSingerName,
+  displayArtistName,
 } from "../app/src/shared/tanda-utils";
 
 describe("tanda utils", () => {
+  it("protects explicitly escaped artist connectors without changing ordinary credits", () => {
+    expect(summarizeArtistName("Simon *& Garfunkel")).toBe("Simon & Garfunkel");
+    expect(summarizeArtistName("Christine *and the Queens")).toBe("Christine and The Queens");
+    expect(summarizeArtistName("Enrique Rodriguez & Armando Moreno")).toBe("Enrique Rodriguez");
+    expect(summarizeArtistName("Anibal Troilo and his orchestra")).toBe("Anibal Troilo");
+  });
+
+  it("removes artist escapes only from display text", () => {
+    expect(displayArtistName("Simon *& Garfunkel")).toBe("Simon & Garfunkel");
+    expect(displayArtistName("Christine *AND the Queens")).toBe("Christine AND the Queens");
+    expect(displayArtistName("Stars * Align")).toBe("Stars * Align");
+  });
+
   it("calculates effective duration with trims", () => {
     expect(
       effectiveDurationMs({ duration_ms: 200000, start_offset_ms: 5000, end_trim_ms: 3000 }),

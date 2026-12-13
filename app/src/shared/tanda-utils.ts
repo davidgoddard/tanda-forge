@@ -10,6 +10,22 @@ const stripDiacritics = (value: string) =>
 
 const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 
+const escapedArtistConnectorPattern = /\*(?=&|and\b)/gi;
+const escapedAmpersandPlaceholder = "TANDAFORGEESCAPEDAMPERSAND";
+const escapedAndPlaceholder = "TANDAFORGEESCAPEDAND";
+
+/** Removes artist-only parser escapes before text leaves the editor. */
+export const displayArtistName = (value: string | null | undefined) =>
+  (value ?? "").replace(escapedArtistConnectorPattern, "");
+
+const protectEscapedArtistConnectors = (value: string) => value
+  .replace(/\*&/g, ` ${escapedAmpersandPlaceholder} `)
+  .replace(/\*and\b/gi, ` ${escapedAndPlaceholder} `);
+
+const restoreEscapedArtistConnectors = (value: string) => value
+  .replace(new RegExp(escapedAmpersandPlaceholder, "gi"), "&")
+  .replace(new RegExp(escapedAndPlaceholder, "gi"), "and");
+
 const titleCase = (value: string) =>
   value
     .split(" ")
@@ -207,7 +223,7 @@ const stripSingerSuffixForArtistSummary = (input: string) => {
 };
 
 export const extractArtistCandidates = (input: string) => {
-  const raw = stripSingerSuffixForArtistSummary(input);
+  const raw = stripSingerSuffixForArtistSummary(protectEscapedArtistConnectors(input));
   if (!raw) {
     return [];
   }
@@ -250,18 +266,18 @@ export const extractArtistCandidates = (input: string) => {
       candidates.push(cleaned);
     }
   });
-  const unique = Array.from(new Set(candidates));
+  const unique = Array.from(new Set(candidates.map(restoreEscapedArtistConnectors)));
   return unique;
 };
 
 export const summarizeArtistName = (input: string) => {
-  const raw = stripSingerSuffixForArtistSummary(input);
+  const raw = stripSingerSuffixForArtistSummary(protectEscapedArtistConnectors(input));
   const candidates = extractArtistCandidates(raw);
   if (candidates.length > 0) {
     return restoreCandidateDiacritics(candidates[0], raw);
   }
   const cleaned = collapseWhitespace(raw);
-  return cleaned ? titleCase(cleaned.toLowerCase()) : "";
+  return cleaned ? restoreEscapedArtistConnectors(titleCase(cleaned.toLowerCase())) : "";
 };
 
 export const normalizeArtistName = (input: string) => summarizeArtistName(input);

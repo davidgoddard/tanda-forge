@@ -66,7 +66,7 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 | Confirmed/hidden similarity lookups | `state/audio-similarity-index.ts` | `audio-similarity-index.test.ts` |
 | Similarity analysis/storage | `app/src/main/audio-similarity/`, `app/src/shared/audio-similarity.ts` | `audio-similarity-algorithm.test.ts`, `audio-similarity-service.test.ts` |
 | Playlist statistics and library diversity | `controllers/statistics-controller.ts`, `modules/statistics-charts.ts` | `statistics-controller.test.ts`, `playlist-diversity.test.ts`, `chart-scale.test.ts` |
-| Style families and legacy style mapping UI | `controllers/style-settings-controller.ts`, `modules/style-family-view.ts` | `style-settings-controller.test.ts`, `style-families.test.ts`, `legacy-style-mappings.test.ts` |
+| Style families and legacy style mapping UI | `controllers/style-settings-controller.ts`, `modules/style-family-view.ts`; SQLite ownership in `app/src/main/style/families-store.ts` | `style-family-store.test.ts`, `style-settings-controller.test.ts`, `style-families.test.ts`, restart workflow E2E |
 | Diagnostic track review/audition/deletion | `controllers/diagnostics-track-review-controller.ts` | `settings-diagnostics-controller.test.ts`, affected review checks |
 | Other diagnostics settings | `controllers/settings/settings-diagnostics-controller.ts`, `app/src/main/diagnostics.ts` | `settings-diagnostics-controller.test.ts`, `main-diagnostics.test.ts` |
 | Search/query/tab behavior | `controllers/search-controller.ts`, `modules/search-view.ts`, `app/src/main/library/search.ts` | search controller and search tests |
@@ -96,6 +96,9 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 - Statistics and style settings read mutable application state through explicit
   accessor properties. Replacing playlists/families must remain observable;
   do not destructure those properties into stale construction-time snapshots.
+- SQLite is authoritative for concrete styles, ordered style families, subtype
+  membership and playlist codes. Legacy `tanda-style-families` local storage is
+  imported only when the database family tables are empty, then removed.
 - Statistics charts are separated from report queries and playlist-filter actions.
 - Feature factories are composed before `init()`; they do not start report loads
   or background polls just by being constructed.

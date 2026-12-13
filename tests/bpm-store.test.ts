@@ -7,6 +7,7 @@ import { ensureBpmSchema, getBpmConfig, getTrackBpm, saveTrackBpm, setBpmConfig 
 import { ensureStyleAnalysisSchema, getTrackStyle, saveTrackStyle, setStyleConfig, mapDerivedStyle } from "../app/src/main/style/store";
 import { effectiveBpm, resolveAnalysisValue } from "../app/src/shared/bpm";
 import { renameStyleFamily } from "../app/src/main/style/rename-family";
+import { ensureStyleFamilySchema,replaceStyleFamilies,listStyleFamilies } from "../app/src/main/style/families-store";
 // Exercise real SQLite triggers even when the native addon targets Electron's ABI.
 const directories:string[]=[];
 const database=()=>{
@@ -39,6 +40,8 @@ it("renames a family across track sources, tanda assignments and import aliases"
     update tracks set imported_style='Waltz', user_style='Waltz - Traditional', derived_style='Milonga' where id='a';
     insert into styles values ('Vals','vals');
   `);
+  ensureStyleFamilySchema(db);
+  replaceStyleFamilies(db, [{ code: "W", base: "Waltz", variants: ["Traditional"] }]);
   expect(renameStyleFamily(db, "Waltz", "Vals")).toBe(false);
   expect(getTrackStyle(db, "a")?.genre).toBe("Waltz - Traditional");
   db.exec("delete from styles where name='Vals'");
@@ -52,6 +55,9 @@ it("renames a family across track sources, tanda assignments and import aliases"
     { alias: "Valse", style_name: "Vals" },
     { alias: "Waltz", style_name: "Vals" },
     { alias: "Waltz - Traditional", style_name: "Vals - Traditional" },
+  ]);
+  expect(listStyleFamilies(db)).toEqual([
+    { code: "W", base: "Vals", variants: ["Traditional"] },
   ]);
 });
 

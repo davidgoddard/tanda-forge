@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import type Database from "better-sqlite3";
+import { displayArtistName } from "../shared/tanda-utils";
 import type { TandaDetail } from "./library/tandas";
 import {
   isValidPlaylistExportManifest,
@@ -65,7 +66,7 @@ export const buildPortableTrackRef = (track: {
   fullPath: track.full_path,
   relativePath: track.relative_path ?? path.basename(track.full_path),
   title: track.title ?? "",
-  artist: track.artist ?? "",
+  artist: displayArtistName(track.artist),
 });
 
 export const writePlaylistExport = (filePath: string, manifest: PlaylistExportManifest) => {

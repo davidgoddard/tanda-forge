@@ -1,3 +1,5 @@
+import { displayArtistName } from "../../shared/tanda-utils.js";
+
 export const displayTrackInfo = (value: string | null | undefined) => {
   const trimmed = value?.trim() ?? "";
   return trimmed === "?" ? "" : trimmed;
@@ -8,7 +10,7 @@ export const buildTrackPrimaryLabel = (track: {
   artist?: string | null;
 }) => {
   const title = displayTrackInfo(track.title);
-  const artist = displayTrackInfo(track.artist);
+  const artist = displayTrackInfo(displayArtistName(track.artist));
   return [title, artist].filter(Boolean).join(" — ");
 };
 

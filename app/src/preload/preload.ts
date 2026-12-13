@@ -191,6 +191,8 @@ const api: AppApi = {
     ipcRenderer.invoke("app:logPlaybackDiagnostic", params),
   listStyles: async () => ipcRenderer.invoke("styles:list"),
   listStyleDefinitions: async () => ipcRenderer.invoke("styles:listDefinitions"),
+  listStyleFamilies: async () => ipcRenderer.invoke("styles:listFamilies"),
+  replaceStyleFamilies: async (families) => ipcRenderer.invoke("styles:replaceFamilies", families),
   addStyle: async (name) => ipcRenderer.invoke("styles:add", name),
   renameStyleFamily: (from, to) => ipcRenderer.invoke("styles:renameFamily", from, to),
   removeStyle: async (name) => ipcRenderer.invoke("styles:remove", name),

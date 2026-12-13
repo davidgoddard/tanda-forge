@@ -22,4 +22,11 @@ describe("track display", () => {
       "Why? — Osvaldo Pugliese",
     );
   });
+
+  it("does not expose artist parser escapes in row labels", () => {
+    expect(buildTrackPrimaryLabel({
+      title: "The Sound of Silence",
+      artist: "Simon *& Garfunkel",
+    })).toBe("The Sound of Silence — Simon & Garfunkel");
+  });
 });

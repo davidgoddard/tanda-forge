@@ -1,4 +1,5 @@
 import { shouldUseCompressionSource } from "../../shared/audio-compression.js";
+import { displayArtistName } from "../../shared/tanda-utils.js";
 
 export type OutputChannel = "main" | "headphone";
 
@@ -194,7 +195,7 @@ export const createPlaybackCompressionController = <
       mode: deps.appMode(),
       trackId: track.id,
       title: track.title ?? "",
-      artist: track.artist ?? "",
+      artist: displayArtistName(track.artist),
       playlistStatus: playlist.status,
       playlistIndex: playlist.index,
       trackIndex: playlist.trackIndex,

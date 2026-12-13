@@ -4,6 +4,7 @@ import { resolvePlaybackNormalization } from "../../shared/audio-normalization.j
 import { localAudioUrl } from "../modules/local-audio-url.js";
 import type { TrackRow } from "../../shared/types.js";
 import type { TandaDraft } from "../domain.js";
+import { displayArtistName } from "../../shared/tanda-utils.js";
 type OutputChannel = "main" | "headphone";
 
 export interface AudioSimilarityControllerOptions {
@@ -300,7 +301,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
       input.value = member.trackId;
       input.checked = chosenTrackId === member.trackId;
       const identity = document.createElement("span");
-      identity.textContent = [member.title, member.artist, member.album, member.fullPath]
+      identity.textContent = [member.title, displayArtistName(member.artist), member.album, member.fullPath]
         .filter(Boolean).join(" · ");
       input.addEventListener("change", () => {
         if (input.checked) chosenTrackId = member.trackId;
@@ -561,7 +562,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
         selected.checked = selectedIds.has(member.trackId);
         selected.value = member.trackId;
         selected.setAttribute("aria-label", t("audioSimilarityIncludeMatch", {
-          title: member.title, artist: member.artist,
+          title: member.title, artist: displayArtistName(member.artist),
         }));
         selected.addEventListener("change", () => {
           if (selected.checked) selectedIds!.add(member.trackId);
@@ -592,7 +593,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
         masterChoice.dataset.masterTrackId = member.trackId;
         masterChoice.checked = masterTrackId === member.trackId;
         masterChoice.setAttribute("aria-label", t("audioSimilarityElectMaster", {
-          title: member.title, artist: member.artist,
+          title: member.title, artist: displayArtistName(member.artist),
         }));
         masterChoice.addEventListener("change", () => {
           if (!masterChoice.checked) return;
@@ -610,7 +611,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
         const title = document.createElement("strong");
         title.textContent = member.title || member.fullPath.split(/[\\/]/).pop() || member.trackId;
         const detail = document.createElement("small");
-        detail.textContent = [member.artist, member.album, member.fullPath].filter(Boolean).join(" · ");
+        detail.textContent = [displayArtistName(member.artist), member.album, member.fullPath].filter(Boolean).join(" · ");
         const waveform = createSimilarityWaveform(group.id, member, position);
         const effectiveDuration = document.createElement("small");
         effectiveDuration.className = "audio-similarity-effective-duration";
@@ -705,7 +706,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
       group.members.forEach((member) => {
         const th = document.createElement("th");
         const trackHeading = document.createElement("span");
-        trackHeading.textContent = `${member.title} · ${member.artist}`;
+        trackHeading.textContent = `${member.title} · ${displayArtistName(member.artist)}`;
         const editTrack = document.createElement("button");
         editTrack.className = "audio-similarity-edit-track";
         editTrack.textContent = t("audioSimilarityEditTrack");
@@ -850,7 +851,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
                 track: member.title,
               }));
               const identity = document.createElement("span");
-              identity.textContent = [member.artist, member.title, member.album]
+              identity.textContent = [displayArtistName(member.artist), member.title, member.album]
                 .filter(Boolean).join(" · ");
               const preview = document.createElement("button");
               preview.type = "button";
@@ -900,7 +901,7 @@ export const createAudioSimilarityController = (options: AudioSimilarityControll
             context.dataset.trackId = contextTrack.trackId;
             if (matchedIds.has(contextTrack.trackId)) context.classList.add("audio-similarity-context-match");
             const identity = document.createElement("span");
-            identity.textContent = [contextTrack.artist, contextTrack.title, contextTrack.album]
+            identity.textContent = [displayArtistName(contextTrack.artist), contextTrack.title, contextTrack.album]
               .filter(Boolean).join(" · ");
             const actions = document.createElement("div");
             actions.className = "tanda-detail-actions-right";

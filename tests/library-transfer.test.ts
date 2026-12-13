@@ -4,6 +4,7 @@ import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildPlaylistExportFileName,
+  buildPortableTrackRef,
   buildTandasExportFileName,
   importPlaylistFile,
   serializePlaylistExportAsM3u,
@@ -19,6 +20,15 @@ import {
 } from "../app/src/shared/library-transfer";
 
 describe("library transfer helpers", () => {
+  it("does not expose artist parser escapes in portable exports", () => {
+    expect(buildPortableTrackRef({
+      full_path: "/music/simon.flac",
+      relative_path: "simon.flac",
+      title: "The Sound of Silence",
+      artist: "Simon *& Garfunkel",
+    }).artist).toBe("Simon & Garfunkel");
+  });
+
   it("parses m3u entries and ignores bom, comments, and blank lines", () => {
     expect(parseM3uEntries("\uFEFF#EXTM3U\n#EXTINF:123,Track\nmusic/song.mp3\n\nsecond.flac\n")).toEqual([
       "music/song.mp3",

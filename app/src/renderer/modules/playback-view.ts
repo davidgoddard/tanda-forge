@@ -1,3 +1,5 @@
+import { displayArtistName } from "../../shared/tanda-utils.js";
+
 export type PlaybackChannel = "main" | "headphone";
 
 export type PlaybackTrack = {
@@ -17,7 +19,7 @@ export const buildTrackLabel = <TTrack extends PlaybackTrack>(
   if (!track) {
     return unknownLabel;
   }
-  const artist = track.artist?.trim();
+  const artist = displayArtistName(track.artist).trim();
   const title = track.title?.trim();
   if (artist && title) {
     return `${artist} — ${title}`;

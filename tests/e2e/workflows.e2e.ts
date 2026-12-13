@@ -3543,6 +3543,42 @@ test.describe("Electron app end-to-end workflows", () => {
     }
   });
 
+  test("29b - database-owned style families survive restart and drive setup and search", async () => {
+    let launched = await launchSeededApp("full");
+    const tempRoot = launched.tempRoot;
+    try {
+      await openSettings(launched.page);
+      await launched.page.locator('button[data-tab="library"]').click();
+      await expandLibraryWorkflowStep(launched.page, "styles");
+      await launched.page.locator("#style-family-code-input").fill("O");
+      await launched.page.locator("#style-family-base-input").fill("Other");
+      await launched.page.locator("#style-family-variants-input").fill("Tango");
+      await launched.page.locator("#style-family-add").click();
+      await expect(launched.page.locator(".style-family-row", { hasText: "Other" }))
+        .toContainText("Tango");
+      expect(await launched.page.evaluate(() => localStorage.getItem("tanda-style-families")))
+        .toBeNull();
+      await launched.close({ cleanup: false });
+
+      launched = await relaunchSeededApp(tempRoot);
+      await openSettings(launched.page);
+      await launched.page.locator('button[data-tab="library"]').click();
+      await expandLibraryWorkflowStep(launched.page, "styles");
+      await expect(launched.page.locator(".style-family-row", { hasText: "Other" }))
+        .toContainText("Tango");
+      await closeSettings(launched.page);
+
+      const otherPill = launched.page.locator("#style-options button", { hasText: "Other" }).first();
+      await otherPill.dispatchEvent("mousedown", { button: 0 });
+      await launched.page.waitForTimeout(1100);
+      await otherPill.dispatchEvent("mouseup", { button: 0 });
+      await expect(launched.page.locator(".style-variant-menu-item", { hasText: "Tango" }))
+        .toBeVisible();
+    } finally {
+      await launched.close().catch(() => undefined);
+    }
+  });
+
   test("30 - search-tanda T action opens designer without changing current search", async () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;

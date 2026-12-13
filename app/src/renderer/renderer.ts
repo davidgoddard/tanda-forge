@@ -63,7 +63,8 @@ import { normalizeRatingFilter,type RatingFilter } from "../shared/rating-filter
 import {
 normalizeStyleName,
 summarizeArtistName,
-summarizeTrackArtist
+summarizeTrackArtist,
+displayArtistName
 } from "../shared/tanda-utils.js";
 import { applySearchSortDefaults } from "../shared/search-sort.js";
 
@@ -1236,7 +1237,7 @@ const requestCompressedSource = async (
         mode: rendererUiStore.getState().appMode,
         trackId: track.id,
         title: track.title ?? "",
-        artist: track.artist ?? "",
+        artist: displayArtistName(track.artist),
         playlistStatus: playlistPlayback.status,
         playlistIndex: playlistPlayback.currentIndex,
         trackIndex: playlistPlayback.currentTrackIndex,
@@ -1619,10 +1620,12 @@ const getPlaylistSequenceInput = () =>
 const getStyleFamiliesInput = () =>
   localStorage.getItem(STYLE_FAMILIES_KEY) ?? DEFAULT_STYLE_FAMILIES;
 
-const getStyleFamilies = () => parseStyleFamilies(getStyleFamiliesInput());
+const getStyleFamilies = () => styleFamilies.length > 0
+  ? styleFamilies
+  : parseStyleFamilies(getStyleFamiliesInput());
 
 const getPlaylistStyleMapFromFamilies = (): StyleMap => {
-  const parsed = getStyleFamilies();
+  const parsed = styleFamilies.length > 0 ? styleFamilies : getStyleFamilies();
   if (parsed.length === 0) {
     return styleFamilyMapFromFamilies(parseStyleFamilies(DEFAULT_STYLE_FAMILIES));
   }
@@ -7419,7 +7422,6 @@ const styleSettingsController = createStyleSettingsController({
   get availableStyles() { return availableStyles; },
   set availableStyles(value) { availableStyles = value; },
   getPlaylistStyleMap,
-  STYLE_FAMILIES_KEY,
   loadStyles,
   renderTandaDesigner,
   refreshSearch,

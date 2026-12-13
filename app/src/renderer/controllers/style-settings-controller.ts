@@ -1,5 +1,5 @@
 import { setRemoveButtonIcon } from "../modules/remove-button.js";
-import { sortBaseStyles, splitStyleLabel, composeStyleLabel, serializeStyleFamilies } from "../../shared/style-families.js";
+import { sortBaseStyles, splitStyleLabel, composeStyleLabel } from "../../shared/style-families.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
 import type { StyleFamily } from "../../shared/style-families.js";
 import { pulseStyleFamilyEditFields } from "../modules/style-family-view.js";
@@ -11,7 +11,6 @@ export interface StyleSettingsControllerOptions {
   styleFamilies: StyleFamily[];
   availableStyles: string[];
   getPlaylistStyleMap: () => StyleMap;
-  STYLE_FAMILIES_KEY: "tanda-style-families";
   loadStyles: () => Promise<void>;
   renderTandaDesigner: () => void;
   refreshSearch: () => Promise<void>;
@@ -33,7 +32,6 @@ export interface StyleSettingsControllerOptions {
 export const createStyleSettingsController = (options: StyleSettingsControllerOptions) => {
   const {
     getPlaylistStyleMap,
-    STYLE_FAMILIES_KEY,
     loadStyles,
     renderTandaDesigner,
     refreshSearch,
@@ -66,29 +64,6 @@ export const createStyleSettingsController = (options: StyleSettingsControllerOp
     return options.availableStyles;
   };
 
-  const syncStylesFromFamilies = async () => {
-    if (!window.tanda) {
-      return;
-    }
-    const desired = new Set<string>();
-    options.styleFamilies.forEach((family) => {
-      const base = normalizeStyleName(family.base);
-      if (!base) {
-        return;
-      }
-      desired.add(base);
-      family.variants.forEach((variant) => {
-        const composed = composeStyleLabel(base, variant);
-        if (composed) {
-          desired.add(composed);
-        }
-      });
-    });
-    for (const style of Array.from(desired)) {
-      await window.tanda.addStyle(style);
-    }
-  };
-
   const setStyleFamilies = async (families: StyleFamily[]) => {
     options.styleFamilies = families
       .map((family) => ({
@@ -99,8 +74,7 @@ export const createStyleSettingsController = (options: StyleSettingsControllerOp
           .filter(Boolean),
       }))
       .filter((family) => family.code && family.base);
-    localStorage.setItem(STYLE_FAMILIES_KEY, serializeStyleFamilies(options.styleFamilies));
-    await syncStylesFromFamilies();
+    if (!window.tanda || !(await window.tanda.replaceStyleFamilies(options.styleFamilies)).ok) return;
     await loadStyles();
     await refreshLegacyStyleRows();
     renderTandaDesigner();

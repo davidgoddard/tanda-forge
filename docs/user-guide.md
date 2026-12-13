@@ -691,6 +691,14 @@ its line limit. It retains the configured size whenever the text already fits.
 
 If several recordings have inconsistent orchestra credits, open the editor with **E** and use the artist field’s **S** button to find related entries. Switch to **Edit** mode for a series of corrections.
 
+The artist parser normally treats `&` and the word `and` as separators between
+an orchestra or primary artist and another credited performer. When the
+connector is part of the artist's name, put an asterisk immediately before it
+in the track editor: for example, `Simon *& Garfunkel` or `Christine *and the
+Queens`. The asterisk remains visible in the artist editor so the exception can
+be maintained, but is omitted from library rows, playback displays and exports.
+This escape applies only to the Artist field.
+
 Use **E** to edit a track. In **Edit** mode, the editor stays open as you
 select tracks. Use **S** beside a field to add its value to the search.
 

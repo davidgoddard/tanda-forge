@@ -1,5 +1,5 @@
 import type { PlaylistPlaybackState,CortinaDisplayPhase } from "../playback-types.js";
-import { deriveInstrumental } from "../../shared/tanda-utils.js";
+import { deriveInstrumental,displayArtistName } from "../../shared/tanda-utils.js";
 import type { PlaylistItem,TandaDraft } from "../domain.js";
 import { type SequenceEntry } from "../../shared/playlist-sequence.js";
 import { normalizePlaylistItems } from "../../shared/playlist-normalize.js";
@@ -152,7 +152,7 @@ export const createPlaylistPersistenceController = (deps: PlaylistPersistenceCon
     fullPath: track.full_path,
     relativePath: track.relative_path,
     title: track.title ?? "",
-    artist: track.artist ?? "",
+    artist: displayArtistName(track.artist),
   });
 
   const buildPlaylistExportManifest = (includeCortinas = true): PlaylistExportManifest => {

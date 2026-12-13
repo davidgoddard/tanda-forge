@@ -8,6 +8,7 @@ import { applyGainStepGuard,resolvePlaybackNormalization } from "../../shared/au
 import { computeFadeDurationMs,computeCortinaFadeLevel } from "../../shared/audio-fade.js";
 import { shouldPlayStandaloneTrackFromClick } from "../../shared/playlist-flow.js";
 import { type OutputMode } from "../state/renderer-ui-store.js";
+import { displayArtistName } from "../../shared/tanda-utils.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
@@ -260,7 +261,7 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
         mode: deps.appMode,
         trackId,
         title: track?.title ?? "",
-        artist: track?.artist ?? "",
+        artist: displayArtistName(track?.artist),
         playlistStatus: deps.playlistPlayback.status,
         playlistIndex: deps.playlistPlayback.currentIndex,
         trackIndex: deps.playlistPlayback.currentTrackIndex,
@@ -301,7 +302,7 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
       mode: deps.appMode,
       trackId,
       title: track?.title ?? "",
-      artist: track?.artist ?? "",
+      artist: displayArtistName(track?.artist),
       playlistStatus: deps.playlistPlayback.status,
       playlistIndex: deps.playlistPlayback.currentIndex,
       trackIndex: deps.playlistPlayback.currentTrackIndex,

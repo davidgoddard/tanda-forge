@@ -1,4 +1,5 @@
 import type { TrackRow } from "../../shared/types.js";
+import { displayArtistName } from "../../shared/tanda-utils.js";
 
 type CortinaPickerElements = {
   modal: HTMLElement | null;
@@ -144,7 +145,7 @@ export const createCortinaPickerController = (deps: CortinaPickerControllerDeps)
       const primary = document.createElement("div");
       primary.className = "track-primary";
       const title = track.title?.trim() ?? "";
-      const artist = track.artist?.trim() ?? "";
+      const artist = displayArtistName(track.artist).trim();
       primary.textContent = [title, artist].filter(Boolean).join(" / ")
         || track.relative_path || "";
       details.append(primary);
