@@ -62,6 +62,7 @@ import { initializeTrackEditorActions } from "./controllers/track-editor-actions
 import { normalizeRatingFilter,type RatingFilter } from "../shared/rating-filter.js";
 import {
 normalizeStyleName,
+normalizeTrackTitleForMatching,
 summarizeArtistName,
 summarizeTrackArtist,
 displayArtistName
@@ -4034,7 +4035,7 @@ const stopPlaybackFromPlaylistControls = async () => {
 };
 
 const normalizeTrackTitleForAutofill = (track: TrackRow) =>
-  track.title.trim().toLowerCase();
+  normalizeTrackTitleForMatching(track.title);
 
 const getTandaTracks = (tanda: TandaDraft) =>
   tanda.trackSlots

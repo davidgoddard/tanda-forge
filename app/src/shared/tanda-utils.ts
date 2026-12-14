@@ -8,6 +8,9 @@ export type TrackDurationFields = {
 const stripDiacritics = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
+export const normalizeTrackTitleForMatching = (title: string): string =>
+  stripDiacritics(title).trim().toLowerCase();
+
 const collapseWhitespace = (value: string) => value.replace(/\s+/g, " ").trim();
 
 const escapedArtistConnectorPattern = /\*(?=&|and\b)/gi;

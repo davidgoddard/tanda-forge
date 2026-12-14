@@ -7,6 +7,7 @@ import {
   sumEffectiveDurationMs,
   summarizeTandaTracks,
   normalizeStyleName,
+  normalizeTrackTitleForMatching,
   summarizeArtistName,
   summarizeTrackArtist,
   restoreEquivalentArtistSpelling,
@@ -16,6 +17,11 @@ import {
 } from "../app/src/shared/tanda-utils";
 
 describe("tanda utils", () => {
+  it("normalizes title diacritics when matching duplicate tracks", () => {
+    expect(normalizeTrackTitleForMatching(" Se Fué ")).toBe("se fue");
+    expect(normalizeTrackTitleForMatching("Se Fue")).toBe("se fue");
+  });
+
   it("protects explicitly escaped artist connectors without changing ordinary credits", () => {
     expect(summarizeArtistName("Simon *& Garfunkel")).toBe("Simon & Garfunkel");
     expect(summarizeArtistName("Christine *and the Queens")).toBe("Christine and The Queens");
