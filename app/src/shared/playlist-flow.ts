@@ -77,6 +77,15 @@ export const shouldStartPlaylistFromClick = (
   return false;
 };
 
+export const resolveClickStartTransitionFadeMs = (
+  appMode: "prep" | "live" | "edit",
+) => appMode === "live" ? undefined : 2_000;
+
+export const shouldSkipClickStartGap = (
+  appMode: "prep" | "live" | "edit",
+  startsFromIdle: boolean,
+) => startsFromIdle || appMode !== "live";
+
 export const resolveTandaPlaylistDestination = (
   explicitTargetIndex: number | null,
   items: readonly unknown[],

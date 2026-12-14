@@ -6,7 +6,7 @@ import { computeTrimmedEnd } from "../../shared/audio-trim.js";
 import { COMPRESSION_TAIL_RESET_LEAD_SECONDS,shouldAutoResetCompressionMixNearEnd,shouldResetCompressionMixForNewTrack,shouldWarmCompressionInBackground } from "../../shared/audio-compression.js";
 import { applyGainStepGuard,resolvePlaybackNormalization } from "../../shared/audio-normalization.js";
 import { computeFadeDurationMs,computeCortinaFadeLevel } from "../../shared/audio-fade.js";
-import { shouldPlayStandaloneTrackFromClick } from "../../shared/playlist-flow.js";
+import { resolveClickStartTransitionFadeMs,shouldPlayStandaloneTrackFromClick } from "../../shared/playlist-flow.js";
 import { type OutputMode } from "../state/renderer-ui-store.js";
 import { displayArtistName } from "../../shared/tanda-utils.js";
 
@@ -33,6 +33,7 @@ interface ChannelPlaybackControllerDependencies {
   readonly notifyLighting: (up: boolean) => void;
   readonly notifyLightingPlayback: ReturnType<typeof createLightingPlaybackNotifier>;
   readonly updateNowPlayingDisplay: () => void;
+  readonly previewNowPlayingTrack: (channel: OutputChannel, track: TrackRow) => void;
   readonly stopCompressedCompanion: (state: PlaybackState) => Promise<void>;
   readonly lastAppliedGainDbByChannel: Record<OutputChannel, number | null>;
   readonly isCompressionRequestedForChannel: (channel: OutputChannel, options?: PlayOptions) => boolean;
@@ -192,6 +193,10 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
       return false;
     }
 
+    if (track) {
+      deps.previewNowPlayingTrack(channel, track);
+    }
+
     if (
       track &&
       shouldWarmCompressionInBackground({
@@ -295,6 +300,9 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
           outputRouting.error,
         ),
       );
+      if (!isStaleRequest()) {
+        deps.updateNowPlayingDisplay();
+      }
       return false;
     }
     deps.logPlaybackDiagnostic({
@@ -635,6 +643,9 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
           ? deps.t("playbackFailedDetail", { message: error.message })
           : deps.t("playbackFailed"),
       );
+      if (!isStaleRequest()) {
+        deps.updateNowPlayingDisplay();
+      }
       return false;
     }
   };
@@ -673,7 +684,9 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
       track,
       data.gainDb,
       {
-        transitionFadeMs: options?.fromPlaylist ? options.transitionFadeMs : 0,
+        transitionFadeMs: options?.fromPlaylist
+          ? options.transitionFadeMs
+          : resolveClickStartTransitionFadeMs(deps.appMode),
         ...options,
       },
     );

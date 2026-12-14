@@ -522,6 +522,7 @@ export const createPlaylistPlaybackSequence = (deps: PlaylistPlaybackSequenceDep
       skipInitialCortinaGap?: boolean;
       startFromIdle?: boolean;
       suppressLeadInCortinaForSelectedStart?: boolean;
+      selectedStartTransitionFadeMs?: number;
     },
   ) => {
     if (deps.isPausedForPerformanceStop || deps.holdPerformanceStopDisplayBlankWhenIdle) {
@@ -581,6 +582,7 @@ export const createPlaylistPlaybackSequence = (deps: PlaylistPlaybackSequenceDep
     const suppressLeadInCortinaForSelectedStart =
       options?.suppressLeadInCortinaForSelectedStart ?? false;
     const selectedStartIndex = resumeState?.itemIndex ?? null;
+    let selectedStartTransitionFadeMs = options?.selectedStartTransitionFadeMs;
     let continuedFromEndCortina = false;
     let leadInCortinaPlayed = false;
     let continuedFromGapOverlap = false;
@@ -836,10 +838,12 @@ export const createPlaylistPlaybackSequence = (deps: PlaylistPlaybackSequenceDep
             allowToggle: false,
             startAtSeconds: resumeSeconds,
             fromPlaylist: true,
-            transitionFadeMs: pendingTransitionFadeMs ?? undefined,
+            transitionFadeMs:
+              pendingTransitionFadeMs ?? selectedStartTransitionFadeMs,
           },
         );
         pendingTransitionFadeMs = null;
+        selectedStartTransitionFadeMs = undefined;
         if (!started) {
           finalizeRunAsIdle();
           deps.isMarkedLastFinalCortinaActive = false;

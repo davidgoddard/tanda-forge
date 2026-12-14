@@ -122,7 +122,7 @@ import {
 type AudioOutputDevice
 } from "../shared/audio-outputs.js";
 import {
-clampLastTandaOffset,resolveLastTandaRemainingCount,shouldRouteTToOpenPlaylistTanda,shouldPreservePausedPerformanceResumeOnStop,shouldStartPlaylistFromClick,
+clampLastTandaOffset,resolveClickStartTransitionFadeMs,resolveLastTandaRemainingCount,shouldRouteTToOpenPlaylistTanda,shouldPreservePausedPerformanceResumeOnStop,shouldSkipClickStartGap,shouldStartPlaylistFromClick,
 shouldStopAfterMarkedLastTanda,
 shouldTreatClickStartAsIdle
 } from "../shared/playlist-flow.js";
@@ -2188,7 +2188,7 @@ const getLastTandaCountdownLabel = () => {
   });
 };
 
-const { updateNowPlayingDisplay, updateExternalDisplay } = createNowPlayingDisplayController({
+const { previewNowPlayingTrack, updateNowPlayingDisplay, updateExternalDisplay } = createNowPlayingDisplayController({
   get getNextTandaStyle() { return getNextTandaStyle; },
   get getNextTandaArtistSummary() { return getNextTandaArtistSummary; },
   get isCurrentTandaMarkedLast() { return isCurrentTandaMarkedLast; },
@@ -2639,6 +2639,7 @@ const {
   get notifyLighting() { return notifyLighting; },
   get notifyLightingPlayback() { return notifyLightingPlayback; },
   get updateNowPlayingDisplay() { return updateNowPlayingDisplay; },
+  get previewNowPlayingTrack() { return previewNowPlayingTrack; },
   get stopCompressedCompanion() { return stopCompressedCompanion; },
   get lastAppliedGainDbByChannel() { return lastAppliedGainDbByChannel; },
   get isCompressionRequestedForChannel() { return isCompressionRequestedForChannel; },
@@ -4583,11 +4584,13 @@ const startPlaylistFrom = (index: number, trackId?: string | null) => {
     resumeTime: 0,
   };
   syncMarkedLastTandaRemainingCount();
-  const skipInitialCortinaGap = wasIdle;
+  const appMode = rendererUiStore.getState().appMode;
+  const skipInitialCortinaGap = shouldSkipClickStartGap(appMode, wasIdle);
   void runPlaylistPlayback(true, {
     skipInitialCortinaGap,
     startFromIdle: wasIdle,
-    suppressLeadInCortinaForSelectedStart: rendererUiStore.getState().appMode !== "live",
+    suppressLeadInCortinaForSelectedStart: appMode !== "live",
+    selectedStartTransitionFadeMs: resolveClickStartTransitionFadeMs(appMode),
   });
 };
 

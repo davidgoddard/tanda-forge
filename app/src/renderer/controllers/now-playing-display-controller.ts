@@ -54,6 +54,38 @@ interface NowPlayingDisplayControllerDependencies {
 }
 
 export const createNowPlayingDisplayController = (deps: NowPlayingDisplayControllerDependencies) => {
+  const previewNowPlayingTrack = (
+    channel: "main" | "headphone",
+    track: TrackRow,
+  ) => {
+    if (!deps.nowPlayingTrack || !deps.nowPlayingTime || !deps.nowPlayingSource) {
+      return;
+    }
+    const { startOffsetMs, endTrimMs } = deps.getAdjustedTrimValues(track);
+    const durationSeconds = Math.max(
+      0,
+      (track.duration_ms - startOffsetMs - endTrimMs) / 1000,
+    );
+    deps.nowPlayingTrack.textContent = deps.resolveNowPlayingTrackLabel(track);
+    deps.nowPlayingSource.textContent =
+      channel === "headphone"
+        ? deps.t("nowPlayingHeadphone")
+        : deps.t("nowPlayingMain");
+    deps.nowPlayingTime.textContent = deps.t("nowPlayingTime", {
+      current: deps.formatTime(0),
+      duration: deps.formatTime(durationSeconds),
+    });
+    deps.waveformWidgets.forEach((widget) => {
+      if (widget.progress) {
+        widget.progress.style.width = "0%";
+      }
+      if (widget.playhead) {
+        widget.playhead.style.left = "0%";
+      }
+    });
+    void deps.updateWaveformSource(track.id);
+  };
+
   const updateExternalDisplay = () => {
     if (!window.tanda?.updateDisplay) {
       return;
@@ -262,5 +294,5 @@ export const createNowPlayingDisplayController = (deps: NowPlayingDisplayControl
     updateExternalDisplay();
   };
 
-  return { updateNowPlayingDisplay, updateExternalDisplay };
+  return { previewNowPlayingTrack, updateNowPlayingDisplay, updateExternalDisplay };
 };

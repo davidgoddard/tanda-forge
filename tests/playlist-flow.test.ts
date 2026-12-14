@@ -3,6 +3,7 @@ import {
   clampLastTandaOffset,
   decrementLastTandaRemainingCount,
   findPlaylistPositionForTrack,
+  resolveClickStartTransitionFadeMs,
   resolveLastTandaRemainingCount,
   resolveContinuationIndexAfterEndCortina,
   resolveOverlapFadeMs,
@@ -11,6 +12,7 @@ import {
   shouldEnablePlaylistStart,
   shouldPauseAfterMarkedPerformanceStop,
   shouldRouteTToOpenPlaylistTanda,
+  shouldSkipClickStartGap,
   shouldPlayStandaloneTrackFromClick,
   shouldPreservePausedPerformanceResumeOnStop,
   shouldContinueAfterEndCortina,
@@ -22,6 +24,23 @@ import {
   shouldTreatClickStartAsIdle,
   shouldUseOverlapForGapMs,
 } from "../app/src/shared/playlist-flow.js";
+
+describe("click-start transitions", () => {
+  it("fades the outgoing track for two seconds outside live mode", () => {
+    expect(resolveClickStartTransitionFadeMs("prep")).toBe(2_000);
+    expect(resolveClickStartTransitionFadeMs("edit")).toBe(2_000);
+  });
+
+  it("leaves live-mode transitions unchanged", () => {
+    expect(resolveClickStartTransitionFadeMs("live")).toBeUndefined();
+  });
+
+  it("skips the initial gap for prep and edit click-switches", () => {
+    expect(shouldSkipClickStartGap("prep", false)).toBe(true);
+    expect(shouldSkipClickStartGap("edit", false)).toBe(true);
+    expect(shouldSkipClickStartGap("live", false)).toBe(false);
+  });
+});
 
 describe("shouldRouteTToOpenPlaylistTanda", () => {
   const playlistContext = {
