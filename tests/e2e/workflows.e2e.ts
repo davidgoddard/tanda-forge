@@ -6207,19 +6207,23 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(restoredGeneratedTanda.locator(".playlist-energy-bar")).toBeVisible();
       await expect(restoredGeneratedTanda.locator(".playlist-unsaved-indicator"))
         .toHaveCount(0);
-      const [playlistBox, rowBox, indicatorBox, styleBadgeBox, energyBox] = await Promise.all([
+      const [panelBox, playlistBox, rowBox, indicatorBox, styleBadgeBox, energyBox] = await Promise.all([
+        page.locator("#playlist-list").locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' playlist-workspace-panel ')][1]").boundingBox(),
         page.locator("#playlist-list").boundingBox(),
         restoredGeneratedTanda.boundingBox(),
         restoredGeneratedTanda.locator(".playlist-auto-generated-indicator").boundingBox(),
         restoredGeneratedTanda.locator(".tanda-style-badge").boundingBox(),
         restoredGeneratedTanda.locator(".playlist-energy-bar").boundingBox(),
       ]);
+      expect(panelBox).toBeTruthy();
       expect(playlistBox).toBeTruthy();
       expect(rowBox).toBeTruthy();
       expect(indicatorBox).toBeTruthy();
       expect(styleBadgeBox).toBeTruthy();
       expect(energyBox).toBeTruthy();
-      expect(indicatorBox!.x - playlistBox!.x).toBeGreaterThanOrEqual(0.9);
+      expect(indicatorBox!.x - panelBox!.x).toBeGreaterThanOrEqual(0.5);
+      expect(indicatorBox!.x - panelBox!.x).toBeLessThanOrEqual(1.5);
+      expect(indicatorBox!.x - playlistBox!.x).toBeGreaterThanOrEqual(4);
       expect(indicatorBox!.x + indicatorBox!.width).toBeLessThan(styleBadgeBox!.x);
       expect(energyBox!.x + energyBox!.width)
         .toBeLessThanOrEqual(rowBox!.x + rowBox!.width);

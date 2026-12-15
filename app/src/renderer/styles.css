@@ -642,6 +642,10 @@ button.danger:hover {
   overflow: visible;
 }
 
+.panel.playlist-workspace-panel {
+  overflow: visible;
+}
+
 body:is(.theme-dark, .theme-dark-red, .theme-dark-green, .theme-dark-classic) .panel {
   background: linear-gradient(160deg, rgba(34, 30, 26, 0.98), rgba(22, 19, 16, 0.96));
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1065,7 +1069,7 @@ body.theme-dark-classic .collection-tabs button.active {
 }
 
 .playlist-panel-body {
-  overflow: hidden;
+  overflow: visible;
 }
 
 #playlist-tab .list-rows.active {
@@ -1074,12 +1078,13 @@ body.theme-dark-classic .collection-tabs button.active {
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
-  /* Reserve the indicator overhang plus a minimal inset inside the clipped scroller. */
-  padding-left: 15px;
+  /* Let status badges occupy the panel gutter without narrowing the playlist rows. */
+  padding-left: 19px;
   box-sizing: border-box;
   scrollbar-gutter: auto;
   grid-template-columns: minmax(0, 1fr);
-  width: calc(100% + 8px);
+  width: calc(100% + 28px);
+  margin-left: -20px;
   margin-right: -8px;
 }
 
