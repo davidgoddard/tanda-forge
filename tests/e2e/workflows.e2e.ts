@@ -6179,6 +6179,7 @@ test.describe("Electron app end-to-end workflows", () => {
     const launched = await launchSeededApp("full");
     const { page } = launched;
     try {
+      await page.evaluate(() => window.tanda!.setLibrarySetting("track-energy-enabled", true));
       await page.evaluate(() => localStorage.setItem("tanda-playlist-items", JSON.stringify({
         version: 2,
         items: [{
@@ -6203,8 +6204,25 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(restoredGeneratedTanda).toBeVisible();
       await expect(restoredGeneratedTanda.locator(".playlist-auto-generated-indicator"))
         .toBeVisible();
+      await expect(restoredGeneratedTanda.locator(".playlist-energy-bar")).toBeVisible();
       await expect(restoredGeneratedTanda.locator(".playlist-unsaved-indicator"))
         .toHaveCount(0);
+      const [playlistBox, rowBox, indicatorBox, styleBadgeBox, energyBox] = await Promise.all([
+        page.locator("#playlist-list").boundingBox(),
+        restoredGeneratedTanda.boundingBox(),
+        restoredGeneratedTanda.locator(".playlist-auto-generated-indicator").boundingBox(),
+        restoredGeneratedTanda.locator(".tanda-style-badge").boundingBox(),
+        restoredGeneratedTanda.locator(".playlist-energy-bar").boundingBox(),
+      ]);
+      expect(playlistBox).toBeTruthy();
+      expect(rowBox).toBeTruthy();
+      expect(indicatorBox).toBeTruthy();
+      expect(styleBadgeBox).toBeTruthy();
+      expect(energyBox).toBeTruthy();
+      expect(indicatorBox!.x - playlistBox!.x).toBeGreaterThanOrEqual(4);
+      expect(indicatorBox!.x + indicatorBox!.width).toBeLessThan(styleBadgeBox!.x);
+      expect(energyBox!.x + energyBox!.width)
+        .toBeLessThanOrEqual(rowBox!.x + rowBox!.width);
       await page.evaluate(() => {
         Object.defineProperty(navigator.mediaDevices, "enumerateDevices", {
           configurable: true,
