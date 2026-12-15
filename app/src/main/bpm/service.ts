@@ -10,6 +10,7 @@ import type { BpmPreference, BpmStatus } from "../../shared/bpm";
 import type { StyleStatus } from "../../shared/style-analysis";
 import { runEngine, type EngineResult } from "../style/engine";
 import { replaceStyleQueueWithUnstyled, unstyledAnalysisScopeSql } from "../library/unstyled-tracks";
+import { getLibrarySetting } from "../library/settings-store";
 
 export const bpmWorkerPath = (directory: string) => path.join(
   directory.split(path.sep).map(part => part === "app.asar" ? "app.asar.unpacked" : part).join(path.sep),
@@ -17,7 +18,49 @@ export const bpmWorkerPath = (directory: string) => path.join(
 );
 export const BPM_ALGORITHM = "stft-windowed-recurrence-v3";
 export const STYLE_ALGORITHM = "tango-audio-engine/cap-5";
-type Kind = "bpm" | "style";
+const ENERGY_SETTING_KEY = "track-energy-enabled";
+const energySettingEnabled = (db:Database.Database) => {
+  try {
+    const exists=db.prepare("select 1 as present from sqlite_master where type='table' and name='library_settings'").get();
+    return Boolean(exists)&&getLibrarySetting(db,ENERGY_SETTING_KEY)===true;
+  } catch { return false; }
+};
+
+const median = (values:number[]) => {
+  const sorted=[...values].sort((a,b)=>a-b), middle=Math.floor(sorted.length/2);
+  return sorted.length%2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2;
+};
+const robust = (values:number[]) => {
+  const centre=median(values), spread=1.4826*median(values.map(value=>Math.abs(value-centre)))||1;
+  return {centre,spread};
+};
+const energyFeatures = (engine:EngineResult) => {
+  const p=engine.diagnostics?.power;
+  if (!engine.diagnostics?.observable || !engine.diagnostics.acousticOK || !Array.isArray(p) || p.length < 133) return null;
+  const range=(p90:number,p10:number)=>p[p90]-p[p10];
+  return { tempo:engine.reportedBpm??90, kinetic:[p[83],p[89],p[4],p[26]],
+    expressive:[p[3],p[35],p[17],p[82],range(88,87),range(6,5),range(91,90),p[130]] };
+};
+const rescoreEnergy = (db:Database.Database) => {
+  const rows=(db.prepare("select id,style_engine_result from tracks where style_engine_result is not null").all() as Array<{id:string;style_engine_result:string}>)
+    .flatMap(row=>{try { const features=energyFeatures(JSON.parse(row.style_engine_result)); return features?[{id:row.id,...features}]:[]; } catch { return []; }});
+  if (!rows.length) return;
+  const kineticStats=[0,1,2,3].map(index=>robust(rows.map(row=>row.kinetic[index])));
+  const expressiveStats=[0,1,2,3,4,5,6,7].map(index=>robust(rows.map(row=>row.expressive[index])));
+  const z=(value:number,stats:{centre:number;spread:number})=>Math.max(-3,Math.min(3,(value-stats.centre)/stats.spread));
+  const raw=rows.map(row=>({id:row.id,
+    kinetic:.08*Math.max(-2,Math.min(2,(row.tempo-90)/25))+.38*z(row.kinetic[0],kineticStats[0])+.27*z(row.kinetic[1],kineticStats[1])+.17*z(row.kinetic[2],kineticStats[2])+.1*z(row.kinetic[3],kineticStats[3]),
+    expressive:.28*z(row.expressive[0],expressiveStats[0])+.18*z(row.expressive[1],expressiveStats[1])+.12*z(row.expressive[2],expressiveStats[2])+.12*z(row.expressive[3],expressiveStats[3])+.1*z(row.expressive[4],expressiveStats[4])+.08*z(row.expressive[5],expressiveStats[5])+.07*z(row.expressive[6],expressiveStats[6])+.05*z(row.expressive[7],expressiveStats[7]),
+  }));
+  const kinetic=robust(raw.map(row=>row.kinetic)), expressive=robust(raw.map(row=>row.expressive));
+  const score=(value:number,stats:{centre:number;spread:number})=>Math.max(0,Math.min(100,50+20*(value-stats.centre)/stats.spread));
+  const put=db.prepare(`insert into energy_scores(track_id,method,score,computed_at,kinetic_score,expressive_score) values(?,?,?,?,?,?)
+    on conflict(track_id) do update set method=excluded.method,score=excluded.score,computed_at=excluded.computed_at,
+      kinetic_score=excluded.kinetic_score,expressive_score=excluded.expressive_score where energy_scores.method not like 'user-%'`);
+  const now=new Date().toISOString();
+  for (const row of raw) { const k=score(row.kinetic,kinetic); put.run(row.id,"engine-dual-v1",k,now,k,score(row.expressive,expressive)); }
+};
+type Kind = "bpm" | "style" | "energy";
 type Item = {id:string; full_path:string; file_hash:string; file_size:number; file_mtime_ms:number; bpm_pending:number;style_pending:number};
 export const analysisKey = (item:Pick<Item,"file_hash"|"file_size"|"file_mtime_ms">,kind:Kind="bpm") =>
   JSON.stringify([kind==="bpm"?BPM_ALGORITHM:STYLE_ALGORITHM,item.file_hash,item.file_size,item.file_mtime_ms]);
@@ -31,6 +74,7 @@ export class BpmService {
   private stopped=false;
   private permittedUntil=0;
   private styleProgress?: { db: Database.Database; preference: BpmPreference; processed: number; failed: number };
+  private energyCalibrationPending = new WeakSet<Database.Database>();
   revision=0;
   constructor(private database:()=>Database.Database,private ffmpeg:()=>string,private blocked:()=>boolean,
     private changed:()=>void=()=>{}, private enginePath:()=>string|null=()=>null,
@@ -71,7 +115,8 @@ export class BpmService {
     if(kind==="style") this.styleProgress=undefined;
   }
   analyse(kind:Kind="bpm") {
-    if(kind==="style"&&getStyleConfig(this.database()).preference==="default-only") {
+    if(kind==="style"&&getStyleConfig(this.database()).preference==="default-only"&&
+      !energySettingEnabled(this.database())) {
       replaceStyleQueueWithUnstyled(this.database());
       this.cancelEngine();
       this.revision++;
@@ -94,8 +139,10 @@ export class BpmService {
     if(!this.canStart()||this.active.size>=MAX_ENGINE_JOBS) return;
     const db=this.database(),bpm=getBpmConfig(db),style=getStyleConfig(db);
     const enginePath=this.enginePath();
-    const bpmEnabled=bpm.enabled&&!bpm.paused,styleEnabled=style.enabled&&!style.paused&&!!enginePath;
-    const styleEligible=style.preference==="default-only"
+    const energyEnabled=energySettingEnabled(db)&&!style.paused;
+    const applyStyle=style.enabled&&!style.paused;
+    const bpmEnabled=bpm.enabled&&!bpm.paused,styleEnabled=(applyStyle||energyEnabled)&&!!enginePath;
+    const styleEligible=applyStyle&&style.preference==="default-only"&&!energyEnabled
       ? `t.style_pending>0 and (${unstyledAnalysisScopeSql})` : "t.style_pending>0";
     if(!bpmEnabled&&!styleEnabled) return;
     const jobs: Promise<void>[] = [];
@@ -113,7 +160,7 @@ export class BpmService {
       const kinds:Kind[]=[];
       if(bpmEnabled&&item.bpm_pending>0) kinds.push("bpm");
       const executable=styleEnabled&&item.style_eligible?enginePath:null;
-      if(executable) kinds.push("style");
+      if(executable) kinds.push(applyStyle ? "style" : "energy");
       else localBusy=true;
       const job={kinds,controller:executable?new AbortController():undefined};
       this.active.set(item.id,job);
@@ -127,6 +174,15 @@ export class BpmService {
       await this.analyzeJob(db,item,kinds,controller,enginePath);
     } finally {
       this.active.delete(item.id);
+      if(this.energyCalibrationPending.has(db)&&this.active.size===0&&this.database()===db) {
+        const pending=(db.prepare(`select count(*) as count from tracks t join library_roots r on r.id=t.root_id
+          where t.deleted_at is null and r.kind='music' and t.style_pending>0`).get() as {count:number}).count;
+        if(pending===0) {
+          db.transaction(()=>rescoreEnergy(db))();
+          this.energyCalibrationPending.delete(db);
+          this.revision++;this.changed();
+        }
+      }
       if(!this.stopped&&!this.refill) this.refill=setTimeout(()=>{
         this.refill=undefined;
         void this.tick();
@@ -141,7 +197,8 @@ export class BpmService {
       const before=await stat(item.full_path);
       if(!this.canStart()||controller?.signal.aborted) return;
       if(controller&&enginePath) {
-        engine=await this.analyzeWithEngine(enginePath,item.full_path,this.ffmpeg(),controller.signal);
+        const energyEnabled=energySettingEnabled(db);
+        engine=await this.analyzeWithEngine(enginePath,item.full_path,this.ffmpeg(),controller.signal,undefined,energyEnabled);
         result={bpm:engine.reportedBpm,style:engine.label==="review"?null:engine.label};
       } else result=await new Promise<Result>((resolve,reject)=>{
         const worker=new Worker(bpmWorkerPath(__dirname),{workerData:{filename:item.full_path,ffmpegPath:this.ffmpeg()}});
@@ -156,10 +213,20 @@ export class BpmService {
     } catch(error) { engine=undefined;result={error:error instanceof Error?error.message:String(error)}; }
     if(this.stopped||controller?.signal.aborted||this.database()!==db) return;
     let styleOutcome: "processed" | "failed" | undefined;
+    let energyUpdated=false;
     db.transaction(()=>{
       for(const kind of kinds) {
         // Leave BPM queued for the local worker if external analysis failed.
         if(kind==="bpm"&&controller&&result.error) continue;
+        if (kind==="energy") {
+          const update=db.prepare(`update tracks set style_engine_result=?,style_analysis_key=?,style_error=?,style_analyzed_at=?,style_pending=0
+            where id=? and file_hash=? and file_size is ? and file_mtime_ms is ? and deleted_at is null and style_pending=?`)
+            .run(engine?JSON.stringify(engine):null,analysisKey(item,"style"),result.error??null,new Date().toISOString(),
+              item.id,item.file_hash,item.file_size,item.file_mtime_ms,item.style_pending);
+          if (update.changes&&!result.error) energyUpdated=true;
+          if (update.changes) styleOutcome=result.error?"failed":"processed";
+          continue;
+        }
         let value:number|string|null=null;
         let error=result.error??null;
         if(!error) {
@@ -177,12 +244,14 @@ export class BpmService {
             error,new Date().toISOString(),item.id,item.file_hash,item.file_size,item.file_mtime_ms,item[`${kind}_pending`]);
         if(kind === "style" && update.changes) {
           db.prepare("update tracks set style_engine_result=? where id=?").run(engine ? JSON.stringify(engine) : null,item.id);
+          if (energySettingEnabled(db)&&!error) energyUpdated=true;
           styleOutcome=error?"failed":"processed";
         }
         if(kind === "bpm" && update.changes) db.prepare("update tracks set bpm_warnings=? where id=?")
           .run(JSON.stringify(result.warnings ?? []),item.id);
       }
     })();
+    if(energyUpdated) this.energyCalibrationPending.add(db);
     if(styleOutcome) {
       const progress=this.getStyleProgress(db,getStyleConfig(db).preference);
       progress.processed++;

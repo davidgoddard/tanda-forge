@@ -686,14 +686,21 @@
                 >
                   S
                 </button>
+                <div id="track-editor-derived-section" hidden>
+                  <input id="track-editor-derived-bpm" type="number" min="1" max="1000" step="1" />
+                  <p id="track-editor-bpm-details" class="modal-hint"></p>
+                </div>
                 <div id="track-editor-tap-hint" class="modal-hint" data-i18n="trackEditorTapHint">
                   Tap to set BPM · Wait 3 seconds to reset
                 </div>
               </div>
-              <div id="track-editor-derived-section" hidden>
-                <label for="track-editor-derived-bpm" data-i18n="bpmDerivedLabel">Derived BPM / correction</label>
-                <input id="track-editor-derived-bpm" type="number" min="1" max="1000" step="1" />
-                <p id="track-editor-bpm-details" class="modal-hint"></p>
+              <div id="track-editor-energy" class="track-editor-energy-panel" data-i18n="energySearchPanelLabel" data-i18n-attr="aria-label" aria-label="Energy search" hidden>
+                <strong class="track-editor-energy-heading" data-i18n="trackEditorSearchSimilar">Search Similar</strong>
+                <label class="track-editor-energy-label" for="track-editor-energy-kinetic" data-i18n="energyKineticLabel">Kinetic</label>
+                <input id="track-editor-energy-kinetic" class="track-editor-energy-slider" data-energy-dimension="kinetic" type="range" min="0" max="100" step="1" data-i18n="energyKineticTarget" data-i18n-attr="aria-label" aria-label="Kinetic target" />
+                <label class="track-editor-energy-label" for="track-editor-energy-expressive" data-i18n="energyExpressiveLabel">Expressive</label>
+                <input id="track-editor-energy-expressive" class="track-editor-energy-slider" data-energy-dimension="expressive" type="range" min="0" max="100" step="1" data-i18n="energyExpressiveTarget" data-i18n-attr="aria-label" aria-label="Expressive target" />
+                <button type="button" id="track-editor-energy-search" class="track-editor-search-field" data-i18n="actionSearchShort" data-i18n-attr="aria-label" aria-label="Search">S</button>
               </div>
               <div id="track-editor-path" class="modal-hint track-editor-path"></div>
               <div id="track-editor-compressed-path" class="modal-hint track-editor-path"></div>
@@ -1705,10 +1712,9 @@
               </section>
 
               <section class="settings-group" id="style-settings">
-                <h4 data-i18n="systemGroupStyle">Style</h4>
+                <h4 data-i18n="analysisEngineTitle">Tango Audio Engine</h4>
                 <div class="settings-group-grid">
                   <div class="wide analysis-engine">
-                    <h5>Tango Audio Engine</h5>
                     <p id="style-engine-status" role="status"></p>
                     <div class="settings-inline">
                       <button type="button" id="style-engine-browse" data-i18n="styleEngineBrowse">Choose executable…</button>
@@ -1721,7 +1727,20 @@
                       <button type="button" id="style-engine-downloads" data-i18n="styleEngineDownloads"></button>
                       <button type="button" id="style-engine-check-release" data-i18n="styleEngineCheckRelease"></button>
                     </div>
+                    <p class="settings-help" data-i18n="analysisOutcomesHelp">Choose the optional outcomes below. One scan produces every enabled outcome.</p>
+                    <div class="settings-field wide analysis-queue">
+                      <div class="settings-inline">
+                        <button id="style-analyse" data-i18n="analysisAll">Analyse all tracks</button>
+                        <button id="style-pause" data-i18n="bpmPause">Pause analysis</button>
+                        <button id="style-retry" data-i18n="bpmRetry">Retry unsuccessful tracks</button>
+                        <button type="button" id="style-open-review" data-i18n="styleEngineOpenReview" disabled>Review</button>
+                      </div>
+                      <p id="style-status" role="status" aria-live="polite"></p>
+                    </div>
                   </div>
+                  <div class="analysis-feature-panels wide">
+                  <section class="analysis-feature-panel">
+                    <h5 data-i18n="styleAnalysisPanelTitle">Track style</h5>
                   <div class="settings-field wide">
                     <label class="settings-checkbox" for="style-enabled">
                       <input type="checkbox" id="style-enabled" disabled />
@@ -1736,14 +1755,20 @@
                       <option value="derived-only" data-i18n="styleAnalysisAlways">Confirmed, then derived</option>
                     </select>
                   </div>
-                  <div class="settings-field wide analysis-queue">
-                    <div class="settings-inline">
-                      <button id="style-analyse" data-i18n="analysisAll">Analyse all tracks</button>
-                      <button id="style-pause" data-i18n="bpmPause">Pause analysis</button>
-                      <button id="style-retry" data-i18n="bpmRetry">Retry unsuccessful tracks</button>
-                      <button type="button" id="style-open-review" data-i18n="styleEngineOpenReview" disabled>Review</button>
+                  </section>
+                  <section class="analysis-feature-panel">
+                    <h5 data-i18n="energyAnalysisPanelTitle">Track energy</h5>
+                    <label class="settings-checkbox" for="energy-enabled">
+                      <input type="checkbox" id="energy-enabled" />
+                      <span data-i18n="energyEnable">Use analysed track energy</span>
+                    </label>
+                    <p class="settings-help" data-i18n="energyEnableHelp">Show energy colours and searches, and prefer consistent energy when building tandas.</p>
+                    <div class="energy-colour-key" role="img" data-i18n="energyColourKeyLabel" data-i18n-attr="aria-label" aria-label="Energy colour scale">
+                      <span data-i18n="energyColourLow">Lower</span>
+                      <i aria-hidden="true"></i>
+                      <span data-i18n="energyColourHigh">Higher</span>
                     </div>
-                    <p id="style-status" role="status" aria-live="polite"></p>
+                  </section>
                   </div>
                 </div>
               </section>

@@ -3,6 +3,7 @@ import type { ClipboardCollection } from "../domain.js";
 import { getDuplicateStatusForTrack,type PlaylistDuplicateIndex } from "../../shared/playlist-duplicates.js";
 import { buildTrackPrimaryLabel,buildTrackSecondaryLabel } from "../modules/track-display.js";
 import { type SearchState } from "../state/renderer-ui-store.js";
+import { createTrackEnergyBar } from "../modules/playlist-energy-bar.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
@@ -29,6 +30,7 @@ interface TrackResultsViewDependencies {
   readonly buildPlaylistDuplicateIndexFromState: () => PlaylistDuplicateIndex;
   readonly searchState: SearchState<TrackRow>;
   readonly updateTabCount: (panel: Element | null, tabId: string, count: number) => void;
+  readonly isEnergyEnabled: () => boolean;
 }
 
 export const createTrackResultsView = (deps: TrackResultsViewDependencies) => {
@@ -237,6 +239,7 @@ export const createTrackResultsView = (deps: TrackResultsViewDependencies) => {
     details.appendChild(primary);
     if (secondary.textContent) details.appendChild(secondary);
     row.append(details, actions);
+    if (deps.isEnergyEnabled()) row.append(createTrackEnergyBar(track, deps.t));
     attachRowDrag(row, track, context);
     return row;
   };

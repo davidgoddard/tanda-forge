@@ -12,6 +12,7 @@ export const createBpmController = (options: {
   refresh:()=>Promise<void>;
   error:(message:string)=>void;
   styleBaselineChanged?:(style:string)=>void;
+  energyEnabled?:()=>boolean;
 }) => {
   const {api,t}=options;
   let track:BpmTrack|null=null;
@@ -110,16 +111,17 @@ export const createBpmController = (options: {
       if(!status)return;
       enabled.checked=status.enabled;preference.value=status.preference;
       const needsEngine=kind==="style"&&!!engineLabel&&!engineReady;
+      const sharedEnabled=status.enabled||(kind==="style"&&options.energyEnabled?.()===true);
       enabled.disabled=needsEngine&&!status.enabled;
       preference.disabled=needsEngine;
-      pause.disabled=retry.disabled=analyse.disabled=!status.enabled||needsEngine;
+      pause.disabled=retry.disabled=analyse.disabled=!sharedEnabled||needsEngine;
       if(kind==="style") {
-        const key=status.preference==="default-only"?"analysisUnstyled":"analysisAll";
+        const key=status.preference==="default-only"&&options.energyEnabled?.()!==true?"analysisUnstyled":"analysisAll";
         analyse.setAttribute("data-i18n",key);
         analyse.textContent=t(key);
       }
       pause.textContent=t(status.paused?"bpmResume":"bpmPause");
-      const state=!status.enabled?"analysisDisabled":status.paused?"bpmPaused":status.suspended?"bpmSuspended":status.running?"bpmRunning":"bpmReady";
+      const state=!sharedEnabled?"analysisDisabled":status.paused?"bpmPaused":status.suspended?"bpmSuspended":status.running?"bpmRunning":"bpmReady";
       const progress="queueProgress" in status
         ? t("styleQueueProgress",status.queueProgress)
         : t("bpmProgress",{completed:status.completed,total:status.total,failed:status.failed});
@@ -220,7 +222,7 @@ export const createBpmController = (options: {
     },
     fill(){
       fillStyle();
-      derivedSection.hidden=!editorEnabled;
+      derivedSection.hidden=true;
       derived.value=baseline=String(roundBpm(track?.bpm_override??track?.derived_bpm)??"");
       renderDetails();
       return track?.bpm ?? track?.user_bpm;

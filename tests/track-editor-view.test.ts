@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeTapTempoBpm,
   formatTrackEditorBpm,
+  removeEditorSearchFragment,
   resolveTrackEditorFieldSearch,
   trackEditorBpmDiffers,
   trackEditorDraftDiffers,
@@ -9,20 +10,38 @@ import {
 } from "../app/src/renderer/modules/track-editor-view";
 
 describe("track editor field search", () => {
-  it("replaces the query for BPM and album searches", () => {
+  it("appends BPM to the current query while album remains an exact scoped search", () => {
     expect(resolveTrackEditorFieldSearch("bpm", "63.6", "Canaro"))
-      .toEqual({ kind: "query", query: "bpm:64", forceTracks: true });
+      .toEqual({ kind: "query", query: "Canaro bpm:64", fragment: "bpm:64", forceTracks: true });
     expect(resolveTrackEditorFieldSearch("bpm", "1001", "Canaro")).toBeNull();
     expect(resolveTrackEditorFieldSearch("album", ' "Live" ', "Canaro"))
-      .toEqual({ kind: "query", query: 'album:' + JSON.stringify('"Live"'), forceTracks: true });
+      .toEqual({ kind: "query", query: 'album:' + JSON.stringify('"Live"'), fragment: 'album:' + JSON.stringify('"Live"'), forceTracks: true });
+  });
+
+  it("retains instrumental and year refinements when BPM is added", () => {
+    expect(resolveTrackEditorFieldSearch(
+      "bpm",
+      "64",
+      "instrumental:false 1941",
+    )).toEqual({
+      kind: "query",
+      query: "instrumental:false 1941 bpm:64",
+      fragment: "bpm:64",
+      forceTracks: true,
+    });
   });
 
   it("distinguishes style filters from terms appended to the current query", () => {
     expect(resolveTrackEditorFieldSearch("genre", " Tango ", "Canaro"))
       .toEqual({ kind: "style", style: "Tango" });
     expect(resolveTrackEditorFieldSearch("artist", "Canaro Alberto", "Canaro"))
-      .toEqual({ kind: "query", query: "Canaro Alberto", forceTracks: false });
+      .toEqual({ kind: "query", query: "Canaro Alberto", fragment: "Canaro Alberto", forceTracks: false });
     expect(resolveTrackEditorFieldSearch("title", " ", "Canaro")).toBeNull();
+  });
+
+  it("removes only the prior value produced by the same editor field", () => {
+    expect(removeEditorSearchFragment("instrumental:false 1941 bpm:60", "bpm:60"))
+      .toBe("instrumental:false 1941");
   });
 });
 
@@ -60,6 +79,8 @@ describe("track editor tap tempo", () => {
       genre: "Tango",
       notes: "",
       bpm: 65,
+      kineticEnergy: 45,
+      expressiveEnergy: 70,
     };
 
     expect(trackEditorDraftDiffers(baseline, { ...baseline })).toBe(false);

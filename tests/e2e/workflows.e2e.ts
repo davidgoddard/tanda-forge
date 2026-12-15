@@ -105,6 +105,16 @@ const playlistTrackRow = (page: Page, text: string) =>
 const playlistTandaRow = (page: Page, text: string) =>
   page.locator("#playlist-list .tanda-row", { hasText: text }).first();
 
+const expectNonGreyEnergy = async (root: Locator, expectedSegments: number) => {
+  const segments = root.locator(".playlist-energy-segment");
+  await expect(segments).toHaveCount(expectedSegments);
+  await expect.poll(async () => segments.evaluateAll((items) => items.every((item) =>
+    getComputedStyle(item).backgroundColor !== "rgb(119, 119, 119)",
+  ))).toBe(true);
+  const titles = await segments.evaluateAll((items) => items.map((item) => item.getAttribute("title") ?? ""));
+  expect(titles.every((title) => !title.includes("unavailable"))).toBe(true);
+};
+
 const waitForEditorRows = async (editor: Locator, minRows: number, timeout = 10_000) => {
   await expect
     .poll(
@@ -6389,6 +6399,277 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(card).toContainText("Milonga de Prueba");
       await expect(card.locator('.tanda-track-row[data-track-id]')).toHaveCount(3);
       await expect(card.locator(".tanda-track-row.placeholder")).toHaveCount(0);
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("49a - disabled energy feature hides every display and editor surface", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      await page.evaluate(() => {
+        localStorage.setItem("tanda-playlist-items", JSON.stringify({
+          version: 2,
+          items: [{ kind: "track", id: "t1" }, { kind: "tanda", id: "td1" }],
+          cortinaAssignments: [],
+        }));
+      });
+      await page.reload();
+      await page.waitForSelector("#search-input");
+      await expect(page.locator("#energy-enabled")).not.toBeChecked();
+
+      await page.locator('button[data-tab="search-tracks"]').click();
+      await runSearch(page, "Alberto Gomez Tango Uno");
+      const searchTrack = searchTrackRow(page, "Alberto Gomez Tango Uno");
+      await expect(searchTrack.locator(".playlist-energy-bar")).toHaveCount(0);
+      await clickRowAction(searchTrack, "add-clip");
+
+      await page.locator('button[data-tab="search-tandas"]').click();
+      await runSearch(page, "Alberto Gomez Tango Uno");
+      const searchTanda = searchTandaRow(page, "Tango Trio");
+      await expect(searchTanda.locator(".playlist-energy-bar")).toHaveCount(0);
+      await clickRowAction(searchTanda, "add-clip-tanda");
+
+      await selectClipboardCollection(page, "general");
+      await expect(page.locator("#clip-tracks .playlist-energy-bar, #clip-tandas .playlist-energy-bar"))
+        .toHaveCount(0);
+      await ensurePlaylistTab(page);
+      await expect(page.locator("#playlist-list .playlist-energy-bar")).toHaveCount(0);
+      await page.locator("#playlist-stats").click();
+      await expect(page.locator("#playlist-stats-tempo-timeline .energy-timeline-strip")).toHaveCount(0);
+      await page.locator("#playlist-stats-close").click();
+
+      await page.locator('button[data-tab="search-tracks"]').click();
+      await runSearch(page, "Busqueda Artistica");
+      await clickRowAction(searchTrackRow(page, "Busqueda Artistica"), "edit-track");
+      await expect(page.locator("#track-editor-energy")).toBeHidden();
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("49b - enabled energy feature renders every surface and supports editor search", async () => {
+    const launched = await launchSeededApp("full", (seed) => {
+      const higherTrack = seed.tracks.find((track) => track.id === "t5")!;
+      higherTrack.artist = "Alberto Gomez";
+      higherTrack.artist_summary = "Alberto Gomez";
+    });
+    const { page } = launched;
+    try {
+      await page.evaluate(async () => {
+        await window.tanda!.setLibrarySetting("track-energy-enabled", true);
+        localStorage.setItem("tanda-playlist-items", JSON.stringify({
+          version: 2,
+          items: [{ kind: "track", id: "t1" }, { kind: "tanda", id: "td1" }],
+          cortinaAssignments: [],
+        }));
+      });
+      await page.reload();
+      await page.waitForSelector("#search-input");
+      await expect(page.locator("#energy-enabled")).toBeChecked();
+      await expect(page.locator(".analysis-engine #style-analyse")).toHaveCount(1);
+      await expect(page.locator(".analysis-feature-panel #style-analyse")).toHaveCount(0);
+      await expect(page.locator(".energy-colour-key")).toHaveCount(1);
+      await expect(page.locator(".energy-colour-key")).toContainText("Lower");
+      await expect(page.locator(".energy-colour-key")).toContainText("Higher");
+
+      await page.locator('button[data-tab="search-tracks"]').click();
+      await runSearch(page, "Alberto Gomez Tango Uno");
+      const searchTrack = searchTrackRow(page, "Alberto Gomez Tango Uno");
+      await expect(searchTrack).toBeVisible();
+      await expectNonGreyEnergy(searchTrack, 2);
+      await clickRowAction(searchTrack, "add-clip");
+
+      await page.locator('button[data-tab="search-tandas"]').click();
+      await runSearch(page, "Alberto Gomez Tango Uno");
+      const searchTanda = searchTandaRow(page, "Tango Trio");
+      await expect(searchTanda).toBeVisible();
+      await expectNonGreyEnergy(searchTanda, 6);
+      await clickRowAction(searchTanda, "add-clip-tanda");
+
+      await selectClipboardCollection(page, "general");
+      await page.locator('button[data-tab="clip-tracks"]').click();
+      await expectNonGreyEnergy(clipboardTrackRow(page, "Alberto Gomez Tango Uno"), 2);
+      await page.locator('button[data-tab="clip-tandas"]').click();
+      await expectNonGreyEnergy(clipboardTandaRow(page, "Tango Trio"), 6);
+
+      await ensurePlaylistTab(page);
+      await expectNonGreyEnergy(playlistTrackRow(page, "Alberto Gomez Tango Uno"), 2);
+      await expectNonGreyEnergy(playlistTandaRow(page, "Tango Trio"), 6);
+      await page.locator("#playlist-stats").click();
+      const energyRects = page.locator("#playlist-stats-tempo-timeline .energy-timeline-strip rect");
+      await expect(energyRects).toHaveCount(8);
+      const lowestTempoLabel = page.locator(
+        "#playlist-stats-tempo-timeline .tempo-timeline-tick-label",
+      ).first();
+      const kineticLabel = page.locator(
+        "#playlist-stats-tempo-timeline .energy-timeline-label",
+      ).first();
+      const [tempoBounds, kineticBounds] = await Promise.all([
+        lowestTempoLabel.boundingBox(),
+        kineticLabel.boundingBox(),
+      ]);
+      expect(tempoBounds).not.toBeNull();
+      expect(kineticBounds).not.toBeNull();
+      expect(tempoBounds!.y + tempoBounds!.height).toBeLessThanOrEqual(kineticBounds!.y);
+      expect(await energyRects.evaluateAll((items) => items.every((item) =>
+        getComputedStyle(item).fill !== "rgb(119, 119, 119)"
+        && !(item.getAttribute("aria-label") ?? "").includes("unavailable"),
+      ))).toBe(true);
+      await page.locator("#playlist-stats-close").click();
+
+      await page.locator('button[data-tab="search-tracks"]').click();
+      await runSearch(page, "Busqueda Artistica");
+      await clickRowAction(searchTrackRow(page, "Busqueda Artistica"), "edit-track");
+      const energyPanel = page.locator("#track-editor-energy");
+      await expect(energyPanel).toBeVisible();
+      await expect(energyPanel.locator(".track-editor-energy-heading")).toHaveText("Search Similar");
+      const sliderTops = await energyPanel.locator(".track-editor-energy-slider")
+        .evaluateAll((sliders) => sliders.map((slider) => slider.getBoundingClientRect().top));
+      expect(Math.abs(sliderTops[0]! - sliderTops[1]!)).toBeLessThan(2);
+      await expect(energyPanel.locator(".track-editor-energy-slider")).toHaveCount(2);
+      await expect(energyPanel.locator("#track-editor-energy-search")).toHaveText("S");
+      expect(await energyPanel.locator(".track-editor-energy-slider").evaluateAll((sliders) =>
+        sliders.every((slider) => getComputedStyle(slider).getPropertyValue("--energy-colour").trim() !== ""),
+      )).toBe(true);
+      const editorLayout = await page.locator("#track-editor .modal-card").evaluate((card) => {
+        const bpm = document.querySelector<HTMLInputElement>("#track-editor-bpm")!;
+        const derived = document.querySelector<HTMLElement>("#track-editor-derived-section")!;
+        const box = card.getBoundingClientRect();
+        return {
+          bottom: box.bottom,
+          viewportHeight: window.innerHeight,
+          bpmWidth: bpm.getBoundingClientRect().width,
+          bpmTop: bpm.getBoundingClientRect().top,
+          derivedTop: derived.getBoundingClientRect().top,
+          derivedHidden: derived.hidden,
+        };
+      });
+      expect(editorLayout.bottom).toBeLessThanOrEqual(editorLayout.viewportHeight);
+      expect(editorLayout.bpmWidth).toBeLessThanOrEqual(100);
+      if (!editorLayout.derivedHidden) {
+        expect(Math.abs(editorLayout.bpmTop - editorLayout.derivedTop)).toBeLessThan(12);
+      }
+      await page.locator('button[data-track-editor-search-field="vocal"]').click();
+      await page.locator('button[data-track-editor-search-field="year"]').click();
+      await page.locator('button[data-track-editor-search-field="bpm"]').click();
+      await expect(page.locator("#search-input")).toHaveValue(/instrumental:false/);
+      await expect(page.locator("#search-input")).toHaveValue(/1941/);
+      await expect(page.locator("#search-input")).toHaveValue(/bpm:64/);
+      await page.locator("#track-editor-bpm").fill("70");
+      await page.locator('button[data-track-editor-search-field="bpm"]').click();
+      await expect(page.locator("#search-input")).toHaveValue(/bpm:70/);
+      await expect(page.locator("#search-input")).not.toHaveValue(/bpm:64/);
+      await expect(page.locator("#track-editor")).toHaveClass(/open/);
+      await page.locator("#track-editor-reset").click();
+      await expect(page.locator("#search-input")).toHaveValue("");
+      await expect(page.locator("#track-editor-bpm")).toHaveValue("64");
+      const kineticSlider = energyPanel.locator("#track-editor-energy-kinetic");
+      await kineticSlider.fill("55");
+      expect(await kineticSlider.evaluate((slider) =>
+        Number.parseFloat(getComputedStyle(slider).getPropertyValue("--energy-position")),
+      )).toBeCloseTo(55);
+      await energyPanel.locator("#track-editor-energy-search").click();
+      await expect(page.locator("#track-editor")).toHaveClass(/open/);
+      await expect(page.locator("#search-tracks")).toHaveAttribute("data-state", "idle");
+      await page.locator('button[data-track-editor-search-field="bpm"]').click();
+      await expect(page.locator("#search-tracks")).toHaveAttribute("data-state", "idle");
+      const energyWithBpmResults = await page.locator("#search-tracks .track-primary-label").allTextContents();
+      expect(energyWithBpmResults.length).toBeGreaterThan(0);
+      await energyPanel.locator("#track-editor-energy-search").click();
+      await expect(page.locator("#search-tracks")).toHaveAttribute("data-state", "idle");
+      expect(await page.locator("#search-tracks .track-primary-label").allTextContents())
+        .toEqual(energyWithBpmResults);
+      const directOrder = await page.evaluate(async () => (await window.tanda!.searchTracks({
+        query: "",
+        styles: [],
+        kineticEnergyMin: 61,
+        kineticEnergyMax: 73,
+        expressiveEnergyMin: 82,
+        expressiveEnergyMax: 94,
+        kineticEnergyTarget: 67,
+        expressiveEnergyTarget: 88,
+      })).map((track) => `${track.title}:${track.kinetic_energy_score}`));
+      expect(directOrder[0]).toBe("Busqueda Artistica:67");
+
+      await page.locator("#track-editor-reset").click();
+      await expect(page.locator("#search-input")).toHaveValue("");
+      await expect(kineticSlider).toHaveValue("67");
+      await expect(page.locator("#search-tracks .track-row")).toHaveCount(18);
+
+      await kineticSlider.fill("68");
+      await page.locator("#track-editor-close").click();
+      const discardModal = page.locator(".confirm-modal:not(.hidden)");
+      await expect(discardModal).toContainText("Discard unsaved track edits?");
+      await discardModal.locator(".confirm-cancel").click();
+      await expect(page.locator("#track-editor")).toHaveClass(/open/);
+      await page.locator("#track-editor-save").click();
+      await expect.poll(async () => page.evaluate(async () =>
+        (await window.tanda!.getTracksByIds(["t5"]))[0]?.kinetic_energy_score,
+      )).toBe(68);
+
+      await runSearch(page, "Busqueda Artistica");
+      await clickRowAction(searchTrackRow(page, "Busqueda Artistica"), "edit-track");
+      await page.locator('button[data-track-editor-search-field="vocal"]').click();
+      await expect(page.locator("#search-input")).not.toHaveValue("");
+      const visibleResults = await page.locator("#search-tracks .track-primary-label").allTextContents();
+      await page.locator("#track-editor-close").click();
+      await expect(page.locator("#track-editor")).not.toHaveClass(/open/);
+      await expect(page.locator("#search-input")).toHaveValue("");
+      expect(await page.locator("#search-tracks .track-primary-label").allTextContents()).toEqual(visibleResults);
+    } finally {
+      await launched.close();
+    }
+  });
+
+  test("50 - tanda results correspond to matching constituent tracks for every structured search", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      const results = await page.evaluate(async () => {
+        const searches = [
+          { name: "artist", params: { query: 'artist: "Alberto Gomez"', styles: [] } },
+          { name: "instrumental", params: { query: "instrumental:true", styles: [] } },
+          { name: "sung", params: { query: "instrumental:false", styles: [] } },
+          { name: "album", params: { query: 'album: "Tango Seeds"', styles: [] } },
+          { name: "year", params: { query: "1938", styles: [] } },
+          { name: "bpm", params: { query: "66", styles: [] } },
+          { name: "style", params: { query: "", styles: ["Tango"] } },
+          {
+            name: "energy",
+            params: {
+              query: "",
+              styles: [],
+              kineticEnergyMin: 10,
+              kineticEnergyMax: 35,
+              expressiveEnergyMin: 15,
+              expressiveEnergyMax: 60,
+            },
+          },
+        ];
+        const reports = [];
+        for (const search of searches) {
+          const tracks = await window.tanda!.searchTracks({ ...search.params, limit: 500 });
+          const tandas = await window.tanda!.searchTandas({ ...search.params, size: null });
+          const details = await window.tanda!.getTandasByIds(tandas.map((tanda) => tanda.id));
+          const trackIds = new Set(tracks.map((track) => track.id));
+          const unrelated = details
+            .filter((tanda) => !tanda.tracks.some((track) => trackIds.has(track.id)))
+            .map((tanda) => tanda.name);
+          reports.push({
+            name: search.name,
+            trackCount: tracks.length,
+            tandaCount: tandas.length,
+            unrelated,
+          });
+        }
+        return reports;
+      });
+      expect(results.filter((result) => result.trackCount === 0)).toEqual([]);
+      expect(results.filter((result) => result.tandaCount === 0)).toEqual([]);
+      expect(results.flatMap((result) => result.unrelated.map((name) => `${result.name}:${name}`)))
+        .toEqual([]);
     } finally {
       await launched.close();
     }

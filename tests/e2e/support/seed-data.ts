@@ -303,7 +303,7 @@ const buildPayload = (
   cortinaRoot: string,
   backgroundRoot: string,
 ): E2ESeedPayload => {
-  const tracks: E2ESeedTrack[] = TRACK_FIXTURES.map((track) => {
+  const tracks: E2ESeedTrack[] = TRACK_FIXTURES.map((track, index) => {
     const baseRoot = track.rootId === "root-cortina" ? cortinaRoot : musicRoot;
     const fullPath = path.join(baseRoot, track.relativePath);
     writeFile(fullPath);
@@ -328,6 +328,8 @@ const buildPayload = (
       notes: track.notes ?? "",
       instrumental: track.instrumental ?? 0,
       duration_ms: track.durationMs ?? 180000,
+      kinetic_energy_score: 15 + (index * 13) % 80,
+      expressive_energy_score: 20 + (index * 17) % 75,
     };
   });
   return {

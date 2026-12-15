@@ -816,13 +816,27 @@ For the musical reasoning, relevant diagrams and research references, read
 
 <a name="style-analysis-guide"></a>
 
-## Automatic style analysis
+## Tango Audio Engine analysis
 
 Tanda Forge uses the optional standalone
 [Tango Audio Engine rhythm classifier](https://github.com/davidgoddard/tango-audio-engine).
 Obtain a compatible executable for your platform from the
 [engine’s GitHub releases](https://github.com/davidgoddard/tango-audio-engine/releases)
 when a build is available. This integration supports Tango Audio Engine 0.52.0.
+
+The configured analyser can produce two independent, optional outcomes in one scan:
+
+- **Track style** predicts Tango, Vals or Milonga and applies the selected style policy.
+- **Track energy** derives kinetic energy and expressive intensity for display, searching,
+  tanda completion and playlist auto-fill.
+
+For a dancer-oriented explanation of the two dimensions, the colour scale, measured properties,
+and worked examples from traditional and electronic tracks, see
+[Understanding track energy](track-energy-guide.md).
+
+Enable either or both outcomes in **Settings → System → Style**. The shared **Analyse**, **Pause**,
+**Retry**, and progress controls belong to the analyser; enabling both outcomes does not scan a
+track twice.
 
 If you’ve imported a large collection of tracks with missing embedded style tags, the engine can
 give you a head start. The Tanda Audio Engine feature was designed around traditional tango music, and works well on alternative too but depending upon rhythmic complexity in those tracks it may make more mistakes or put more into review, and can
@@ -839,11 +853,20 @@ This style recognition marks the tracks as Tango, Vals or Milonga, you can then 
 you like to find candidates with the same style and tempo (and year and artist etc.). Keep the style filter on to
 stay within that style.
 
+![Energy colours across Search, Clipboard and a full auto-filled playlist](../images/user-guide/track-energy-three-columns.png)
+
+![Kinetic and expressive energy colours in Playlist statistics](../images/user-guide/track-energy-playlist-statistics.png)
+
 ### Set up the engine
 
-For an imported folder of tracks with missing genre/styles, download the Tango Audio Engine executable, configure the engine for use in Tanda Forge, select **Default only**, and analyse unstyled tracks. Use **Review** to listen and confirm the dance style where a decision is still needed.
+Download and configure the Tango Audio Engine once, then choose track style, track energy, or both
+as outcomes of the shared scan. For an imported folder with missing genre/styles, select **Default
+only** and analyse unstyled tracks. Use **Review** to listen and confirm the dance style where a
+decision is still needed.
 
-![System Style engine and review controls](../images/user-guide/style-analysis.png)
+![Shared Tango Audio Engine configuration and scan controls](../images/user-guide/tango-audio-engine-setup.png)
+
+![Optional track style and track energy outcomes](../images/user-guide/tango-audio-engine-outcomes.png)
 
 1. Download the compatible executable for your operating system from the separate
    [Tango Audio Engine releases](https://github.com/davidgoddard/tango-audio-engine/releases)
@@ -853,7 +876,11 @@ For an imported folder of tracks with missing genre/styles, download the Tango A
    installation used by the app.
 3. Wait for **Ready**, or select **Test configuration** to repeat the check and see
    the result. The app remembers the executable path across restarts.
-4. Check **Enable automatic style analysis** and choose how to use the results.
+4. Under **Track style**, check **Enable automatic style analysis** and choose how its results should
+   be used. Under **Track energy**, check **Use analysed track energy** when you want energy colours,
+   searching and energy-aware tanda construction. Enable either outcome or both; one scan supplies
+   every enabled outcome. The colour key runs from lower blue through green and yellow to higher
+   orange/red energy.
 
 **GitHub repository** opens the project, **Downloads** opens its releases page,
 and **Check for releases** shows the latest public release GitHub reports and
@@ -870,7 +897,9 @@ whether this version of Tanda Forge supports it.
   for the existing music library.
 
 Automatic analysis applies the selected policy to newly imported music. If a
-recording is queued for both BPM and style, one engine invocation supplies both estimates.
+recording is queued for multiple enabled outcomes, one engine invocation supplies them together.
+Energy values are calibrated against the analysed library after the scan queue finishes, so the
+colours remain stable while individual tracks are being processed.
 Up to eight engine jobs can run at once. New jobs wait for preparation mode
 with main playback stopped and no library scan or maintenance in progress.
 Tanda Forge's built-in BPM analyser handles BPM jobs when the engine is unavailable.

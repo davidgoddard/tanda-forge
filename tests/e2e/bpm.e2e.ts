@@ -87,8 +87,7 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
       expect(colors.hint).not.toBe(colors.field);
     }
     expect(darkColors).not.toEqual(lightColors);
-    await expect(page.locator("#track-editor-bpm-details")).toContainText("Using: 66");
-    await expect(page.locator("#track-editor-bpm-details")).not.toContainText("User:");
+    await expect(page.locator("#track-editor-derived-section")).toBeHidden();
     await page.locator("#track-editor-notes").fill("Metadata-only edit");
     await page.locator("#track-editor-save").click();
     await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({bpm:66,bpm_override:null});
@@ -103,21 +102,15 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
     }
     const styleWidth=await page.locator("#track-editor-genre").evaluate(el=>el.getBoundingClientRect().width/el.parentElement!.getBoundingClientRect().width);
     expect(styleWidth).toBeGreaterThan(.8);
-    await expect(page.locator("#track-editor-bpm-details")).toContainText("Imported: 66");
     await page.locator("#track-editor-tap").click();await page.waitForTimeout(500);await page.locator("#track-editor-tap").click();
     await expect(page.locator("#track-editor-bpm")).not.toHaveValue("");
-    await page.locator("#track-editor-bpm").fill("66");
-    await page.locator("#track-editor-derived-bpm").fill("72.7");await page.locator("#track-editor-derived-bpm").blur();
-    await expect(page.locator("#track-editor-derived-bpm")).toHaveValue("73");
+    await page.locator("#track-editor-bpm").fill("73");
     await page.locator("#track-editor-genre").selectOption("Milonga");
     await expect(page.locator("#track-editor-style-details")).toContainText("User: Milonga");
     await expect(page.locator("#track-editor-style-details")).not.toContainText("Imported:");
-    await expect(page.locator("#track-editor-bpm-details")).toContainText("User: 73");
-    await expect(page.locator("#track-editor-bpm-details")).not.toContainText("Imported:");
     await page.screenshot({path:testInfo.outputPath("analysis-editor.png")});
     await page.locator("#track-editor-save").click();
-    await page.locator(".confirm-modal:not(.hidden) .confirm-ok").click();
-    await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:66,bpm_override:73,bpm:73});
+    await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:73,bpm_override:73,bpm:73});
     expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({user_style:"Milonga",genre:"Milonga"});
     await page.evaluate(async()=>{
       await window.tanda!.configureBpm({...await window.tanda!.getBpmStatus(),enabled:false});
@@ -132,7 +125,7 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
       await window.tanda!.configureStyle({...await window.tanda!.getStyleStatus(),preference:"default-only",enabled:false});
     });
     const root=launched.tempRoot;await launched.close({cleanup:false});launched=await relaunchSeededApp(root);page=launched.page;
-    expect(await page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:66,bpm_override:73,bpm:73});
+    expect(await page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:73,bpm_override:73,bpm:73});
     expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({user_style:"Milonga",genre:"Milonga"});
   } finally {await launched.close();}
 });

@@ -6,6 +6,7 @@ import path from "node:path";
 import { ensureBpmSchema, setBpmConfig } from "../app/src/main/bpm/store";
 import { ensureStyleAnalysisSchema, setStyleConfig } from "../app/src/main/style/store";
 import { BpmService } from "../app/src/main/bpm/service";
+import { ensureLibrarySettingsSchema, setLibrarySetting } from "../app/src/main/library/settings-store";
 
 const workerState=vi.hoisted(()=>({calls:[] as any[],result:{} as any,beforeReply:undefined as (()=>void)|undefined}));
 vi.mock("worker_threads",async()=>{
@@ -37,24 +38,59 @@ const database=()=>{
     create table hidden_tracks(track_id text);
     create table tracks(id text primary key,root_id text,full_path text,bpm real,genre text,file_hash text,file_size integer,file_mtime_ms integer,deleted_at text,created_at text);
     create table styles(name text,normalized text unique);create table style_aliases(style_name text,alias_normalized text);`);
-  ensureBpmSchema(db);ensureStyleAnalysisSchema(db);
+  ensureBpmSchema(db);ensureStyleAnalysisSchema(db);ensureLibrarySettingsSchema(db);
+  db.exec(`create table energy_scores(track_id text primary key,method text not null,score real,computed_at text not null,
+    kinetic_score real,expressive_score real);`);
   db.prepare("insert into tracks(id,root_id,full_path,bpm,genre,file_hash,created_at) values('a','music',?,66,'Tango','hash','now')").run(filename);
   return db;
 };
 const config={enabled:true,preference:"prefer-user" as const,configured:true,paused:false};
 const serviceFor=(db:any,blocked=()=>false)=>new BpmService(()=>db,()=>"ffmpeg",blocked,()=>{},
-  ()=>"/engine",async()=>{
-    workerState.calls.push({style:true});
+  ()=>"/engine",async(_engine,_file,_ffmpeg,_signal,_timeout,includeDiagnostics)=>{
+    workerState.calls.push({style:true,includeDiagnostics});
     workerState.beforeReply?.();
     const result=workerState.result;
     if(result.error) throw Error(result.error);
     return {schema:1,engineVersion:"0.52.0",modelVersion:"test",
-      reportedBpm:result.bpm,label:result.style.toLowerCase(),reason:"test"};
+      reportedBpm:result.bpm,label:result.style.toLowerCase(),reason:"test",diagnostics:result.diagnostics};
   });
 beforeEach(()=>{vi.useFakeTimers();workerState.calls=[];workerState.result={bpm:64,style:"Vals",warnings:[]};workerState.beforeReply=undefined;});
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();directories.splice(0).forEach(dir=>fs.rmSync(dir,{recursive:true,force:true}));});
 
 describe("shared playback-safe analysis queue",()=>{
+  it("piggybacks enabled energy analysis on one engine rescan without enabling style",async()=>{
+    const db=database();
+    setStyleConfig(db,{...config,enabled:false});
+    setLibrarySetting(db,"track-energy-enabled",true);
+    workerState.result={bpm:64,style:"Tango",diagnostics:{observable:true,acousticOK:true,power:Array(133).fill(1)}};
+    const service=serviceFor(db);service.permit(true);service.analyse("style");await service.tick();
+    expect(workerState.calls).toEqual([{style:true,includeDiagnostics:true}]);
+    expect(db.prepare("select method,kinetic_score,expressive_score from energy_scores where track_id='a'").get())
+      .toEqual({method:"engine-dual-v1",kinetic_score:50,expressive_score:50});
+    expect(db.prepare("select derived_style from tracks where id='a'").get()).toEqual({derived_style:null});
+    service.stop();
+  });
+  it("calibrates energy once after the shared scan queue becomes idle",async()=>{
+    const db=database();
+    db.exec(`insert into tracks(id,root_id,full_path,file_hash,created_at)
+      select 'b',root_id,full_path,'hash-b','later' from tracks where id='a'`);
+    setStyleConfig(db,{...config,enabled:false});
+    setLibrarySetting(db,"track-energy-enabled",true);
+    const jobs:Array<(value:any)=>void>=[];
+    const service=new BpmService(()=>db,()=>"ffmpeg",()=>false,()=>{},()=>"/engine",
+      () => new Promise(resolve=>jobs.push(resolve)));
+    service.permit(true);service.analyse("style");
+    const running=service.tick();
+    await vi.waitFor(()=>expect(jobs).toHaveLength(2));
+    const result={schema:1,engineVersion:"0.52.0",modelVersion:"test",reportedBpm:64,label:"tango",reason:"test",
+      diagnostics:{observable:true,acousticOK:true,power:Array(133).fill(1)}};
+    jobs[0]!(result);
+    await vi.waitFor(()=>expect(db.prepare("select sum(style_pending) as pending from tracks").get()).toEqual({pending:1}));
+    expect(db.prepare("select count(*) as count from energy_scores").get()).toEqual({count:0});
+    jobs[1]!(result);await running;
+    expect(db.prepare("select count(*) as count from energy_scores").get()).toEqual({count:2});
+    service.stop();
+  });
   it("replaces the style queue with visible unstyled music and keeps the BPM queue",async()=>{
     const db=database();
     setStyleConfig(db,{...config,preference:"default-only"});

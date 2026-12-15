@@ -36,15 +36,43 @@ describe("tanda search helpers", () => {
     expect(result.values.slice(-2)).toEqual(["Tango", "Vals"]);
   });
 
-  it("matches tanda name tokens in unscoped searches", () => {
+  it("allows an unscoped saved-tanda name fallback", () => {
     const result = buildTandaSearchWhere({
       query: "Tango Trio",
       styles: [],
       size: null,
     });
     expect(result.whereSql).toContain("lower(coalesce(tandas.name, '')) like ?");
+    expect(result.whereSql).toContain("join tracks t on t.id = tt.track_id");
     expect(result.values).toContain("%tango%");
     expect(result.values).toContain("%trio%");
+  });
+
+  it("applies instrumental searches to constituent tracks and removes the structured token from text search", () => {
+    const result = buildTandaSearchWhere({
+      query: "instrumental:false",
+      styles: [],
+      size: null,
+    });
+    expect(result.whereSql).toContain("instrumental_t.instrumental");
+    expect(result.whereSql).not.toContain("like ?");
+    expect(result.values).toContain(0);
+  });
+
+  it("applies both energy ranges to the same constituent track", () => {
+    const result = buildTandaSearchWhere({
+      query: "",
+      styles: [],
+      size: null,
+      kineticEnergyMin: 20,
+      kineticEnergyMax: 30,
+      expressiveEnergyMin: 70,
+      expressiveEnergyMax: 80,
+    });
+    expect(result.whereSql).toContain("join tracks energy_t on energy_t.id = energy_tt.track_id");
+    expect(result.whereSql).toContain("kinetic_score");
+    expect(result.whereSql).toContain("expressive_score");
+    expect(result.values).toEqual([20, 30, 70, 80]);
   });
 
   it("builds artist-scoped query against track artist fields only", () => {

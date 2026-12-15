@@ -72,6 +72,9 @@ export type TrackRow = {
   gain_db: number | null;
   tag_error: string;
   analysis_error: string;
+  energy_score?: number | null;
+  kinetic_energy_score?: number | null;
+  expressive_energy_score?: number | null;
 };
 
 export type CortinaTrackRow = TrackRow & {
@@ -223,6 +226,17 @@ export type TrackSearchRequest = {
   sortDir?: string;
   minScore?: number;
   bpmRange?: number;
+  energyDimension?: "kinetic" | "expressive";
+  energyMin?: number;
+  energyMax?: number;
+  energyOrder?: "asc" | "desc" | "distance";
+  energyTarget?: number;
+  kineticEnergyMin?: number;
+  kineticEnergyMax?: number;
+  expressiveEnergyMin?: number;
+  expressiveEnergyMax?: number;
+  kineticEnergyTarget?: number;
+  expressiveEnergyTarget?: number;
 };
 
 export type E2ESeedTrack = {
@@ -246,6 +260,8 @@ export type E2ESeedTrack = {
   notes: string;
   instrumental: number;
   duration_ms: number;
+  kinetic_energy_score?: number;
+  expressive_energy_score?: number;
 };
 
 export type E2ESeedTanda = {
@@ -473,6 +489,9 @@ export type AppApi = {
     styles: string[];
     minScore?: number;
     bpmRange?: number;
+    energyDimension?: "kinetic" | "expressive";
+    energyMin?: number;
+    energyMax?: number;
   }) => Promise<number>;
   searchJumpIndex: (params: {
     rating?: RatingFilter;
@@ -482,6 +501,9 @@ export type AppApi = {
     sortDir?: string;
     minScore?: number;
     bpmRange?: number;
+    energyDimension?: "kinetic" | "expressive";
+    energyMin?: number;
+    energyMax?: number;
   }) => Promise<string[]>;
   searchJumpToPrefix: (params: {
     rating?: RatingFilter;
@@ -509,6 +531,8 @@ export type AppApi = {
     derivedBpm?: number | null;
     notes?: string | null;
     instrumental?: boolean | null;
+    kineticEnergy?: number | null;
+    expressiveEnergy?: number | null;
   }) => Promise<TrackRow | null>;
   deleteTrack: (payload: { id: string; removeFile: boolean }) => Promise<{
     ok: boolean;
@@ -713,12 +737,30 @@ export type AppApi = {
     query: string;
     styles: string[];
     size?: number | null;
+    minScore?: number;
+    bpmRange?: number;
+    energyDimension?: "kinetic" | "expressive";
+    energyMin?: number;
+    energyMax?: number;
+    kineticEnergyMin?: number;
+    kineticEnergyMax?: number;
+    expressiveEnergyMin?: number;
+    expressiveEnergyMax?: number;
   }) => Promise<TandaSearchRow[]>;
   searchTandaCount: (params: {
     rating?: RatingFilter;
     query: string;
     styles: string[];
     size?: number | null;
+    minScore?: number;
+    bpmRange?: number;
+    energyDimension?: "kinetic" | "expressive";
+    energyMin?: number;
+    energyMax?: number;
+    kineticEnergyMin?: number;
+    kineticEnergyMax?: number;
+    expressiveEnergyMin?: number;
+    expressiveEnergyMax?: number;
   }) => Promise<number>;
   listCortinaSets: () => Promise<string[]>;
   listCortinas: (setName: string) => Promise<CortinaTrackRow[]>;

@@ -9,6 +9,7 @@ const setup = (
   resolvePlaylistTracks: StatisticsControllerOptions["resolvePlaylistTracks"] =
     (item) => item?.kind === "track" ? [item.track] : [],
   resolveTandaDraft: StatisticsControllerOptions["resolveTandaDraft"] = () => null,
+  energyEnabled = true,
 ) => {
   const options: StatisticsControllerOptions = {
     t: key => key, formatTime: String, searchDiversityModal: null,
@@ -24,6 +25,7 @@ const setup = (
     playlistStatsOrchestraEl: null, playlistStatsYearEl: null, playlistStatsTempoEl: null,
     playlistStatsTempoTimelineEl: null,
     focusPlaylistIndex: vi.fn(),
+    isEnergyEnabled: () => energyEnabled,
     getTempoSchedule: () => ({
       offsets: new Map([[0, 0], [1, 130], [2, 260]]),
       durations: new Map([[0, 120], [1, 120], [2, 120]]),
@@ -37,6 +39,14 @@ const setup = (
 };
 
 describe("statistics controller", () => {
+  it("omits energy timeline data when the feature is disabled", () => {
+    const { options, controller } = setup(undefined, undefined, false);
+    options.playlistItems = [{ kind: "track", track: {
+      id: "a", title: "First", kinetic_energy_score: 72, expressive_energy_score: 35,
+    } as TrackRow }];
+    controller.renderPlaylistStats();
+    expect(charts.renderTempoTimeline.mock.lastCall?.[4].energyTimeline).toEqual([]);
+  });
   it("renders the latest replaced playlist instead of a construction-time snapshot", () => {
     const { options, controller } = setup();
     controller.renderPlaylistStats();
@@ -54,7 +64,7 @@ describe("statistics controller", () => {
   it("builds a duration-scaled tempo timeline in playlist order", () => {
     const { options, controller } = setup();
     options.playlistItems = [
-      { kind: "track", track: { id: "a", title: "First", artist: "A", genre: "Tango", bpm: 120 } as TrackRow },
+      { kind: "track", track: { id: "a", title: "First", artist: "A", genre: "Tango", bpm: 120, kinetic_energy_score: 72, expressive_energy_score: 35 } as TrackRow },
       { kind: "track", track: { id: "b", title: "Second", artist: "B", genre: "Vals", bpm: null } as TrackRow },
       { kind: "track", track: { id: "c", title: "Third", artist: "C", genre: "Milonga", bpm: 190 } as TrackRow },
     ];
@@ -65,6 +75,11 @@ describe("statistics controller", () => {
       { elapsedSeconds: 60, bpm: 120, style: "Tango", title: "First", orchestra: "A", playlistIndex: 0, trackId: "a" },
       { elapsedSeconds: 320, bpm: 190, style: "Milonga", title: "Third", orchestra: "C", playlistIndex: 2, trackId: "c" },
     ], 380, expect.any(Function), expect.objectContaining({ startSeconds: 19 * 3600 }));
+    expect(charts.renderTempoTimeline.mock.lastCall?.[4].energyTimeline).toEqual([
+      { playlistIndex: 0, trackId: "a", title: "First", startSeconds: 0, endSeconds: 120, kineticScore: 72, expressiveScore: 35 },
+      { playlistIndex: 1, trackId: "b", title: "Second", startSeconds: 130, endSeconds: 250, kineticScore: null, expressiveScore: null },
+      { playlistIndex: 2, trackId: "c", title: "Third", startSeconds: 260, endSeconds: 380, kineticScore: null, expressiveScore: null },
+    ]);
   });
 
   it("uses scheduled tanda spans independently of BPM and leaves standalone tracks out", () => {

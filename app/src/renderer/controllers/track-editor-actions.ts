@@ -1,7 +1,7 @@
 import type { TrackRow } from "../../shared/types.js";
 import type { OutputMode, SearchTab } from "../state/renderer-ui-store.js";
 import type { queryRendererElements } from "../modules/renderer-elements.js";
-import { resolveTrackEditorFieldSearch } from "../modules/track-editor-view.js";
+import { removeEditorSearchFragment, resolveTrackEditorFieldSearch } from "../modules/track-editor-view.js";
 import type { createBpmController } from "./bpm-controller.js";
 import type { createTrackEditorDraftController } from "./track-editor-draft-controller.js";
 
@@ -10,13 +10,19 @@ interface TrackEditorActions {
     "trackEditor" | "trackEditorSaveBtn" | "trackEditorDeleteBtn" | "trackEditorCloseBtn" | "searchInput">;
   trackEditorDraft: Pick<ReturnType<typeof createTrackEditorDraftController>,
     "initialize" | "track" | "getTrackEditorFieldQueryValue" | "getEditedBpm"
-    | "getTrackEditorDraftPayload" | "confirmTrackEditorDiscardIfDirty" | "fillTrackEditorFields">;
+    | "getTrackEditorDraftPayload" | "confirmTrackEditorDiscardIfDirty" | "fillTrackEditorFields" | "syncEnergyBaseline">;
   getBpmController: () => ReturnType<typeof createBpmController> | null;
   getMode: () => OutputMode;
   t: (key: string, params?: Record<string, string | number>) => string;
   setStatus: (message: string) => void;
   searchByStyle: (style: string, query: string) => void;
-  runSearchQuery: (query: string, allowEmpty?: boolean, tab?: SearchTab) => void;
+  runSearchQuery: (query: string, allowEmpty?: boolean, tab?: SearchTab, preserveEnergySearch?: boolean) => void;
+  searchByEnergy: (targets: {
+    kinetic: number;
+    expressive: number;
+  }) => void;
+  clearSearch: () => void;
+  clearSearchWithoutRefresh: () => void;
   showDeleteTrackModal: () => Promise<boolean | null>;
   closeEditor: () => void;
   updateTrackCaches: (track: TrackRow) => void;
@@ -26,9 +32,30 @@ interface TrackEditorActions {
 
 export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
   const { trackEditorSaveBtn } = deps.elements;
+  const editorSearchFragments = new Map<string, string>();
   deps.trackEditorDraft.initialize();
+  const closeEditor = () => {
+    editorSearchFragments.clear();
+    deps.clearSearchWithoutRefresh();
+    deps.closeEditor();
+  };
   deps.elements.trackEditor?.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
+    if (target?.closest("#track-editor-reset")) {
+      editorSearchFragments.clear();
+      deps.clearSearch();
+      deps.trackEditorDraft.syncEnergyBaseline();
+      return;
+    }
+    const energyButton = target?.closest<HTMLButtonElement>("#track-editor-energy-search");
+    if (energyButton) {
+      const kinetic = Number(document.querySelector<HTMLInputElement>("#track-editor-energy-kinetic")?.value);
+      const expressive = Number(document.querySelector<HTMLInputElement>("#track-editor-energy-expressive")?.value);
+      if ([kinetic, expressive].every(Number.isFinite)) {
+        deps.searchByEnergy({ kinetic, expressive });
+      }
+      return;
+    }
     const button = target?.closest<HTMLButtonElement>(
       "button.track-editor-search-field[data-track-editor-search-field]",
     );
@@ -39,18 +66,23 @@ export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
     if (!field) {
       return;
     }
+    const queryWithoutPreviousFieldValue = removeEditorSearchFragment(
+      deps.elements.searchInput.value,
+      editorSearchFragments.get(field),
+    );
     const search = resolveTrackEditorFieldSearch(
-      field, deps.trackEditorDraft.getTrackEditorFieldQueryValue(field), deps.elements.searchInput.value,
+      field, deps.trackEditorDraft.getTrackEditorFieldQueryValue(field), queryWithoutPreviousFieldValue,
     );
     if (!search) return;
     if (search.kind === "style") {
       deps.searchByStyle(search.style, deps.elements.searchInput.value);
       return;
     }
+    editorSearchFragments.set(field, search.fragment);
     if (search.forceTracks) {
-      deps.runSearchQuery(search.query, true, "search-tracks");
+      deps.runSearchQuery(search.query, true, "search-tracks", true);
     } else {
-      deps.runSearchQuery(search.query, true);
+      deps.runSearchQuery(search.query, true, undefined, true);
     }
   });
   deps.elements.trackEditorDeleteBtn?.addEventListener("click", async () => {
@@ -64,7 +96,7 @@ export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
         deps.setStatus(deps.t("statusTrackDeleteFailed"));
         return;
       }
-      deps.closeEditor();
+      closeEditor();
       deps.setStatus(result.fileRemovalError
         ? deps.t("statusTrackDeletedFileFailed", { message: result.fileRemovalError })
         : result.fileRemoved ? deps.t("statusTrackDeletedWithFile") : deps.t("statusTrackDeleted"));
@@ -77,7 +109,7 @@ export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
     if (!(await deps.trackEditorDraft.confirmTrackEditorDiscardIfDirty())) {
       return;
     }
-    deps.closeEditor();
+    closeEditor();
   });
   trackEditorSaveBtn?.addEventListener("click", async () => {
     if (!window.tanda || !deps.trackEditorDraft.track || trackEditorSaveBtn.disabled) {
@@ -94,6 +126,8 @@ export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
       if (correction?.cancelled) return;
       const bpmController = deps.getBpmController();
       const updated = await window.tanda.updateTrack({ ...payload, bpm: editedBpm,
+        kineticEnergy: payload.kineticEnergy,
+        expressiveEnergy: payload.expressiveEnergy,
         genre: bpmController ? bpmController.editedStyle() : payload.genre,
         ...(correction && "derivedBpm" in correction ? { derivedBpm: correction.derivedBpm } : {}),
       });
@@ -108,7 +142,7 @@ export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
         deps.trackEditorDraft.track = { ...updated };
         deps.trackEditorDraft.fillTrackEditorFields(updated);
       } else {
-        deps.closeEditor();
+        closeEditor();
       }
       await deps.refreshAfterSave();
     } catch {

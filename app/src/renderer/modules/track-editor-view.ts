@@ -5,20 +5,30 @@ export const resolveTrackEditorFieldSearch = (
   value: string,
   currentQuery: string,
 ): { kind: "style"; style: string } |
-   { kind: "query"; query: string; forceTracks: boolean } | null => {
+   { kind: "query"; query: string; fragment: string; forceTracks: boolean } | null => {
   const term = (field === "vocal" ? buildVocalSearchQuery(value) : value).trim();
   if (!term) return null;
   if (field === "genre") return { kind: "style", style: term };
   if (field === "bpm") {
     const bpm = Math.round(Number(term));
     return bpm >= 1 && bpm <= 1000
-      ? { kind: "query", query: `bpm:${bpm}`, forceTracks: true }
+      ? { kind: "query", query: appendQueryTokens(currentQuery, `bpm:${bpm}`), fragment: `bpm:${bpm}`, forceTracks: true }
       : null;
   }
   if (field === "album") {
-    return { kind: "query", query: `album:${JSON.stringify(term)}`, forceTracks: true };
+    const fragment = `album:${JSON.stringify(term)}`;
+    return { kind: "query", query: fragment, fragment, forceTracks: true };
   }
-  return { kind: "query", query: appendQueryTokens(currentQuery, term), forceTracks: false };
+  return { kind: "query", query: appendQueryTokens(currentQuery, term), fragment: term, forceTracks: false };
+};
+
+export const removeEditorSearchFragment = (query: string, fragment?: string) => {
+  if (!fragment) return query.trim();
+  const index = query.indexOf(fragment);
+  if (index < 0) return query.trim();
+  return `${query.slice(0, index)} ${query.slice(index + fragment.length)}`
+    .replace(/\s+/g, " ")
+    .trim();
 };
 
 export const computeTapTempoBpm = (taps: number[]) => {
@@ -48,6 +58,8 @@ export type TrackEditorDraft = {
   genre: string;
   notes: string;
   bpm: number | null;
+  kineticEnergy: number | null;
+  expressiveEnergy: number | null;
 };
 
 export const formatTrackEditorBpm = (bpm: number | null | undefined) =>
@@ -73,4 +85,6 @@ export const trackEditorDraftDiffers = (
   original.year !== draft.year ||
   original.genre !== draft.genre ||
   original.notes !== draft.notes ||
-  original.bpm !== draft.bpm;
+  original.bpm !== draft.bpm ||
+  original.kineticEnergy !== draft.kineticEnergy ||
+  original.expressiveEnergy !== draft.expressiveEnergy;

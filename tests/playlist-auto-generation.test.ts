@@ -8,6 +8,8 @@ import {
   hasFineGrainedStyleCapacity,
   orderTandaTracksByBpm,
   scoreTandaTrackCohesion,
+  scoreTandaEnergySpread,
+  scoreTrackEnergyDistance,
   TANDA_GENERATION_PHASES,
 } from "../app/src/shared/playlist-auto-generation";
 
@@ -146,6 +148,29 @@ describe("scoreTandaTrackCohesion", () => {
     const otherSinger = scoreTandaTrackCohesion(seed, { ...seed, singer: "Jorge Duran" });
     expect(sameSinger).toBeLessThan(unknownSinger);
     expect(unknownSinger).toBeLessThan(otherSinger);
+  });
+});
+
+describe("energy cohesion", () => {
+  it("scores a nearby two-dimensional energy target ahead of a distant one", () => {
+    const seedEnergy = { kinetic_energy_score: 60, expressive_energy_score: 70 };
+    expect(scoreTrackEnergyDistance(seedEnergy, {
+      kinetic_energy_score: 64, expressive_energy_score: 73,
+    })).toBeLessThan(scoreTrackEnergyDistance(seedEnergy, {
+      kinetic_energy_score: 15, expressive_energy_score: 20,
+    }));
+  });
+
+  it("penalizes internally inconsistent tanda energy", () => {
+    const consistent = [
+      { kinetic_energy_score: 55, expressive_energy_score: 65 },
+      { kinetic_energy_score: 58, expressive_energy_score: 68 },
+      { kinetic_energy_score: 60, expressive_energy_score: 66 },
+    ];
+    const inconsistent = [consistent[0]!, consistent[1]!, {
+      kinetic_energy_score: 95, expressive_energy_score: 10,
+    }];
+    expect(scoreTandaEnergySpread(consistent)).toBeLessThan(scoreTandaEnergySpread(inconsistent));
   });
 });
 

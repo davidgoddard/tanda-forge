@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "postinstall": "electron-builder install-app-deps",
     "test": "node scripts/run-vitest.js",
+    "energy:research": "env ELECTRON_RUN_AS_NODE=1 electron research/perceived-energy/cli.mjs",
     "verify:test": "node scripts/run-quiet.js -- npm test --",
     "verify:renderer": "node scripts/run-quiet.js -- npx --no-install tsc -p tsconfig.renderer.json --noEmit",
     "verify:main": "node scripts/run-quiet.js -- npx --no-install tsc -p tsconfig.main.json --noEmit",
