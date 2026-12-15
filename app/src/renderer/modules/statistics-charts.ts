@@ -3,6 +3,7 @@ import { normalizeStyleName } from "../../shared/tanda-utils.js";
 import { splitStyleLabel } from "../../shared/style-families.js";
 import { aggregateOrchestraDurations, type TandaVocalMix } from "../../shared/playlist-diversity.js";
 import { toDisplayStyleLabel } from "../../shared/now-playing.js";
+import { energyColour } from "./playlist-energy-bar.js";
 
 export type VocalTimelineEntry = {
   playlistIndex: number;
@@ -18,6 +19,16 @@ export type StyleTimelineEntry = {
   endSeconds: number;
   styles: string[];
   title: string;
+};
+
+export type EnergyTimelineEntry = {
+  playlistIndex: number;
+  trackId: string;
+  title: string;
+  startSeconds: number;
+  endSeconds: number;
+  kineticScore: number | null;
+  expressiveScore: number | null;
 };
 
 type TimelineSelection = { playlistIndex: number; trackId?: string };
@@ -172,11 +183,12 @@ export const createStatisticsCharts = (
     points: TempoTimelinePoint[],
     totalSeconds: number,
     onSelect: (selection: TimelineSelection) => void,
-    { startSeconds, formatClockTime, vocalTimeline, styleTimeline }: {
+    { startSeconds, formatClockTime, vocalTimeline, styleTimeline, energyTimeline }: {
       startSeconds: number;
       formatClockTime: (minutes: number) => string;
       vocalTimeline: VocalTimelineEntry[];
       styleTimeline: StyleTimelineEntry[];
+      energyTimeline: EnergyTimelineEntry[];
     },
   ) => {
     if (!root) return;
@@ -205,7 +217,8 @@ export const createStatisticsCharts = (
       root.append(summary);
     }
     const showVocalStrip = vocalTimeline.some((entry) => entry.endSeconds > entry.startSeconds);
-    if (totalSeconds <= 0 || (data.length === 0 && !showVocalStrip && styleTimeline.length === 0)) {
+    const showEnergyStrips = energyTimeline.some((entry) => entry.endSeconds > entry.startSeconds);
+    if (totalSeconds <= 0 || (data.length === 0 && !showVocalStrip && !showEnergyStrips && styleTimeline.length === 0)) {
       const empty = document.createElement("div");
       empty.className = "mini-chart-empty";
       empty.textContent = t("playlistStatsNoData");
@@ -215,7 +228,9 @@ export const createStatisticsCharts = (
 
     const svgNs = "http://www.w3.org/2000/svg";
     const width = 1000;
-    const stripSpace = showVocalStrip ? 24 : 0;
+    const energyStripSpace = showEnergyStrips ? 36 : 0;
+    const vocalStripSpace = showVocalStrip ? 24 : 0;
+    const stripSpace = energyStripSpace + vocalStripSpace;
     const height = (data.length > 0 ? 230 : 54) + stripSpace;
     const plot = { left: 58, right: 18, top: 16, bottom: 38 + stripSpace };
     const bpms = data.map((point) => point.bpm);
@@ -249,6 +264,7 @@ export const createStatisticsCharts = (
       label.setAttribute("x", `${plot.left - 10}`);
       label.setAttribute("y", `${tickY + 4}`);
       label.setAttribute("text-anchor", "end");
+      label.classList.add("tempo-timeline-tick-label");
       label.textContent = `${Math.round(bpm)}`;
       svg.append(line, label);
     }
@@ -319,6 +335,58 @@ export const createStatisticsCharts = (
       svg.appendChild(marker);
     });
 
+    if (showEnergyStrips) {
+      const stripTop = height - plot.bottom + 16;
+      const dimensions = [
+        { key: "kineticScore", label: t("energyKineticShort"), title: t("energyKineticLabel") },
+        { key: "expressiveScore", label: t("energyExpressiveShort"), title: t("energyExpressiveLabel") },
+      ] as const;
+      dimensions.forEach((dimension, dimensionIndex) => {
+        const yPosition = stripTop + dimensionIndex * 10;
+        const label = document.createElementNS(svgNs, "text");
+        label.setAttribute("x", `${plot.left - 10}`);
+        label.setAttribute("y", `${yPosition + 7}`);
+        label.setAttribute("text-anchor", "end");
+        label.classList.add("energy-timeline-label");
+        label.textContent = dimension.label;
+        svg.append(label);
+        const strip = document.createElementNS(svgNs, "g");
+        strip.setAttribute("class", `energy-timeline-strip energy-timeline-${dimension.key}`);
+        strip.addEventListener("click", (event) => event.stopPropagation());
+        energyTimeline.forEach((entry) => {
+          const startX = x(entry.startSeconds);
+          const span = x(entry.endSeconds) - startX;
+          if (span <= 0) return;
+          const score = entry[dimension.key];
+          const inset = Math.min(0.5, span / 4);
+          const block = document.createElementNS(svgNs, "rect");
+          block.setAttribute("x", String(startX + inset));
+          block.setAttribute("width", String(span - inset * 2));
+          block.setAttribute("y", String(yPosition));
+          block.setAttribute("height", "8");
+          block.setAttribute("fill", energyColour(score));
+          block.setAttribute("role", "button");
+          block.setAttribute("tabindex", "0");
+          block.addEventListener("click", (event) => {
+            event.stopPropagation();
+            onSelect(entry);
+          });
+          block.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onSelect(entry);
+            }
+          });
+          const title = document.createElementNS(svgNs, "title");
+          title.textContent = `${entry.title} · ${dimension.title} ${score === null ? t("energyUnavailable") : Math.round(score)}`;
+          block.setAttribute("aria-label", title.textContent);
+          block.append(title);
+          strip.append(block);
+        });
+        svg.append(strip);
+      });
+    }
+
     if (showVocalStrip) {
       const defs = document.createElementNS(svgNs, "defs");
       const hatch = document.createElementNS(svgNs, "pattern");
@@ -358,7 +426,7 @@ export const createStatisticsCharts = (
         const inset = Math.min(0.5, span / 4);
         block.setAttribute("x", String(startX + inset));
         block.setAttribute("width", String(span - inset * 2));
-        block.setAttribute("y", String(height - plot.bottom + 8));
+        block.setAttribute("y", String(height - plot.bottom + energyStripSpace + 8));
         block.setAttribute("height", "10");
         const title = document.createElementNS(svgNs, "title");
         title.textContent = [entry.title, t(`playlistStatsVocal${entry.mix}`)].filter(Boolean).join(" · ");
@@ -517,7 +585,7 @@ export const createStatisticsCharts = (
       const styleDetail = styleRows
         .map((styleRow) => `${styleRow.style}: ${formatTime(styleRow.seconds)}`)
         .join(", ");
-      item.title = `${row.label}: ${formatTime(row.totalSeconds)} (${row.tandaCount} tanda)\n${styleDetail}`;
+      item.title = `${row.label}: ${formatTime(row.totalSeconds)} (${row.tandaCount})\n${styleDetail}`;
       if (onHighlightOrchestra) {
         item.addEventListener("pointerenter", () => {
           hoveredOrchestra = row.label;

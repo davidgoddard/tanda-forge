@@ -6,6 +6,8 @@ groupGenerationSeedsByArtist,
 hasFineGrainedStyleCapacity,
 orderTandaTracksByBpm,
 scoreTandaTrackCohesion,
+scoreTandaEnergySpread,
+scoreTrackEnergyDistance,
 TANDA_GENERATION_PHASES,
 } from "../../shared/playlist-auto-generation.js";
 import { areArtistsGapSatisfied,filterByArtistRepeatGap } from "../../shared/playlist-diversity.js";
@@ -31,6 +33,7 @@ interface TandaCandidateDependencies {
   cacheTrack: (track: TrackRow) => void;
   getAvailableStyles: () => string[];
   ensureTandaDraft: (tanda: TandaDraft, origin: TandaDraft["origin"]) => void;
+  isEnergyEnabled: () => boolean;
 }
 
 export const createTandaCandidateSelector = ({
@@ -48,6 +51,7 @@ export const createTandaCandidateSelector = ({
   cacheTrack,
   getAvailableStyles,
   ensureTandaDraft,
+  isEnergyEnabled,
 }: TandaCandidateDependencies) => {
   const scoreAutofillTanda = (
     tanda: TandaDraft,
@@ -86,7 +90,8 @@ export const createTandaCandidateSelector = ({
       bpmCenter === null || recentBpms.length === 0
         ? 0
         : Math.min(...recentBpms.map((value) => Math.abs(value - bpmCenter))) / 12;
-    return artistPenalty * 3 + yearPenalty + bpmPenalty + Math.random();
+    const energyPenalty = isEnergyEnabled() ? scoreTandaEnergySpread(tracks) : 0;
+    return artistPenalty * 3 + yearPenalty + bpmPenalty + energyPenalty + Math.random();
   };
 
   const pickAutofillTandaForSlot = (
@@ -312,10 +317,13 @@ export const createTandaCandidateSelector = ({
               },
               artistCounts.get(artistKey(track)) ?? 0,
             );
-            const difference = score(left) - score(right);
+            const withEnergy = (track: TrackRow) => score(track)
+              + (isEnergyEnabled() ? scoreTrackEnergyDistance(seed, track) : 0);
+            const difference = withEnergy(left) - withEnergy(right);
             return difference !== 0 ? difference : left.id.localeCompare(right.id);
           });
-          const randomOffset = !options?.preferAnchorOrchestra && anchorTracks.length > 0 && candidates.length > 0
+          const randomOffset = !isEnergyEnabled()
+            && !options?.preferAnchorOrchestra && anchorTracks.length > 0 && candidates.length > 0
             ? Math.floor(Math.random() * candidates.length)
             : 0;
           const randomizedCandidates = randomOffset > 0

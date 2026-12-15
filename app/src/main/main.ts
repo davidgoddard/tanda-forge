@@ -84,6 +84,7 @@ import {
 } from "./search-config";
 import {
   invalidateTrackSearchCache,
+  buildEnergySearchWhere,
   countFuzzyTracks,
   fuzzySearchTracks,
   getScoredSearchTracks,
@@ -1710,7 +1711,10 @@ const registerIpc = () => {
       .prepare(
         `select t.id, t.full_path, t.relative_path, t.title, t.artist, t.artist_summary, t.singer, t.album,
           t.year, t.genre, t.bpm, t.notes, t.instrumental, t.duration_ms, t.start_offset_ms, t.end_trim_ms, t.analysis_json,
-          t.loudness_db, t.gain_db, t.tag_error, t.analysis_error
+          t.loudness_db, t.gain_db, t.tag_error, t.analysis_error,
+          (select score from energy_scores where track_id=t.id) as energy_score,
+          (select kinetic_score from energy_scores where track_id=t.id) as kinetic_energy_score,
+          (select expressive_score from energy_scores where track_id=t.id) as expressive_energy_score
          from tracks t
          join library_roots r on r.id = t.root_id
          where r.kind = 'music' and t.deleted_at is null
@@ -1831,7 +1835,10 @@ const registerIpc = () => {
         .prepare(
           `select t.id, t.full_path, t.relative_path, t.title, t.artist, t.artist_summary, t.singer, t.album,
             t.year, t.genre, t.bpm, t.notes, t.instrumental, t.duration_ms, t.start_offset_ms, t.end_trim_ms, t.analysis_json,
-            t.loudness_db, t.gain_db, t.tag_error, t.analysis_error
+            t.loudness_db, t.gain_db, t.tag_error, t.analysis_error,
+            (select score from energy_scores where track_id=t.id) as energy_score,
+            (select kinetic_score from energy_scores where track_id=t.id) as kinetic_energy_score,
+            (select expressive_score from energy_scores where track_id=t.id) as expressive_energy_score
            from tracks t
            join library_roots r on r.id = t.root_id
            where r.kind = 'music' and t.deleted_at is null
@@ -1858,6 +1865,17 @@ const registerIpc = () => {
         sortDir?: string;
         minScore?: number;
         bpmRange?: number;
+        energyDimension?: "kinetic" | "expressive";
+        energyMin?: number;
+        energyMax?: number;
+        energyOrder?: "asc" | "desc" | "distance";
+        energyTarget?: number;
+        kineticEnergyMin?: number;
+        kineticEnergyMax?: number;
+        expressiveEnergyMin?: number;
+        expressiveEnergyMax?: number;
+        kineticEnergyTarget?: number;
+        expressiveEnergyTarget?: number;
       },
     ) => {
       const db = getDb();
@@ -1872,6 +1890,7 @@ const registerIpc = () => {
       const sortDir = normalizeSortDirection(params.sortDir);
       const styles = params.styles ?? [];
       const { minScore, bpmRange } = normalizeSearchConfig(params);
+      const energy = buildEnergySearchWhere(params);
       if (!query) {
         const { whereSql, values } = buildStyleWhere(styles, params.rating);
         const sortSql = getSortSql(normalizeSortColumn(sortBy));
@@ -1881,19 +1900,31 @@ const registerIpc = () => {
           .prepare(
             `select t.id, t.full_path, t.relative_path, t.title, t.artist, t.artist_summary, t.singer, t.album,
               t.year, t.genre, t.bpm, t.notes, t.instrumental, t.duration_ms, t.start_offset_ms, t.end_trim_ms, t.analysis_json,
-              t.loudness_db, t.gain_db, t.tag_error, t.analysis_error
+              t.loudness_db, t.gain_db, t.tag_error, t.analysis_error,
+              (select score from energy_scores where track_id=t.id) as energy_score,
+              (select kinetic_score from energy_scores where track_id=t.id) as kinetic_energy_score,
+              (select expressive_score from energy_scores where track_id=t.id) as expressive_energy_score
              from tracks t
              join library_roots r on r.id = t.root_id
-             ${whereSql}
+             ${whereSql}${energy.sql}
              order by ${sortSql} ${sortDir}${extraSort}, t.id ${sortDir}
              limit ? offset ?`,
           )
-          .all(...values, limit, offset);
+          .all(...values, ...energy.values, limit, offset);
         return normalizeTrackRows(rows);
       }
       const result = fuzzySearchTracks(
         db,
-        { query, styles, minScore, bpmRange, rating: params.rating },
+        { query, styles, minScore, bpmRange, rating: params.rating,
+          energyDimension: params.energyDimension, energyMin: params.energyMin,
+          energyMax: params.energyMax, energyOrder: params.energyOrder,
+          energyTarget: params.energyTarget,
+          kineticEnergyMin: params.kineticEnergyMin,
+          kineticEnergyMax: params.kineticEnergyMax,
+          expressiveEnergyMin: params.expressiveEnergyMin,
+          expressiveEnergyMax: params.expressiveEnergyMax,
+          kineticEnergyTarget: params.kineticEnergyTarget,
+          expressiveEnergyTarget: params.expressiveEnergyTarget },
         limit,
         offset,
         sortBy,
@@ -1907,11 +1938,12 @@ const registerIpc = () => {
     "tracks:searchCount",
     async (
       _event,
-      params: { rating?: RatingFilter; query: string; styles: string[]; sortBy?: string; sortDir?: string; minScore?: number; bpmRange?: number },
+      params: { rating?: RatingFilter; query: string; styles: string[]; sortBy?: string; sortDir?: string; minScore?: number; bpmRange?: number; energyDimension?: "kinetic" | "expressive"; energyMin?: number; energyMax?: number; energyOrder?: "asc" | "desc" | "distance"; energyTarget?: number; kineticEnergyMin?: number; kineticEnergyMax?: number; expressiveEnergyMin?: number; expressiveEnergyMax?: number; kineticEnergyTarget?: number; expressiveEnergyTarget?: number },
     ) => {
       const db = getDb();
       const query = params.query?.trim() ?? "";
       const styles = params.styles ?? [];
+      const energy = buildEnergySearchWhere(params);
       if (!query) {
         const { whereSql, values } = buildStyleWhere(styles, params.rating);
         const row = db
@@ -1919,9 +1951,9 @@ const registerIpc = () => {
             `select count(*) as count
              from tracks t
              join library_roots r on r.id = t.root_id
-             ${whereSql}`,
+             ${whereSql}${energy.sql}`,
           )
-          .get(...values) as { count: number };
+          .get(...values, ...energy.values) as { count: number };
         return row.count;
       }
       const { minScore, bpmRange } = normalizeSearchConfig(params);
@@ -1932,7 +1964,16 @@ const registerIpc = () => {
       const sortDir = normalizeSortDirection(params.sortDir);
       return countFuzzyTracks(
         db,
-        { query, styles, minScore, bpmRange, rating: params.rating },
+        { query, styles, minScore, bpmRange, rating: params.rating,
+          energyDimension: params.energyDimension, energyMin: params.energyMin,
+          energyMax: params.energyMax, energyOrder: params.energyOrder,
+          energyTarget: params.energyTarget,
+          kineticEnergyMin: params.kineticEnergyMin,
+          kineticEnergyMax: params.kineticEnergyMax,
+          expressiveEnergyMin: params.expressiveEnergyMin,
+          expressiveEnergyMax: params.expressiveEnergyMax,
+          kineticEnergyTarget: params.kineticEnergyTarget,
+          expressiveEnergyTarget: params.expressiveEnergyTarget },
         sortBy,
         sortDir,
       );
@@ -2417,6 +2458,8 @@ const registerIpc = () => {
         derivedBpm?: number | null;
         notes?: string | null;
         instrumental?: boolean | null;
+        kineticEnergy?: number | null;
+        expressiveEnergy?: number | null;
       },
     ) => {
       const db = getDb();
@@ -2479,13 +2522,27 @@ const registerIpc = () => {
           updatedAt,
           payload.id,
         );
+        const kinetic = payload.kineticEnergy;
+        const expressive = payload.expressiveEnergy;
+        if (Number.isFinite(kinetic) && Number.isFinite(expressive)) {
+          db.prepare(`
+            insert into energy_scores(track_id,method,score,computed_at,kinetic_score,expressive_score)
+            values(?,?,?,?,?,?)
+            on conflict(track_id) do update set
+              method=excluded.method,score=excluded.score,computed_at=excluded.computed_at,
+              kinetic_score=excluded.kinetic_score,expressive_score=excluded.expressive_score
+          `).run(payload.id, "user-dual-v1", kinetic, updatedAt, kinetic, expressive);
+        }
       })();
       bpmService.revision++;
       const row = db
         .prepare(
           `select id, full_path, relative_path, title, artist, artist_summary, singer, album,
             year, genre, bpm, notes, instrumental, duration_ms, start_offset_ms, end_trim_ms, analysis_json,
-            loudness_db, gain_db, tag_error, analysis_error
+            loudness_db, gain_db, tag_error, analysis_error,
+            (select score from energy_scores where track_id=tracks.id) as energy_score,
+            (select kinetic_score from energy_scores where track_id=tracks.id) as kinetic_energy_score,
+            (select expressive_score from energy_scores where track_id=tracks.id) as expressive_energy_score
            from tracks where id = ?`,
         )
         .get(payload.id);
@@ -2957,7 +3014,10 @@ const registerIpc = () => {
         `select id, full_path, relative_path, title, artist, artist_summary, singer,
                 album, year, genre, bpm, notes, instrumental, duration_ms,
                 start_offset_ms, end_trim_ms, analysis_json, loudness_db,
-                gain_db, tag_error, analysis_error
+                gain_db, tag_error, analysis_error,
+                (select score from energy_scores where track_id=tracks.id) as energy_score,
+                (select kinetic_score from energy_scores where track_id=tracks.id) as kinetic_energy_score,
+                (select expressive_score from energy_scores where track_id=tracks.id) as expressive_energy_score
            from tracks where deleted_at is null and id in (${placeholders})`,
       )
       .all(...ids);
@@ -3051,13 +3111,22 @@ const registerIpc = () => {
     "tandas:search",
     async (
       _event,
-      params: { query: string; styles: string[]; size?: number | null; rating?: RatingFilter },
+      params: { query: string; styles: string[]; size?: number | null; rating?: RatingFilter; minScore?: number; bpmRange?: number; energyDimension?: "kinetic" | "expressive"; energyMin?: number; energyMax?: number; kineticEnergyMin?: number; kineticEnergyMax?: number; expressiveEnergyMin?: number; expressiveEnergyMax?: number },
     ) => {
       const db = getDb();
       return searchTandas(db, {
         rating: params.rating,
         query: params.query ?? "",
         styles: params.styles ?? [],
+        minScore: params.minScore,
+        bpmRange: params.bpmRange,
+        energyDimension: params.energyDimension,
+        energyMin: params.energyMin,
+        energyMax: params.energyMax,
+        kineticEnergyMin: params.kineticEnergyMin,
+        kineticEnergyMax: params.kineticEnergyMax,
+        expressiveEnergyMin: params.expressiveEnergyMin,
+        expressiveEnergyMax: params.expressiveEnergyMax,
         size:
           typeof params.size === "number" && Number.isFinite(params.size) && params.size >= 1
             ? Math.min(10, Math.floor(params.size))
@@ -3070,13 +3139,22 @@ const registerIpc = () => {
     "tandas:searchCount",
     async (
       _event,
-      params: { query: string; styles: string[]; size?: number | null; rating?: RatingFilter },
+      params: { query: string; styles: string[]; size?: number | null; rating?: RatingFilter; minScore?: number; bpmRange?: number; energyDimension?: "kinetic" | "expressive"; energyMin?: number; energyMax?: number; kineticEnergyMin?: number; kineticEnergyMax?: number; expressiveEnergyMin?: number; expressiveEnergyMax?: number },
     ) => {
       const db = getDb();
       return searchTandaCount(db, {
         rating: params.rating,
         query: params.query ?? "",
         styles: params.styles ?? [],
+        minScore: params.minScore,
+        bpmRange: params.bpmRange,
+        energyDimension: params.energyDimension,
+        energyMin: params.energyMin,
+        energyMax: params.energyMax,
+        kineticEnergyMin: params.kineticEnergyMin,
+        kineticEnergyMax: params.kineticEnergyMax,
+        expressiveEnergyMin: params.expressiveEnergyMin,
+        expressiveEnergyMax: params.expressiveEnergyMax,
         size:
           typeof params.size === "number" && Number.isFinite(params.size) && params.size >= 1
             ? Math.min(10, Math.floor(params.size))
@@ -3139,6 +3217,7 @@ const registerIpc = () => {
         delete from tanda_styles;
         delete from tanda_tracks;
         delete from tandas;
+        delete from energy_scores;
         delete from tracks;
         delete from styles;
         delete from library_roots;
@@ -3177,6 +3256,20 @@ const registerIpc = () => {
           updated_at: now,
           last_scanned_at: now,
         });
+      });
+      const insertEnergy = db.prepare(`
+        insert into energy_scores (track_id, method, score, computed_at, kinetic_score, expressive_score)
+        values (?, 'e2e-seed', ?, ?, ?, ?)
+      `);
+      seed.tracks.forEach((track) => {
+        if (track.kinetic_energy_score === undefined || track.expressive_energy_score === undefined) return;
+        insertEnergy.run(
+          track.id,
+          track.kinetic_energy_score,
+          now,
+          track.kinetic_energy_score,
+          track.expressive_energy_score,
+        );
       });
 
       const insertTanda = db.prepare(`

@@ -1,6 +1,6 @@
 # Tanda Forge — current handoff
 
-Updated 2026-12-09. Read this briefing first, then only the feature files needed
+Updated 2026-12-15. Read this briefing first, then only the feature files needed
 for the request. It replaces the accumulated chronological handoff; its exact
 previous contents are preserved in [the handoff archive](archive/handoff-through-2026-11-26.md).
 Search that archive only when historical context is needed; do not read it in full.
@@ -8,7 +8,7 @@ Search that archive only when historical context is needed; do not read it in fu
 ## Current state
 
 - Electron/TypeScript desktop application for library preparation, tanda design,
-  playlists and live Argentine tango events. Package version is 0.5.19.
+  playlists and live Argentine tango events. Package version is 0.6.0.
 - Main owns SQLite, local files, scanning, analysis, caches and diagnostics.
   Preload exposes the typed API; renderer owns UI and live sequencing/playback.
 - `app/src/main/main.ts`, `app/src/preload/preload.ts` and
@@ -22,8 +22,11 @@ Search that archive only when historical context is needed; do not read it in fu
 - Recent behavior includes exact-track/recording-alias Find Tandas, saved tanda
   style labels, BPM analysis with playback-safe permission, ALAC playable-WAV
   fallback, and transactional library maintenance/root operations.
-- Separate style-analysis integration was last recorded on
-  `feature/style-analysis-integration`; do not assume it is part of main.
+- Tango Audio Engine analysis can optionally derive track style, track energy,
+  or both in one scan. Track energy is default-off and exposes kinetic and
+  expressive colours, similarity search, statistics lanes, and cohesion hints
+  for tanda completion and playlist auto-fill. Manual energy edits remain
+  authoritative; disabling the feature removes energy from app behaviour.
 - `feature/remote-display-boards` integrates current main and adds authenticated
   LAN display support, desktop image mirroring and bounded device-sized JPEGs.
   The Pi Zero W setup was exercised on real hardware; see
@@ -125,6 +128,12 @@ Do not load the whole renderer, stylesheet, handoff archive or dialogue history.
 
 ## Verification and remaining work
 
+- 0.6.0 release candidate: local `main` merged into
+  `feature/playlist-energy-bar`; preflight passed (163 unit files / 960 tests
+  plus production build). Pinned FFmpeg 9.0.2 macOS source, Windows build and
+  retained Linux month-end build all resolve; macOS archive bytes, GitHub’s
+  Windows digest and BtbN’s published Linux checksum match the pins. Full
+  Playwright E2E is pending the user’s run before release readiness.
 - Merge checkpoint: current main integrated; preflight passed with Electron's
   Node runtime (152 unit files / 889 tests plus production build). Five focused
   Electron workflows passed, including service enable/disable, real resized JPEG

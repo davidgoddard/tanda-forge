@@ -3,6 +3,7 @@ import { resolveSearchResultTanda } from "../../shared/tanda-search-resolution.j
 import { type RatingFilter } from "../../shared/rating-filter.js";
 import type { ClipboardCollection,TandaDraft } from "../domain.js";
 import { getDuplicateStatusForTanda,type PlaylistDuplicateIndex } from "../../shared/playlist-duplicates.js";
+import { createPlaylistEnergyBar } from "../modules/playlist-energy-bar.js";
 
 type PlaylistDuplicateCounts = {
   trackCounts: Map<string, number>;
@@ -16,6 +17,7 @@ type TrackTandaUsage = import("../../shared/types").TrackTandaUsage;
 type TandaDetail = import("../../shared/types").TandaDetail;
 
 type TandaSearchRow = import("../../shared/types").TandaSearchRow;
+type TrackSearchRequest = import("../../shared/types").TrackSearchRequest;
 
 interface TandaResultsViewDependencies {
   readonly getActiveCollection: () => ClipboardCollection;
@@ -57,7 +59,9 @@ interface TandaResultsViewDependencies {
   readonly ratingFilter: RatingFilter;
   readonly searchInput: HTMLInputElement | null;
   readonly getExpandedStyleFilter: () => string[];
+  readonly getSearchParams: () => TrackSearchRequest;
   readonly upsertTandaCache: (tanda: TandaDetail) => void;
+  readonly isEnergyEnabled: () => boolean;
 }
 
 export const createTandaResultsView = (deps: TandaResultsViewDependencies) => {
@@ -396,6 +400,9 @@ export const createTandaResultsView = (deps: TandaResultsViewDependencies) => {
       }),
     );
     row.append(badge, content, actions);
+    if (deps.isEnergyEnabled()) {
+      row.append(createPlaylistEnergyBar(tanda.trackSlots.filter(Boolean) as string[], deps.trackCache, deps.t));
+    }
     if (context === "clipboard" && deps.isUnsavedTanda(tanda)) {
       row.classList.add("clipboard-unsaved");
       const unsavedIndicator = document.createElement("span");
@@ -494,9 +501,7 @@ export const createTandaResultsView = (deps: TandaResultsViewDependencies) => {
     }
     const version = deps.nextTandaSearchRevision();
     const rows = await window.tanda.searchTandas({
-      rating: { ...deps.ratingFilter },
-      query: deps.searchInput?.value?.trim() ?? "",
-      styles: deps.getExpandedStyleFilter(),
+      ...deps.getSearchParams(),
       size: deps.getTandaSearchSizeFilter(),
     });
     if (version !== deps.getTandaSearchRevision()) return;

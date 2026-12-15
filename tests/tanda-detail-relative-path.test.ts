@@ -46,6 +46,9 @@ describe("tanda detail loading", () => {
                 end_trim_ms: 0,
                 loudness_db: -14,
                 gain_db: 0,
+                energy_score: 64,
+                kinetic_energy_score: 64,
+                expressive_energy_score: 82,
               },
             ],
           };
@@ -57,5 +60,9 @@ describe("tanda detail loading", () => {
     const tandas = getTandasByIds(db as never, ["t1"]);
     expect(tandas).toHaveLength(1);
     expect(tandas[0]?.tracks[0]?.relative_path).toBe("Tango/song-a.mp3");
+    expect(tandas[0]?.tracks[0]).toMatchObject({
+      kinetic_energy_score: 64,
+      expressive_energy_score: 82,
+    });
   });
 });

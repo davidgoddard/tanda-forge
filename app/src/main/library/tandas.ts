@@ -10,14 +10,35 @@ import {
   normalizeOrchestraText,
 } from "../../shared/orchestra-registry";
 import { parseScopedSearchQuery } from "./fuzzy-search";
-import { findIndexedTandaCandidateIds } from "./search-index";
+import { buildEnergySearchWhere, getScoredSearchTracks, type SearchFilters } from "./search";
 
-type TandaSearchParams = {
+type TandaEnergyFilters = Pick<SearchFilters,
+  | "energyDimension" | "energyMin" | "energyMax"
+  | "kineticEnergyMin" | "kineticEnergyMax"
+  | "expressiveEnergyMin" | "expressiveEnergyMax"
+>;
+
+type TandaSearchParams = TandaEnergyFilters & {
   rating?: RatingFilter;
   query: string;
   styles: string[];
   size: number | null;
   candidateIds?: string[] | null;
+  trackCandidateIds?: string[];
+  minScore?: number;
+  bpmRange?: number;
+};
+
+const INSTRUMENTAL_FILTER = /\binstrumental\s*:\s*(true|false)\b/i;
+
+const parseTandaStructuredQuery = (rawQuery: string) => {
+  const instrumentalMatch = rawQuery.match(INSTRUMENTAL_FILTER);
+  return {
+    instrumental: instrumentalMatch ? instrumentalMatch[1].toLowerCase() === "true" : null,
+    textQuery: rawQuery.replace(new RegExp(INSTRUMENTAL_FILTER.source, "gi"), " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  };
 };
 
 const ORCHESTRA_REGISTRY = convertSeedToRegistry(ORCHESTRA_SEED_DATA);
@@ -86,6 +107,9 @@ export type TandaDetail = {
     end_trim_ms: number;
     loudness_db: number | null;
     gain_db: number | null;
+    energy_score: number | null;
+    kinetic_energy_score: number | null;
+    expressive_energy_score: number | null;
   }[];
 };
 
@@ -101,7 +125,8 @@ export type TandaSearchRow = {
 };
 
 export const buildTandaSearchWhere = (params: TandaSearchParams) => {
-  const scoped = parseScopedSearchQuery(params.query ?? "");
+  const structured = parseTandaStructuredQuery(params.query ?? "");
+  const scoped = parseScopedSearchQuery(structured.textQuery);
   const query = scoped.query.trim();
   const queryTokens = query
     .split(/\s+/)
@@ -109,8 +134,22 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
     .filter(Boolean);
   const where: string[] = [];
   const values: unknown[] = [];
+  const hasTrackCandidates = params.trackCandidateIds !== undefined;
 
-  if (scoped.scope === "album") {
+  if (hasTrackCandidates) {
+    if (params.trackCandidateIds!.length === 0) {
+      where.push("0 = 1");
+    } else {
+      where.push(`exists (
+        select 1 from tanda_tracks matching_tt
+        where matching_tt.tanda_id = tandas.id
+          and matching_tt.track_id in (select value from json_each(?))
+      )`);
+      values.push(JSON.stringify(params.trackCandidateIds));
+    }
+  }
+
+  if (!hasTrackCandidates && scoped.scope === "album") {
     if (query) {
       where.push(`exists (
         select 1 from tanda_tracks tt
@@ -121,7 +160,7 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
     } else {
       where.push("0 = 1");
     }
-  } else if (query) {
+  } else if (!hasTrackCandidates && query) {
     const artistCandidates = resolveArtistScopedCandidates(query);
     const recognizedArtist = artistCandidates.some((candidate) =>
       /\b(?:orquesta|orchestra)\b/i.test(candidate)
@@ -151,8 +190,7 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
       }
     } else if (!indexedTextMatch) {
       const tokenPredicates = queryTokens.map(
-        () => `(lower(coalesce(tandas.name, '')) like ?
-          or exists (
+        () => `(lower(coalesce(tandas.name, '')) like ? or exists (
             select 1 from tanda_tracks tt
             join tracks t on t.id = tt.track_id
             where tt.tanda_id = tandas.id
@@ -177,6 +215,26 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
     }
   }
 
+  if (!hasTrackCandidates && structured.instrumental !== null) {
+    where.push(`exists (
+      select 1 from tanda_tracks instrumental_tt
+      join tracks instrumental_t on instrumental_t.id = instrumental_tt.track_id
+      where instrumental_tt.tanda_id = tandas.id
+        and coalesce(instrumental_t.instrumental, 0) = ?
+    )`);
+    values.push(structured.instrumental ? 1 : 0);
+  }
+
+  const energy = buildEnergySearchWhere(params, "energy_t");
+  if (!hasTrackCandidates && energy.sql) {
+    where.push(`exists (
+      select 1 from tanda_tracks energy_tt
+      join tracks energy_t on energy_t.id = energy_tt.track_id
+      where energy_tt.tanda_id = tandas.id${energy.sql}
+    )`);
+    values.push(...energy.values);
+  }
+
   if (params.candidateIds) {
     if (params.candidateIds.length === 0) {
       where.push("0 = 1");
@@ -186,7 +244,7 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
     }
   }
 
-  if (params.styles.length > 0) {
+  if (!hasTrackCandidates && params.styles.length > 0) {
     const placeholders = params.styles.map(() => "?").join(", ");
     where.push(
       `exists (
@@ -330,12 +388,18 @@ export const getTandasByIds = (
     end_trim_ms: number;
     loudness_db: number | null;
     gain_db: number | null;
+    energy_score: number | null;
+    kinetic_energy_score: number | null;
+    expressive_energy_score: number | null;
   }>>();
   (db.prepare(
     `select tt.tanda_id, tt.track_id, tt.position, t.title, t.artist, t.artist_summary,
             t.album, t.genre, t.year, t.bpm, t.notes, t.full_path, t.relative_path,
             t.singer, t.instrumental, t.duration_ms, t.start_offset_ms, t.end_trim_ms,
-            t.loudness_db, t.gain_db
+            t.loudness_db, t.gain_db,
+            (select score from energy_scores where track_id=t.id) as energy_score,
+            (select kinetic_score from energy_scores where track_id=t.id) as kinetic_energy_score,
+            (select expressive_score from energy_scores where track_id=t.id) as expressive_energy_score
      from tanda_tracks tt
      join tracks t on t.id = tt.track_id
      where tt.tanda_id in (select value from json_each(?)) and t.deleted_at is null
@@ -361,6 +425,9 @@ export const getTandasByIds = (
     end_trim_ms: number;
     loudness_db: number | null;
     gain_db: number | null;
+    energy_score: number | null;
+    kinetic_energy_score: number | null;
+    expressive_energy_score: number | null;
   }>).forEach((track) => {
     const values = tracksByTanda.get(track.tanda_id) ?? [];
     values.push(track);
@@ -404,6 +471,9 @@ export const getTandasByIds = (
         end_trim_ms: track.end_trim_ms,
         loudness_db: track.loudness_db,
         gain_db: track.gain_db,
+        energy_score: track.energy_score,
+        kinetic_energy_score: track.kinetic_energy_score,
+        expressive_energy_score: track.expressive_energy_score,
       })),
     };
     return [row.id, detail] as const;
@@ -478,10 +548,25 @@ export const searchTandas = (
   db: Database.Database,
   params: TandaSearchParams,
 ): TandaSearchRow[] => {
-  const candidateIds = params.query.trim() && parseScopedSearchQuery(params.query).scope !== "album"
-    ? findIndexedTandaCandidateIds(db, params.query.replace(/^artist\s*:\s*/i, ""))
-    : null;
-  const { whereSql, values } = buildTandaSearchWhere({ ...params, candidateIds });
+  const trackCandidateIds = getScoredSearchTracks(db, {
+    ...params,
+    query: params.query,
+    styles: params.styles,
+    rating: params.rating,
+    minScore: params.minScore ?? 0.19,
+    bpmRange: params.bpmRange ?? 5,
+  }).map((entry) => entry.track.id);
+  const structured = parseTandaStructuredQuery(params.query);
+  const allowNameFallback = trackCandidateIds.length === 0
+    && structured.textQuery.length > 0
+    && parseScopedSearchQuery(structured.textQuery).scope === "all"
+    && structured.instrumental === null
+    && !buildEnergySearchWhere(params).sql;
+  const { whereSql, values } = buildTandaSearchWhere({
+    ...params,
+    trackCandidateIds: allowNameFallback ? undefined : trackCandidateIds,
+    candidateIds: allowNameFallback ? null : undefined,
+  });
   const rows = db
     .prepare(
       `select tandas.id, tandas.name, tandas.rating, tandas.instrumental,
@@ -525,10 +610,25 @@ export const searchTandaCount = (
   db: Database.Database,
   params: TandaSearchParams,
 ): number => {
-  const candidateIds = params.query.trim() && parseScopedSearchQuery(params.query).scope !== "album"
-    ? findIndexedTandaCandidateIds(db, params.query.replace(/^artist\s*:\s*/i, ""))
-    : null;
-  const { whereSql, values } = buildTandaSearchWhere({ ...params, candidateIds });
+  const trackCandidateIds = getScoredSearchTracks(db, {
+    ...params,
+    query: params.query,
+    styles: params.styles,
+    rating: params.rating,
+    minScore: params.minScore ?? 0.19,
+    bpmRange: params.bpmRange ?? 5,
+  }).map((entry) => entry.track.id);
+  const structured = parseTandaStructuredQuery(params.query);
+  const allowNameFallback = trackCandidateIds.length === 0
+    && structured.textQuery.length > 0
+    && parseScopedSearchQuery(structured.textQuery).scope === "all"
+    && structured.instrumental === null
+    && !buildEnergySearchWhere(params).sql;
+  const { whereSql, values } = buildTandaSearchWhere({
+    ...params,
+    trackCandidateIds: allowNameFallback ? undefined : trackCandidateIds,
+    candidateIds: allowNameFallback ? null : undefined,
+  });
   const row = db
     .prepare(`select count(*) as count from tandas ${whereSql}`)
     .get(...values) as { count: number };
@@ -658,7 +758,10 @@ const loadTandaDetail = (
     .prepare(
       `select tt.track_id, tt.position, t.title, t.artist, t.artist_summary, t.album,
               t.genre, t.year, t.bpm, t.notes, t.full_path, t.relative_path, t.singer, t.instrumental, t.duration_ms, t.start_offset_ms,
-              t.end_trim_ms, t.loudness_db, t.gain_db
+              t.end_trim_ms, t.loudness_db, t.gain_db,
+              (select score from energy_scores where track_id=t.id) as energy_score,
+              (select kinetic_score from energy_scores where track_id=t.id) as kinetic_energy_score,
+              (select expressive_score from energy_scores where track_id=t.id) as expressive_energy_score
        from tanda_tracks tt
        join tracks t on t.id = tt.track_id
        where tt.tanda_id = ? and t.deleted_at is null
@@ -684,6 +787,9 @@ const loadTandaDetail = (
     end_trim_ms: number;
     loudness_db: number | null;
     gain_db: number | null;
+    energy_score: number | null;
+    kinetic_energy_score: number | null;
+    expressive_energy_score: number | null;
   }[];
 
   const slotCount = Math.max(
@@ -716,6 +822,9 @@ const loadTandaDetail = (
     end_trim_ms: track.end_trim_ms,
     loudness_db: track.loudness_db,
     gain_db: track.gain_db,
+    energy_score: track.energy_score,
+    kinetic_energy_score: track.kinetic_energy_score,
+    expressive_energy_score: track.expressive_energy_score,
   }));
 
   return {

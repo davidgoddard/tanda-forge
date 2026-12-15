@@ -20,6 +20,8 @@ type Dependencies = {
     trackEditorGenreInput: HTMLSelectElement | null;
     trackEditorNotesInput: HTMLTextAreaElement | null;
     trackEditorBpmInput: HTMLInputElement | null;
+    trackEditorEnergyKineticInput: HTMLInputElement | null;
+    trackEditorEnergyExpressiveInput: HTMLInputElement | null;
   };
   getStyleFamilies: () => StyleFamily[];
   getAvailableStyles: () => string[];
@@ -40,6 +42,8 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
     trackEditorGenreInput,
     trackEditorNotesInput,
     trackEditorBpmInput,
+    trackEditorEnergyKineticInput,
+    trackEditorEnergyExpressiveInput,
   } = deps.fields;
   const t = deps.translate;
   type TrackEditorState = {
@@ -73,6 +77,10 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
       genre: trackEditorGenreInput?.value ?? "",
       notes: trackEditorNotesInput?.value ?? "",
       bpm: Number.isFinite(bpmValue ?? Number.NaN) ? Math.round(bpmValue!) : null,
+      kineticEnergy: trackEditorEnergyKineticInput && !trackEditorEnergyKineticInput.disabled
+        ? Number(trackEditorEnergyKineticInput.value) : null,
+      expressiveEnergy: trackEditorEnergyExpressiveInput && !trackEditorEnergyExpressiveInput.disabled
+        ? Number(trackEditorEnergyExpressiveInput.value) : null,
     };
   };
 
@@ -237,6 +245,13 @@ export const createTrackEditorDraftController = (deps: Dependencies) => {
       resetTapTempo();
     },
     getTrackEditorDraftPayload,
+    syncEnergyBaseline() {
+      const draft = getTrackEditorDraftPayload();
+      if (draft && trackEditorState.baselineDraft) {
+        trackEditorState.baselineDraft.kineticEnergy = draft.kineticEnergy;
+        trackEditorState.baselineDraft.expressiveEnergy = draft.expressiveEnergy;
+      }
+    },
     syncStyleBaseline(style: string) {
       if (trackEditorState.baselineDraft) trackEditorState.baselineDraft.genre = style;
     },

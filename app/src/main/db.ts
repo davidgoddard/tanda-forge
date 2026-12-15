@@ -133,6 +133,15 @@ const createSchema = (database: Database.Database) => {
       reviewed_at text not null
     );
 
+    create table if not exists energy_scores (
+      track_id text primary key,
+      method text not null,
+      score real,
+      computed_at text not null,
+      kinetic_score real,
+      expressive_score real
+    );
+
     create index if not exists idx_tanda_tracks_tanda on tanda_tracks (tanda_id);
     create index if not exists idx_tanda_tracks_track on tanda_tracks (track_id);
     create index if not exists idx_tanda_styles_tanda on tanda_styles (tanda_id);
@@ -155,7 +164,7 @@ export const initDb = (dataRoot?: string) => {
 
   // Keep Electron-only data-location code out of the worker module graph.
   const root = dataRoot ?? (require("./data-location") as typeof import("./data-location")).getDataRoot();
-  dbPath = path.join(root, "tanda-player.db");
+  dbPath = process.env.TANDA_DATABASE_PATH?.trim() || path.join(root, "tanda-player.db");
   db = new Database(dbPath);
   registerSearchSqlFunctions(db);
   createSchema(db);
@@ -175,6 +184,12 @@ export const initDb = (dataRoot?: string) => {
   } catch {}
   try {
     db.exec("alter table tracks add column file_mtime_ms integer");
+  } catch {}
+  try {
+    db.exec("alter table energy_scores add column kinetic_score real");
+  } catch {}
+  try {
+    db.exec("alter table energy_scores add column expressive_score real");
   } catch {}
   try {
     db.exec("alter table tracks add column artist_summary text");

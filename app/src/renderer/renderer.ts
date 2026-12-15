@@ -59,6 +59,7 @@ import { createChoiceDialogs } from "./modules/choice-dialogs.js";
 import { createClearDialogs } from "./modules/clear-dialogs.js";
 import { createBpmController } from "./controllers/bpm-controller.js";
 import { initializeTrackEditorActions } from "./controllers/track-editor-actions.js";
+import { buildEnergyColourNeighbourhood, energyColour } from "./modules/playlist-energy-bar.js";
 import { normalizeRatingFilter,type RatingFilter } from "../shared/rating-filter.js";
 import {
 normalizeStyleName,
@@ -614,6 +615,9 @@ const DEFAULT_SEARCH_MIN_SCORE = 0.19;
 const DEFAULT_SEARCH_BPM_RANGE = 5;
 const CORTINA_SET_KEY = "tanda-cortina-set";
 const PREFERRED_DEFAULT_CORTINA_SET = "Hi energy";
+const ENERGY_FEATURE_SETTING_KEY = "track-energy-enabled";
+let energyFeatureEnabled = false;
+const isEnergyEnabled = () => energyFeatureEnabled;
 const DEFAULT_CORTINA_SET_ID = "__default__";
 const CORTINA_DURATION_KEY = "tanda-cortina-duration";
 const DEFAULT_CORTINA_DURATION = 27;
@@ -849,7 +853,21 @@ const persistedTandaIds = new Set<string>();
 let selectedTandaId: string | null = null;
 let clipboardTandas: TandaDraft[] = [];
 let tandaSearchResults: TandaSearchRow[] = [];
-searchInput?.addEventListener("input", () => { exactTrackTandaSearch = null; });
+searchInput?.addEventListener("input", () => {
+  exactTrackTandaSearch = null;
+  activeEnergySearch = null;
+});
+searchInput?.addEventListener("search", () => {
+  if (!searchInput.value) activeEnergySearch = null;
+});
+let activeEnergySearch: {
+  kineticEnergyMin: number;
+  kineticEnergyMax: number;
+  expressiveEnergyMin: number;
+  expressiveEnergyMax: number;
+  kineticEnergyTarget: number;
+  expressiveEnergyTarget: number;
+} | null = null;
 let exactTrackTandaSearch: {
   query: string;
   tracks: TrackRow[];
@@ -1522,6 +1540,17 @@ const setTrackEditorOpen = (open: boolean) => {
 
 const isTrackEditorOpen = () => Boolean(trackEditor?.classList.contains("open"));
 
+const updateTrackEditorEnergySlider = (slider: HTMLInputElement) => {
+  const value = Number(slider.value);
+  const minimum = Number(slider.min || 0);
+  const maximum = Number(slider.max || 100);
+  const position = maximum > minimum
+    ? ((Math.max(minimum, Math.min(maximum, value)) - minimum) / (maximum - minimum)) * 100
+    : 50;
+  slider.style.setProperty("--energy-colour", energyColour(value));
+  slider.style.setProperty("--energy-position", `${position}%`);
+};
+
 const clearTrackEditorState = () => {
   if (trackEditorPathHint) {
     trackEditorPathHint.textContent = "";
@@ -1549,6 +1578,8 @@ const trackEditorDraft = createTrackEditorDraftController({
     trackEditorGenreInput,
     trackEditorNotesInput,
     trackEditorBpmInput,
+    trackEditorEnergyKineticInput: trackEditor?.querySelector<HTMLInputElement>("#track-editor-energy-kinetic") ?? null,
+    trackEditorEnergyExpressiveInput: trackEditor?.querySelector<HTMLInputElement>("#track-editor-energy-expressive") ?? null,
   },
   getStyleFamilies: () => styleFamilies,
   getAvailableStyles: () => availableStyles,
@@ -1564,6 +1595,22 @@ const {
   confirmTrackEditorDiscardIfDirty,
   fillTrackEditorFields,
 } = trackEditorDraft;
+
+const resetTrackEditorEnergySliders = (track: TrackRow) => {
+  trackEditor?.querySelectorAll<HTMLInputElement>("input.track-editor-energy-slider").forEach((slider) => {
+    const score = slider.dataset.energyDimension === "kinetic"
+      ? track.kinetic_energy_score ?? track.energy_score
+      : track.expressive_energy_score;
+    slider.disabled = typeof score !== "number" || !Number.isFinite(score);
+    slider.value = typeof score === "number" ? `${Math.round(score)}` : "50";
+    updateTrackEditorEnergySlider(slider);
+    slider.oninput = () => updateTrackEditorEnergySlider(slider);
+  });
+  const energySearchButton = trackEditor?.querySelector<HTMLButtonElement>("#track-editor-energy-search");
+  if (energySearchButton) {
+    energySearchButton.disabled = Boolean(trackEditor?.querySelector("input.track-editor-energy-slider:disabled"));
+  }
+};
 
 const openTrackEditor = async (trackId: string) => {
   const track = trackCache.get(trackId);
@@ -1581,6 +1628,7 @@ const openTrackEditor = async (trackId: string) => {
   }
   await bpmController?.load(track.id);
   trackEditorDraft.track = { ...track };
+  resetTrackEditorEnergySliders(track);
   fillTrackEditorFields(track);
   setTrackEditorOpen(true);
   void refreshTrackEditorCompressedPath(track);
@@ -3246,6 +3294,7 @@ const { renderSearchResults, renderTrackRow } = createTrackResultsView({
   get buildPlaylistDuplicateIndexFromState() { return buildPlaylistDuplicateIndexFromState; },
   get searchState() { return rendererUiStore.getState().search; },
   get updateTabCount() { return updateTabCount; },
+  isEnergyEnabled,
 });
 
 const updateTabCount = (
@@ -3387,11 +3436,13 @@ const runSearchQuery = (
   query: string,
   allowEmpty = false,
   preferredTab?: SearchTab,
+  preserveEnergySearch = false,
 ) => {
   if (!searchInput) {
     return;
   }
   exactTrackTandaSearch = null;
+  if (!preserveEnergySearch) activeEnergySearch = null;
   const controller = getSearchController();
   controller.runSearchQuery(query, allowEmpty, {
     setInputValue: (value) => {
@@ -3690,7 +3741,9 @@ const { toggleTandaRow, renderTandaSearchResults, loadTandaSearchResults, render
   get ratingFilter() { return ratingFilter; },
   get searchInput() { return searchInput; },
   get getExpandedStyleFilter() { return getExpandedStyleFilter; },
+  get getSearchParams() { return getSearchParams; },
   get upsertTandaCache() { return upsertTandaCache; },
+  isEnergyEnabled,
 });
 
 const resolveCanonicalArtistName = (rawArtist: string) =>
@@ -6543,6 +6596,7 @@ const getSearchParams = () => {
     minScore: config.minScore,
     bpmRange: config.bpmRange,
     rating: { ...ratingFilter },
+    ...(activeEnergySearch ?? {}),
   };
 };
 
@@ -6854,11 +6908,36 @@ const initDuplicateFocusInteractions = () => {
   });
 };
 
+const applyEnergyFeatureSetting = (enabled: boolean) => {
+  energyFeatureEnabled = enabled;
+  const checkbox = document.querySelector<HTMLInputElement>("#energy-enabled");
+  if (checkbox) checkbox.checked = enabled;
+  const editorPanel = document.querySelector<HTMLElement>("#track-editor-energy");
+  if (editorPanel) editorPanel.hidden = !enabled;
+  if (!enabled) activeEnergySearch = null;
+  renderAllLists();
+  if (playlistStatsModal?.classList.contains("open")) renderPlaylistStats();
+};
+
+const initializeEnergyFeatureSetting = async (api: NonNullable<typeof window.tanda>) => {
+  const checkbox = document.querySelector<HTMLInputElement>("#energy-enabled");
+  const stored = await api.getLibrarySetting(ENERGY_FEATURE_SETTING_KEY);
+  applyEnergyFeatureSetting(stored === true);
+  checkbox?.addEventListener("change", async () => {
+    applyEnergyFeatureSetting(checkbox.checked);
+    await api.setLibrarySetting(ENERGY_FEATURE_SETTING_KEY, checkbox.checked);
+    bpmController?.refreshLanguage();
+    await refreshSearch();
+  });
+};
+
 const initializeBpm = (api: NonNullable<typeof window.tanda>) => {
+  void initializeEnergyFeatureSetting(api);
   bpmController = createBpmController({
     api, t, confirm: showConfirmModal,
     permitted: () => rendererUiStore.getState().appMode !== "live" && !isMainPlaybackActive(),
     error: setStatus,
+    energyEnabled: isEnergyEnabled,
     styleBaselineChanged: (style) => {
       trackEditorDraft.syncStyleBaseline(style);
     },
@@ -6913,9 +6992,43 @@ const { init } = createRendererStartup({
     searchByStyle: (style, query) => {
       selectedStyles = resolveTrackSearchStyles({ trackStyle: style, availableStyles });
       void loadStyles();
-      runSearchQuery(query, true, "search-tracks");
+      runSearchQuery(query, true, "search-tracks", true);
     },
     runSearchQuery,
+    clearSearch: () => {
+      exactTrackTandaSearch = null;
+      activeEnergySearch = null;
+      selectedStyles = [];
+      ratingFilter = { mode: "any", stars: 1 };
+      if (searchTandaSizeInput) searchTandaSizeInput.value = "";
+      if (trackEditorDraft.track) resetTrackEditorEnergySliders(trackEditorDraft.track);
+      renderRatingFilter();
+      void loadStyles();
+      runSearchQuery("", true, "search-tracks");
+    },
+    clearSearchWithoutRefresh: () => {
+      exactTrackTandaSearch = null;
+      activeEnergySearch = null;
+      selectedStyles = [];
+      ratingFilter = { mode: "any", stars: 1 };
+      if (searchInput) searchInput.value = "";
+      if (searchTandaSizeInput) searchTandaSizeInput.value = "";
+      renderRatingFilter();
+      void loadStyles();
+    },
+    searchByEnergy: ({ kinetic, expressive }) => {
+      const kineticBand = buildEnergyColourNeighbourhood(kinetic);
+      const expressiveBand = buildEnergyColourNeighbourhood(expressive);
+      activeEnergySearch = {
+        kineticEnergyMin: kineticBand.energyMin,
+        kineticEnergyMax: kineticBand.energyMax,
+        expressiveEnergyMin: expressiveBand.energyMin,
+        expressiveEnergyMax: expressiveBand.energyMax,
+        kineticEnergyTarget: kinetic,
+        expressiveEnergyTarget: expressive,
+      };
+      runSearchQuery(searchInput?.value ?? "", true, "search-tracks", true);
+    },
     showDeleteTrackModal,
     closeEditor: () => {
       setTrackEditorOpen(false);
@@ -7432,6 +7545,7 @@ const statisticsController = createStatisticsController({
   playlistStatsOrchestraEl,
   playlistStatsYearEl,
   playlistStatsTempoEl,
+  isEnergyEnabled,
 });
 const {
   renderPlaylistStats,
@@ -7540,6 +7654,7 @@ const { pickAutofillTandaForSlot, pickGeneratedTandaForSlot } = createTandaCandi
   cacheTrack: (track) => trackCache.set(track.id, track),
   getAvailableStyles: () => availableStyles,
   ensureTandaDraft,
+  isEnergyEnabled,
 });
 
 init().catch((error) => {

@@ -90,6 +90,40 @@ export const scoreTandaTrackCohesion = (
   return score;
 };
 
+type EnergyTraits = {
+  energy_score?: number | null;
+  kinetic_energy_score?: number | null;
+  expressive_energy_score?: number | null;
+};
+
+const energyVector = (track: EnergyTraits) => {
+  const kinetic = track.kinetic_energy_score ?? track.energy_score;
+  const expressive = track.expressive_energy_score;
+  return typeof kinetic === "number" && Number.isFinite(kinetic)
+    && typeof expressive === "number" && Number.isFinite(expressive)
+    ? { kinetic, expressive }
+    : null;
+};
+
+export const scoreTrackEnergyDistance = (seed: EnergyTraits, candidate: EnergyTraits) => {
+  const left = energyVector(seed);
+  const right = energyVector(candidate);
+  if (!left || !right) return 0;
+  return Math.hypot(left.kinetic - right.kinetic, left.expressive - right.expressive) / 10;
+};
+
+export const scoreTandaEnergySpread = (tracks: EnergyTraits[]) => {
+  const vectors = tracks.map(energyVector).filter((value): value is NonNullable<typeof value> => Boolean(value));
+  if (vectors.length < 2) return 0;
+  const center = {
+    kinetic: vectors.reduce((sum, value) => sum + value.kinetic, 0) / vectors.length,
+    expressive: vectors.reduce((sum, value) => sum + value.expressive, 0) / vectors.length,
+  };
+  return vectors.reduce((sum, value) =>
+    sum + Math.hypot(value.kinetic - center.kinetic, value.expressive - center.expressive), 0
+  ) / vectors.length / 10;
+};
+
 export const orderTandaTracksByBpm = <T>(
   tracks: T[],
   getBpm: (track: T) => number | null | undefined,

@@ -13,6 +13,11 @@ export type EngineResult = {
   label: "tango" | "vals" | "milonga" | "review";
   reason: string;
   reportedBpm: number | null;
+  diagnostics?: {
+    observable?: boolean;
+    acousticOK?: boolean;
+    power?: number[];
+  };
 };
 
 export function parseEngineResult(stdout: string): EngineResult {
@@ -48,11 +53,12 @@ export async function validateEngine(executable: string, ffmpeg: string) {
 }
 
 export function runEngine(executable: string, filename: string, ffmpeg: string, signal: AbortSignal,
-  timeoutMs = 300000): Promise<EngineResult> {
+  timeoutMs = 300000, includeDiagnostics = false): Promise<EngineResult> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new Error("Analysis cancelled")); return; }
     const windows = process.platform === "win32";
-    const child = spawn(executable, [filename, "--policy", "cap-5", "--ffmpeg", ffmpeg], {
+    const child = spawn(executable, [filename, "--policy", "cap-5", "--ffmpeg", ffmpeg,
+      ...(includeDiagnostics ? ["--diagnostics"] : [])], {
       detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
     });
     let failure: Error | undefined;

@@ -281,6 +281,14 @@ export const parseScopedSearchQuery = (query: string): ScopedSearchQuery => {
   const label = normalizeSearchText(match[1] ?? "");
   const scopedValue = (match[2] ?? "").trim();
   if (label === "artist") {
+    if (scopedValue.startsWith('"')) {
+      try {
+        const artist: string = JSON.parse(scopedValue);
+        return { scope: "artist", query: artist.trim() };
+      } catch {
+        return { scope: "artist", query: "" };
+      }
+    }
     return { scope: "artist", query: scopedValue };
   }
   if (label === "album") {
@@ -778,7 +786,8 @@ type ScoreBreakdown = {
 
 export type SearchTrackRow = Pick<TrackRow,
   "id" | "title" | "artist" | "artist_summary" | "singer" | "album"
-  | "year" | "genre" | "bpm" | "notes" | "instrumental"> & {
+  | "year" | "genre" | "bpm" | "notes" | "instrumental" | "energy_score"
+  | "kinetic_energy_score" | "expressive_energy_score"> & {
   album_artist?: string | null;
 };
 

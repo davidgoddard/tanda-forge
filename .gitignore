@@ -9,6 +9,7 @@ tmp/
 design/legacy/
 exports/
 test-results/
+research/perceived-energy/runtime/
 
 *.log
 npm-debug.log*

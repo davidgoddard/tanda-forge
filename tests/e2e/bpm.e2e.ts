@@ -87,8 +87,7 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
       expect(colors.hint).not.toBe(colors.field);
     }
     expect(darkColors).not.toEqual(lightColors);
-    await expect(page.locator("#track-editor-bpm-details")).toContainText("Using: 66");
-    await expect(page.locator("#track-editor-bpm-details")).not.toContainText("User:");
+    await expect(page.locator("#track-editor-derived-section")).toBeHidden();
     await page.locator("#track-editor-notes").fill("Metadata-only edit");
     await page.locator("#track-editor-save").click();
     await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({bpm:66,bpm_override:null});
@@ -103,21 +102,15 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
     }
     const styleWidth=await page.locator("#track-editor-genre").evaluate(el=>el.getBoundingClientRect().width/el.parentElement!.getBoundingClientRect().width);
     expect(styleWidth).toBeGreaterThan(.8);
-    await expect(page.locator("#track-editor-bpm-details")).toContainText("Imported: 66");
     await page.locator("#track-editor-tap").click();await page.waitForTimeout(500);await page.locator("#track-editor-tap").click();
     await expect(page.locator("#track-editor-bpm")).not.toHaveValue("");
-    await page.locator("#track-editor-bpm").fill("66");
-    await page.locator("#track-editor-derived-bpm").fill("72.7");await page.locator("#track-editor-derived-bpm").blur();
-    await expect(page.locator("#track-editor-derived-bpm")).toHaveValue("73");
+    await page.locator("#track-editor-bpm").fill("73");
     await page.locator("#track-editor-genre").selectOption("Milonga");
     await expect(page.locator("#track-editor-style-details")).toContainText("User: Milonga");
     await expect(page.locator("#track-editor-style-details")).not.toContainText("Imported:");
-    await expect(page.locator("#track-editor-bpm-details")).toContainText("User: 73");
-    await expect(page.locator("#track-editor-bpm-details")).not.toContainText("Imported:");
     await page.screenshot({path:testInfo.outputPath("analysis-editor.png")});
     await page.locator("#track-editor-save").click();
-    await page.locator(".confirm-modal:not(.hidden) .confirm-ok").click();
-    await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:66,bpm_override:73,bpm:73});
+    await expect.poll(()=>page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:73,bpm_override:73,bpm:73});
     expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({user_style:"Milonga",genre:"Milonga"});
     await page.evaluate(async()=>{
       await window.tanda!.configureBpm({...await window.tanda!.getBpmStatus(),enabled:false});
@@ -132,7 +125,7 @@ test("analysis panels, editor provenance, three policies and restart preserve ma
       await window.tanda!.configureStyle({...await window.tanda!.getStyleStatus(),preference:"default-only",enabled:false});
     });
     const root=launched.tempRoot;await launched.close({cleanup:false});launched=await relaunchSeededApp(root);page=launched.page;
-    expect(await page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:66,bpm_override:73,bpm:73});
+    expect(await page.evaluate(()=>window.tanda!.getTrackBpm("t1"))).toMatchObject({user_bpm:73,bpm_override:73,bpm:73});
     expect(await page.evaluate(()=>window.tanda!.getTrackStyle("t1"))).toMatchObject({user_style:"Milonga",genre:"Milonga"});
   } finally {await launched.close();}
 });
@@ -314,7 +307,18 @@ test("System and Playlist group related controls and use matching dropdown styli
     const styleBox=await page.locator("#style-settings").boundingBox();
     expect(Math.abs(bpmBox!.y-styleBox!.y)).toBeLessThan(2);
     expect(styleBox!.x).toBeGreaterThan(bpmBox!.x+bpmBox!.width);
-    expect(await bpm.evaluate(panel=>panel.nextElementSibling?.querySelector("h4")?.textContent)).toBe("Style");
+    expect(await bpm.evaluate(panel=>panel.nextElementSibling?.querySelector("h4")?.textContent)).toBe("Tango Audio Engine");
+    await expect(page.locator(".analysis-feature-panel h5")).toHaveCount(2);
+    expect(await page.locator(".analysis-feature-panel h5").evaluateAll(headings =>
+      headings.every(heading => getComputedStyle(heading).textTransform === "uppercase")
+    )).toBe(true);
+    const analysisCheckboxStyles=await page.locator("#style-enabled, #energy-enabled").evaluateAll(checkboxes =>
+      checkboxes.map(checkbox => {
+        const style=getComputedStyle(checkbox);
+        return {width:style.width,height:style.height,accentColor:style.accentColor};
+      })
+    );
+    expect(analysisCheckboxStyles[1]).toEqual(analysisCheckboxStyles[0]);
     await expect(page.locator('.settings-tab[data-tab="system"] #tanda-size-input')).toHaveCount(0);
     expect(await page.locator("#clear-play-counts").evaluate(button=>button.closest("section")?.querySelector("h4")?.textContent)).toBe("Collections");
     const selectStyles=await page.evaluate(()=>["language-select","bpm-preference"].map(id=>{
@@ -337,6 +341,27 @@ test("System and Playlist group related controls and use matching dropdown styli
     await page.locator('button[data-tab="playlist"]').click();
     await expect(size).toHaveValue("4");
   } finally {await launched.close();}
+});
+
+test("Icelandic refreshes static and dynamically rendered editing diagnostics",async()=>{
+  const launched=await launchSeededApp("full");
+  const {page}=launched;
+  try {
+    await page.locator("#open-settings").click();
+    await page.locator('button[data-tab="system"]').click();
+    await page.locator("#language-select").selectOption("is");
+    await expect(page.locator("#playlist-filter")).toHaveAttribute("placeholder","Sía spilunarlista");
+    await expect(page.locator("#track-editor h2")).toHaveText("Breyta lagi");
+    await expect(page.locator('label[for="track-editor-artist"]')).toHaveText("Flytjandi");
+    await expect(page.locator("#track-editor-save")).toHaveText("Vista");
+    await page.locator('button[data-tab="diagnostics"]').click();
+    await expect(page.locator("#diagnostics-ffmpeg-tools-result"))
+      .toHaveText("Engin sérsniðin FFmpeg verkfærimappa stillt.");
+    await expect(page.locator("#diagnostics-track-length-issues")).not.toContainText("Under 1 minute");
+    await expect(page.locator("#diagnostics-track-length-issues")).not.toContainText("Excessive trim");
+  } finally {
+    await launched.close();
+  }
 });
 
 test("Library setup separates roots, style definitions and optional legacy mapping",async({},testInfo)=>{

@@ -156,6 +156,27 @@ user guide.
 
 ---
 
+### 🌈 Optional track energy
+
+See the musical shape of a playlist at a glance or search for a track with more dynamic energy - A Pugliese perhaps. When enabled, Tanda Forge uses the optional
+Tango Audio Engine to derive two complementary dimensions: **kinetic energy**, which reflects the
+music’s invitation to keep moving, and **expressive intensity**, which reflects contrast and change.
+
+Two colour bars appear consistently on tracks and tandas in Search, Clipboard and Playlist. The
+playlist statistics timeline shows the same colours across the whole event. Energy-aware search
+helps find nearby alternatives, while tanda completion and playlist auto-fill can prefer tracks
+with a coherent energy profile.
+
+The feature is experimental, default-off and completely optional. If disabled, energy is hidden
+and plays no part in searching or playlist construction. Read [Understanding track
+energy](docs/track-energy-guide.md) for the colour scale, dancer-oriented explanation and examples.
+
+![Track energy across Search, Clipboard and Playlist](images/user-guide/track-energy-three-columns.png)
+
+![Track energy in playlist statistics](images/user-guide/track-energy-playlist-statistics.png)
+
+---
+
 ### 🎶 Smart Cortina Control
 
 Handle cortinas without breaking flow.  Cortinas are optional.

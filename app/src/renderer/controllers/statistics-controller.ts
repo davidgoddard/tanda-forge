@@ -1,4 +1,4 @@
-import { createStatisticsCharts, type StyleTimelineEntry, type VocalTimelineEntry } from "../modules/statistics-charts.js";
+import { createStatisticsCharts, type EnergyTimelineEntry, type StyleTimelineEntry, type VocalTimelineEntry } from "../modules/statistics-charts.js";
 import { normalizeStyleName } from "../../shared/tanda-utils.js";
 import { aggregateOrchestraDurations, buildAdaptiveNumericDistribution, buildAdaptiveStyleNumericDistribution, classifyTandaVocalMix, findTandaPurityIssues } from "../../shared/playlist-diversity.js";
 import { toDisplayStyleLabel } from "../../shared/now-playing.js";
@@ -50,6 +50,7 @@ export interface StatisticsControllerOptions {
   playlistStatsOrchestraEl: HTMLDivElement | null;
   playlistStatsYearEl: HTMLDivElement | null;
   playlistStatsTempoEl: HTMLDivElement | null;
+  isEnergyEnabled?: () => boolean;
 }
 
 export const createStatisticsController = (options: StatisticsControllerOptions) => {
@@ -531,6 +532,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
     const schedule = options.getTempoSchedule();
     const vocalTimeline: VocalTimelineEntry[] = [];
     const styleTimeline: StyleTimelineEntry[] = [];
+    const energyTimeline: EnergyTimelineEntry[] = [];
     const purityTandaIds = new Map<TandaPurityIssue, Set<string>>([
       ["mixedVocal", new Set()],
       ["multipleArtists", new Set()],
@@ -577,6 +579,15 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
           t("nowPlayingUnknown");
         const style =
           normalizeStyleName(track.genre ?? "") || tandaStyleFallback || "unknown";
+        if (options.isEnergyEnabled?.() === true) energyTimeline.push({
+          playlistIndex,
+          trackId: track.id,
+          title: track.title || orchestra,
+          startSeconds: trackStart,
+          endSeconds: trackStart + duration,
+          kineticScore: track.kinetic_energy_score ?? track.energy_score ?? null,
+          expressiveScore: track.expressive_energy_score ?? null,
+        });
         orchestraEntries.push({
           artist: orchestra,
           seconds,
@@ -671,7 +682,7 @@ export const createStatisticsController = (options: StatisticsControllerOptions)
         renderPlaylist();
         focusPlaylistIndex(point.playlistIndex, point.trackId);
       },
-      { ...schedule, vocalTimeline, styleTimeline },
+      { ...schedule, vocalTimeline, styleTimeline, energyTimeline },
     );
     renderOrchestraChart(playlistStatsOrchestraEl, orchestraRows, Number.POSITIVE_INFINITY, (orchestra) => {
       setPlaylistFilterTextState(orchestra);

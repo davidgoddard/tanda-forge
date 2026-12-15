@@ -106,6 +106,8 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
   | "saveClipboardCollections"
   | "renderClipboardCollections"
   | "renderDiagnosticsPaths"
+  | "renderFfmpegToolsDir"
+  | "renderDiagnosticsDataReadiness"
   | "ensureDefaultStyles"
   | "loadStyles"
   | "renderAllLists"
@@ -341,6 +343,8 @@ export const composeStartupSettings = (deps: Pick<RendererStartupDependencies,
         deps.renderClipboardCollections();
         deps.orchestraRegistry.render();
         await deps.renderDiagnosticsPaths();
+        await deps.renderFfmpegToolsDir();
+        await deps.renderDiagnosticsDataReadiness();
         await deps.ensureDefaultStyles("language");
         await deps.loadStyles();
         deps.renderAllLists();

@@ -6,6 +6,7 @@ import {
   scoreTrackAgainstQuery,
 } from "../app/src/main/library/fuzzy-search";
 import type { TrackRow } from "../app/src/shared/types";
+import { buildEnergySearchWhere } from "../app/src/main/library/search";
 
 const buildTrack = (overrides: Partial<TrackRow>): TrackRow => ({
   id: "1",
@@ -34,6 +35,19 @@ const buildTrack = (overrides: Partial<TrackRow>): TrackRow => ({
 });
 
 describe("fuzzy search helpers", () => {
+  it("builds bounded kinetic and expressive score predicates", () => {
+    expect(buildEnergySearchWhere({ energyDimension: "kinetic", energyMin: 45, energyMax: 55 }))
+      .toEqual({
+        sql: " and (select kinetic_score from energy_scores where track_id=t.id) >= ? and (select kinetic_score from energy_scores where track_id=t.id) <= ?",
+        values: [45, 55],
+      });
+    expect(buildEnergySearchWhere({ energyDimension: "expressive", energyMin: 120 }))
+      .toEqual({
+        sql: " and (select expressive_score from energy_scores where track_id=t.id) >= ?",
+        values: [100],
+      });
+  });
+
   it("normalizes text to ASCII lowercase tokens", () => {
     expect(normalizeSearchQuery("Ángel D'Árienzo"))
       .toBe("angel d arienzo");
@@ -1113,6 +1127,13 @@ describe("fuzzy search helpers", () => {
     const parsed = parseScopedSearchQuery("artist: D'Aríenzo");
     expect(parsed.scope).toBe("artist");
     expect(normalizeSearchQuery("artist: D'Aríenzo")).toBe("d arienzo");
+  });
+
+  it("removes editor-added quotes from artist-scoped queries", () => {
+    expect(parseScopedSearchQuery('artist: "Alberto Gomez"')).toEqual({
+      scope: "artist",
+      query: "Alberto Gomez",
+    });
   });
 
   it("limits artist-scoped search to artist field (not title)", () => {
