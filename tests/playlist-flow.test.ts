@@ -30,8 +30,8 @@ describe("click-start transitions", () => {
     expect(resolveClickStartTransitionFadeMs("prep")).toBe(750);
   });
 
-  it("retains the two-second edit-mode transition", () => {
-    expect(resolveClickStartTransitionFadeMs("edit")).toBe(2_000);
+  it("uses the same short transition in edit mode", () => {
+    expect(resolveClickStartTransitionFadeMs("edit")).toBe(750);
   });
 
   it("leaves live-mode transitions unchanged", () => {
