@@ -5110,7 +5110,14 @@ body:has(.audio-similarity-page.open) #track-editor.open { z-index: 140; }
   border: 1px solid var(--border);
   border-radius: 10px;
 }
-.analysis-feature-panel h5,
+.analysis-feature-panel h5 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .analysis-feature-panel p { margin: 0; }
 
 .analysis-feature-panel label {
