@@ -364,7 +364,7 @@
           </div>
         </div>
         <div class="column">
-          <div class="panel playlist-workspace-panel">
+          <div class="panel">
             <div class="panel-header playlist-header">
               <h2 data-i18n="playlistTitle">Playlist</h2>
               <button
@@ -448,12 +448,14 @@
                     data-i18n="playlistDuplicateFocusClear"
                   >Show all</button>
                 </div>
-                <div
-                  id="playlist-list"
-                  class="list-rows active"
-                  data-state="visible"
-                  data-rendered-rows="0"
-                ></div>
+                <div class="playlist-scroll-viewport">
+                  <div
+                    id="playlist-list"
+                    class="list-rows active"
+                    data-state="visible"
+                    data-rendered-rows="0"
+                  ></div>
+                </div>
               <div
                 id="playlist-tanda-editor"
                 class="tanda-list playlist-tanda-editor hidden"
