@@ -6219,7 +6219,7 @@ test.describe("Electron app end-to-end workflows", () => {
       expect(indicatorBox).toBeTruthy();
       expect(styleBadgeBox).toBeTruthy();
       expect(energyBox).toBeTruthy();
-      expect(indicatorBox!.x - playlistBox!.x).toBeGreaterThanOrEqual(4);
+      expect(indicatorBox!.x - playlistBox!.x).toBeGreaterThanOrEqual(0.9);
       expect(indicatorBox!.x + indicatorBox!.width).toBeLessThan(styleBadgeBox!.x);
       expect(energyBox!.x + energyBox!.width)
         .toBeLessThanOrEqual(rowBox!.x + rowBox!.width);

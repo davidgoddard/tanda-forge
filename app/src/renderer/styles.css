@@ -1074,8 +1074,8 @@ body.theme-dark-classic .collection-tabs button.active {
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
-  /* Reserve the indicator overhang plus a visible inset inside the clipped scroller. */
-  padding-left: 20px;
+  /* Reserve the indicator overhang plus a minimal inset inside the clipped scroller. */
+  padding-left: 15px;
   box-sizing: border-box;
   scrollbar-gutter: auto;
   grid-template-columns: minmax(0, 1fr);
@@ -1728,7 +1728,7 @@ body.theme-dark-classic .collection-tabs button.active {
 }
 
 .list-row.tanda-row:is(.mismatch, .playlist-auto-generated, .playlist-unsaved) .tanda-style-badge {
-  transform: translateX(8px);
+  transform: translateX(5px);
 }
 
 .playlist-auto-generated-indicator {
