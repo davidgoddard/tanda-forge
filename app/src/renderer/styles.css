@@ -2071,6 +2071,7 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
 }
 
 .tanda-track-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 0.6rem;
@@ -2078,6 +2079,10 @@ body:is(.theme-dark, .theme-dark-alt, .theme-dark-red, .theme-dark-green, .theme
   padding: 0.35rem 0.4rem;
   border-radius: 10px;
   background: var(--accent-soft);
+}
+
+.tanda-track-row:has(> .playlist-energy-bar) {
+  padding-right: 24px;
 }
 
 .tanda-track-row.placeholder {

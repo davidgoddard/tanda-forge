@@ -26,8 +26,11 @@ import {
 } from "../app/src/shared/playlist-flow.js";
 
 describe("click-start transitions", () => {
-  it("fades the outgoing track for two seconds outside live mode", () => {
-    expect(resolveClickStartTransitionFadeMs("prep")).toBe(2_000);
+  it("uses a short outgoing fade for rapid prep-mode auditioning", () => {
+    expect(resolveClickStartTransitionFadeMs("prep")).toBe(750);
+  });
+
+  it("retains the two-second edit-mode transition", () => {
     expect(resolveClickStartTransitionFadeMs("edit")).toBe(2_000);
   });
 

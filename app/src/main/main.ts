@@ -1893,9 +1893,28 @@ const registerIpc = () => {
       const energy = buildEnergySearchWhere(params);
       if (!query) {
         const { whereSql, values } = buildStyleWhere(styles, params.rating);
-        const sortSql = getSortSql(normalizeSortColumn(sortBy));
+        const hasCombinedEnergyTarget = typeof params.kineticEnergyTarget === "number"
+          && Number.isFinite(params.kineticEnergyTarget)
+          && typeof params.expressiveEnergyTarget === "number"
+          && Number.isFinite(params.expressiveEnergyTarget);
+        const sortSql = hasCombinedEnergyTarget
+          ? `(
+              ((select kinetic_score from energy_scores where track_id=t.id) - ?)
+              * ((select kinetic_score from energy_scores where track_id=t.id) - ?)
+              + ((select expressive_score from energy_scores where track_id=t.id) - ?)
+              * ((select expressive_score from energy_scores where track_id=t.id) - ?)
+            )`
+          : getSortSql(normalizeSortColumn(sortBy));
+        const effectiveSortDir = hasCombinedEnergyTarget ? "asc" : sortDir;
         const extraSort =
-          sortBy === "artist" ? `, t.artist ${sortDir}` : "";
+          !hasCombinedEnergyTarget && sortBy === "artist" ? `, t.artist ${sortDir}` : "";
+        const tieBreak = hasCombinedEnergyTarget
+          ? ", t.title asc, t.id asc"
+          : `, t.id ${sortDir}`;
+        const targetValues = hasCombinedEnergyTarget
+          ? [params.kineticEnergyTarget, params.kineticEnergyTarget,
+            params.expressiveEnergyTarget, params.expressiveEnergyTarget]
+          : [];
         const rows = db
           .prepare(
             `select t.id, t.full_path, t.relative_path, t.title, t.artist, t.artist_summary, t.singer, t.album,
@@ -1907,10 +1926,10 @@ const registerIpc = () => {
              from tracks t
              join library_roots r on r.id = t.root_id
              ${whereSql}${energy.sql}
-             order by ${sortSql} ${sortDir}${extraSort}, t.id ${sortDir}
+             order by ${sortSql} ${effectiveSortDir}${extraSort}${tieBreak}
              limit ? offset ?`,
           )
-          .all(...values, ...energy.values, limit, offset);
+          .all(...values, ...energy.values, ...targetValues, limit, offset);
         return normalizeTrackRows(rows);
       }
       const result = fuzzySearchTracks(

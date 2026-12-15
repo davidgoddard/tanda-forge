@@ -7,6 +7,7 @@ import { selectTandaVariantStyle,toggleTandaBaseStyle } from "../../shared/tanda
 import { formatStylePillLabel,splitStyleLabel,type StyleFamily } from "../../shared/style-families.js";
 import { isTandaEmpty } from "../modules/tanda-draft-ownership.js";
 import { buildTandaTrackLabel } from "../modules/tanda-track-view.js";
+import { createTrackEnergyBar } from "../modules/playlist-energy-bar.js";
 import { type RightPanelTab } from "../state/renderer-ui-store.js";
 
 type TrackRow = import("../../shared/types.js").TrackRow;
@@ -46,6 +47,7 @@ interface TandaDesignerViewDependencies {
   readonly openTandaStyleVariantMenu: (x: number, y: number, baseStyle: string, family: StyleFamily, onSelectVariant: (styleValue: string) => void) => void;
   readonly STYLE_VARIANT_LONG_PRESS_MS: number;
   readonly trackCache: Map<string, TrackRow>;
+  readonly isEnergyEnabled: () => boolean;
   readonly getEffectiveTrackDurationMs: (track: TrackRow | null) => number;
   readonly getInstrumentalLabel: (status: string) => string;
   readonly formatTime: (seconds: number) => string;
@@ -458,6 +460,10 @@ export const createTandaDesignerView = (deps: TandaDesignerViewDependencies) => 
           (index + 1 < tanda.trackSlots.length && isSlotLocked(index + 1));
         actions.append(upButton, downButton);
         row.append(label, document.createElement("span"), actions);
+        const track = trackId ? deps.trackCache.get(trackId) : null;
+        if (track && deps.isEnergyEnabled()) {
+          row.append(createTrackEnergyBar(track, deps.t));
+        }
         trackList.appendChild(row);
       });
 

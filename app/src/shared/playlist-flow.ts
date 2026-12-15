@@ -79,7 +79,7 @@ export const shouldStartPlaylistFromClick = (
 
 export const resolveClickStartTransitionFadeMs = (
   appMode: "prep" | "live" | "edit",
-) => appMode === "live" ? undefined : 2_000;
+) => appMode === "prep" ? 750 : appMode === "edit" ? 2_000 : undefined;
 
 export const shouldSkipClickStartGap = (
   appMode: "prep" | "live" | "edit",

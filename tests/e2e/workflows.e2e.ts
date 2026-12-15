@@ -6449,6 +6449,8 @@ test.describe("Electron app end-to-end workflows", () => {
       await runSearch(page, "Alberto Gomez Tango Uno");
       const searchTanda = searchTandaRow(page, "Tango Trio");
       await expect(searchTanda.locator(".playlist-energy-bar")).toHaveCount(0);
+      await clickRowAction(searchTanda, "tanda-edit");
+      await expect(page.locator("#tanda-list .tanda-card.selected .playlist-energy-bar")).toHaveCount(0);
       await clickRowAction(searchTanda, "add-clip-tanda");
 
       await selectClipboardCollection(page, "general");
@@ -6506,6 +6508,16 @@ test.describe("Electron app end-to-end workflows", () => {
       const searchTanda = searchTandaRow(page, "Tango Trio");
       await expect(searchTanda).toBeVisible();
       await expectNonGreyEnergy(searchTanda, 6);
+      await clickRowAction(searchTanda, "tanda-edit");
+      const designerEnergyBars = page.locator(
+        "#tanda-list .tanda-card.selected .tanda-track-row[data-track-id] > .playlist-energy-bar",
+      );
+      await expect(designerEnergyBars).toHaveCount(3);
+      expect(await designerEnergyBars.evaluateAll((bars) => bars.every((bar) =>
+        Array.from(bar.querySelectorAll<HTMLElement>(".playlist-energy-segment")).every((segment) =>
+          getComputedStyle(segment).backgroundColor !== "rgb(119, 119, 119)"
+        ),
+      ))).toBe(true);
       await clickRowAction(searchTanda, "add-clip-tanda");
 
       await selectClipboardCollection(page, "general");
@@ -6582,9 +6594,12 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(page.locator("#search-input")).toHaveValue(/bpm:70/);
       await expect(page.locator("#search-input")).not.toHaveValue(/bpm:64/);
       await expect(page.locator("#track-editor")).toHaveClass(/open/);
+      const resultsBeforeFirstReset = await page.locator("#search-tracks .track-primary-label").allTextContents();
       await page.locator("#track-editor-reset").click();
       await expect(page.locator("#search-input")).toHaveValue("");
       await expect(page.locator("#track-editor-bpm")).toHaveValue("64");
+      expect(await page.locator("#search-tracks .track-primary-label").allTextContents())
+        .toEqual(resultsBeforeFirstReset);
       const kineticSlider = energyPanel.locator("#track-editor-energy-kinetic");
       await kineticSlider.fill("55");
       expect(await kineticSlider.evaluate((slider) =>
@@ -6612,11 +6627,26 @@ test.describe("Electron app end-to-end workflows", () => {
         expressiveEnergyTarget: 88,
       })).map((track) => `${track.title}:${track.kinetic_energy_score}`));
       expect(directOrder[0]).toBe("Busqueda Artistica:67");
+      const energyOnlyOrder = await page.evaluate(async () => (await window.tanda!.searchTracks({
+        query: "",
+        styles: [],
+        kineticEnergyMin: 40,
+        kineticEnergyMax: 100,
+        expressiveEnergyMin: 60,
+        expressiveEnergyMax: 100,
+        kineticEnergyTarget: 76,
+        expressiveEnergyTarget: 84,
+        sortBy: "title",
+        sortDir: "asc",
+      })).map((track) => track.id));
+      expect(energyOnlyOrder[0]).toBe("t18");
 
+      const resultsBeforeSecondReset = await page.locator("#search-tracks .track-primary-label").allTextContents();
       await page.locator("#track-editor-reset").click();
       await expect(page.locator("#search-input")).toHaveValue("");
       await expect(kineticSlider).toHaveValue("67");
-      await expect(page.locator("#search-tracks .track-row")).toHaveCount(18);
+      expect(await page.locator("#search-tracks .track-primary-label").allTextContents())
+        .toEqual(resultsBeforeSecondReset);
 
       await kineticSlider.fill("68");
       await page.locator("#track-editor-close").click();

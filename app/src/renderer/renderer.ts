@@ -4743,6 +4743,7 @@ const { renderTandaDesigner } = createTandaDesignerView({
   get openTandaStyleVariantMenu() { return openTandaStyleVariantMenu; },
   get STYLE_VARIANT_LONG_PRESS_MS() { return STYLE_VARIANT_LONG_PRESS_MS; },
   get trackCache() { return trackCache; },
+  get isEnergyEnabled() { return isEnergyEnabled; },
   get getEffectiveTrackDurationMs() { return getEffectiveTrackDurationMs; },
   get getInstrumentalLabel() { return getInstrumentalLabel; },
   get formatTime() { return formatTime; },
@@ -6602,6 +6603,17 @@ const getSearchParams = () => {
 
 const updateSearchSortDefaults = () => {
   const query = searchInput?.value?.trim() ?? "";
+  if (activeEnergySearch) {
+    setSearchState({
+      ...rendererUiStore.getState().search,
+      sortBy: "score",
+      sortDir: "desc",
+      sortMode: "auto",
+      lastQuery: query.toLowerCase(),
+    });
+    updateSortButtons();
+    return;
+  }
   setSearchState({
     ...rendererUiStore.getState().search,
     ...applySearchSortDefaults(query, rendererUiStore.getState().search),
@@ -6995,17 +7007,6 @@ const { init } = createRendererStartup({
       runSearchQuery(query, true, "search-tracks", true);
     },
     runSearchQuery,
-    clearSearch: () => {
-      exactTrackTandaSearch = null;
-      activeEnergySearch = null;
-      selectedStyles = [];
-      ratingFilter = { mode: "any", stars: 1 };
-      if (searchTandaSizeInput) searchTandaSizeInput.value = "";
-      if (trackEditorDraft.track) resetTrackEditorEnergySliders(trackEditorDraft.track);
-      renderRatingFilter();
-      void loadStyles();
-      runSearchQuery("", true, "search-tracks");
-    },
     clearSearchWithoutRefresh: () => {
       exactTrackTandaSearch = null;
       activeEnergySearch = null;
@@ -7028,6 +7029,9 @@ const { init } = createRendererStartup({
         expressiveEnergyTarget: expressive,
       };
       runSearchQuery(searchInput?.value ?? "", true, "search-tracks", true);
+    },
+    resetEnergyFields: () => {
+      if (trackEditorDraft.track) resetTrackEditorEnergySliders(trackEditorDraft.track);
     },
     showDeleteTrackModal,
     closeEditor: () => {

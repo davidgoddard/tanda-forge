@@ -21,7 +21,7 @@ interface TrackEditorActions {
     kinetic: number;
     expressive: number;
   }) => void;
-  clearSearch: () => void;
+  resetEnergyFields: () => void;
   clearSearchWithoutRefresh: () => void;
   showDeleteTrackModal: () => Promise<boolean | null>;
   closeEditor: () => void;
@@ -43,7 +43,8 @@ export const initializeTrackEditorActions = (deps: TrackEditorActions) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest("#track-editor-reset")) {
       editorSearchFragments.clear();
-      deps.clearSearch();
+      deps.clearSearchWithoutRefresh();
+      deps.resetEnergyFields();
       deps.trackEditorDraft.syncEnergyBaseline();
       return;
     }
