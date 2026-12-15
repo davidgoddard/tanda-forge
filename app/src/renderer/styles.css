@@ -1064,8 +1064,8 @@ body.theme-dark-classic .collection-tabs button.active {
   gap: 0.6rem;
 }
 
-.playlist-panel-body {
-  overflow: hidden;
+.list-body.playlist-panel-body {
+  overflow: visible;
 }
 
 .playlist-scroll-viewport {
