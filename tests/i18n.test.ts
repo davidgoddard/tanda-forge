@@ -268,4 +268,42 @@ describe("renderer i18n", () => {
     expect(translations.is.displayNextTanda).toContain("Næsta tanda");
     expect(translations.is.displaySinger).toContain("Söngvari");
   });
+
+  it("does not leave Icelandic track editing and playlist filtering in English", () => {
+    const keys = [
+      "trackEditorTitle",
+      "trackEditorTitleLabel",
+      "trackEditorArtistLabel",
+      "trackEditorSingerLabel",
+      "trackEditorVocalLabel",
+      "trackEditorVocalSung",
+      "trackEditorVocalInstrumental",
+      "trackEditorAlbumLabel",
+      "trackEditorYearLabel",
+      "trackEditorGenreLabel",
+      "trackEditorNotesLabel",
+      "trackEditorTapTempo",
+      "trackEditorTapHint",
+      "trackEditorSave",
+      "trackEditorDelete",
+      "trackEditorReset",
+      "trackEditorCancel",
+      "playlistFilterPlaceholder",
+      "playlistFilterNoMatch",
+      "playlistFilterScheduledFor",
+      "unknownTitle",
+      "unknownArtist",
+      "audioDynamicsPathOriginal",
+      "audioDynamicsPathCompressed",
+      "audioDynamicsPathPending",
+      "trackEditorCompressedPathLabel",
+      "statusTrackUpdated",
+      "statusTrackDeleted",
+      "statusTrackDeletedWithFile",
+      "statusTrackDeletedFileFailed",
+      "statusTrackDeleteFailed",
+      "statusTrackUpdateFailed",
+    ] as const;
+    for (const key of keys) expect(translations.is[key], key).not.toBe(translations.en[key]);
+  });
 });

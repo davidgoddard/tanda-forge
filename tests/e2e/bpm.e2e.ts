@@ -343,6 +343,27 @@ test("System and Playlist group related controls and use matching dropdown styli
   } finally {await launched.close();}
 });
 
+test("Icelandic refreshes static and dynamically rendered editing diagnostics",async()=>{
+  const launched=await launchSeededApp("full");
+  const {page}=launched;
+  try {
+    await page.locator("#open-settings").click();
+    await page.locator('button[data-tab="system"]').click();
+    await page.locator("#language-select").selectOption("is");
+    await expect(page.locator("#playlist-filter")).toHaveAttribute("placeholder","Sía spilunarlista");
+    await expect(page.locator("#track-editor h2")).toHaveText("Breyta lagi");
+    await expect(page.locator('label[for="track-editor-artist"]')).toHaveText("Flytjandi");
+    await expect(page.locator("#track-editor-save")).toHaveText("Vista");
+    await page.locator('button[data-tab="diagnostics"]').click();
+    await expect(page.locator("#diagnostics-ffmpeg-tools-result"))
+      .toHaveText("Engin sérsniðin FFmpeg verkfærimappa stillt.");
+    await expect(page.locator("#diagnostics-track-length-issues")).not.toContainText("Under 1 minute");
+    await expect(page.locator("#diagnostics-track-length-issues")).not.toContainText("Excessive trim");
+  } finally {
+    await launched.close();
+  }
+});
+
 test("Library setup separates roots, style definitions and optional legacy mapping",async({},testInfo)=>{
   const launched=await launchSeededApp("full");
   const {page}=launched;
