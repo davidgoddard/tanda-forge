@@ -6694,4 +6694,41 @@ test.describe("Electron app end-to-end workflows", () => {
       await launched.close();
     }
   });
+
+  test("50b - tanda search unions own metadata matches with matching-track membership", async () => {
+    const launched = await launchSeededApp("full");
+    const { page } = launched;
+    try {
+      const result = await page.evaluate(async () => {
+        await window.tanda!.saveTanda({
+          id: "metadata-only-tanda",
+          name: "Busqueda Artistica",
+          styles: ["Milonga"],
+          rating: 5,
+          instrumental: true,
+          total_duration_ms: 0,
+          track_slots: ["t3", "t6", "t7"],
+        });
+        const tracks = await window.tanda!.searchTracks({
+          query: "Busqueda Artistica",
+          styles: [],
+          limit: 500,
+        });
+        const tandas = await window.tanda!.searchTandas({
+          query: "Busqueda Artistica",
+          styles: [],
+          size: null,
+        });
+        return {
+          trackIds: tracks.map((track) => track.id),
+          tandaIds: tandas.map((tanda) => tanda.id),
+        };
+      });
+      expect(result.trackIds).toContain("t5");
+      expect(result.tandaIds).toContain("td1");
+      expect(result.tandaIds).toContain("metadata-only-tanda");
+    } finally {
+      await launched.close();
+    }
+  });
 });

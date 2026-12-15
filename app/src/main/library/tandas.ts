@@ -27,6 +27,7 @@ type TandaSearchParams = TandaEnergyFilters & {
   trackCandidateIds?: string[];
   minScore?: number;
   bpmRange?: number;
+  tandaMetadataOnly?: boolean;
 };
 
 const INSTRUMENTAL_FILTER = /\binstrumental\s*:\s*(true|false)\b/i;
@@ -135,6 +136,7 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
   const where: string[] = [];
   const values: unknown[] = [];
   const hasTrackCandidates = params.trackCandidateIds !== undefined;
+  const tandaMetadataOnly = params.tandaMetadataOnly === true;
 
   if (hasTrackCandidates) {
     if (params.trackCandidateIds!.length === 0) {
@@ -149,7 +151,9 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
     }
   }
 
-  if (!hasTrackCandidates && scoped.scope === "album") {
+  if (tandaMetadataOnly && scoped.scope !== "all") {
+    where.push("0 = 1");
+  } else if (!hasTrackCandidates && scoped.scope === "album") {
     if (query) {
       where.push(`exists (
         select 1 from tanda_tracks tt
@@ -190,7 +194,9 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
       }
     } else if (!indexedTextMatch) {
       const tokenPredicates = queryTokens.map(
-        () => `(lower(coalesce(tandas.name, '')) like ? or exists (
+        () => tandaMetadataOnly
+          ? `lower(coalesce(tandas.name, '')) like ?`
+          : `(lower(coalesce(tandas.name, '')) like ? or exists (
             select 1 from tanda_tracks tt
             join tracks t on t.id = tt.track_id
             where tt.tanda_id = tandas.id
@@ -210,18 +216,24 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
       where.push(tokenPredicates.join(" and "));
       queryTokens.forEach((token) => {
         const like = `%${token.toLowerCase()}%`;
-        values.push(like, like, like, like, like, like, like, like, like, like);
+        values.push(...(tandaMetadataOnly
+          ? [like]
+          : [like, like, like, like, like, like, like, like, like, like]));
       });
     }
   }
 
   if (!hasTrackCandidates && structured.instrumental !== null) {
-    where.push(`exists (
+    if (tandaMetadataOnly) {
+      where.push("coalesce(tandas.instrumental, 0) = ?");
+    } else {
+      where.push(`exists (
       select 1 from tanda_tracks instrumental_tt
       join tracks instrumental_t on instrumental_t.id = instrumental_tt.track_id
       where instrumental_tt.tanda_id = tandas.id
         and coalesce(instrumental_t.instrumental, 0) = ?
-    )`);
+      )`);
+    }
     values.push(structured.instrumental ? 1 : 0);
   }
 
@@ -256,7 +268,7 @@ export const buildTandaSearchWhere = (params: TandaSearchParams) => {
   }
 
   const ratingCondition = buildRatingWhere("coalesce(tandas.rating, 0)", params.rating);
-  if (ratingCondition.sql) {
+  if (!hasTrackCandidates && ratingCondition.sql) {
     where.push(ratingCondition.sql);
     values.push(...ratingCondition.values);
   }
@@ -544,10 +556,10 @@ export const getTrackTandaUsage = (
   });
 };
 
-export const searchTandas = (
+const resolveTandaSearchIds = (
   db: Database.Database,
   params: TandaSearchParams,
-): TandaSearchRow[] => {
+): string[] => {
   const trackCandidateIds = getScoredSearchTracks(db, {
     ...params,
     query: params.query,
@@ -557,16 +569,34 @@ export const searchTandas = (
     bpmRange: params.bpmRange ?? 5,
   }).map((entry) => entry.track.id);
   const structured = parseTandaStructuredQuery(params.query);
-  const allowNameFallback = trackCandidateIds.length === 0
-    && structured.textQuery.length > 0
-    && parseScopedSearchQuery(structured.textQuery).scope === "all"
-    && structured.instrumental === null
-    && !buildEnergySearchWhere(params).sql;
-  const { whereSql, values } = buildTandaSearchWhere({
+  const scoped = parseScopedSearchQuery(structured.textQuery);
+  const searches = [buildTandaSearchWhere({
     ...params,
-    trackCandidateIds: allowNameFallback ? undefined : trackCandidateIds,
-    candidateIds: allowNameFallback ? null : undefined,
+    trackCandidateIds,
+    candidateIds: undefined,
+  })];
+  if (scoped.scope === "all" && !buildEnergySearchWhere(params).sql) {
+    searches.push(buildTandaSearchWhere({
+      ...params,
+      trackCandidateIds: undefined,
+      candidateIds: undefined,
+      tandaMetadataOnly: true,
+    }));
+  }
+  const ids = new Set<string>();
+  searches.forEach(({ whereSql, values }) => {
+    (db.prepare(`select tandas.id from tandas ${whereSql}`).all(...values) as Array<{ id: string }>)
+      .forEach(({ id }) => ids.add(id));
   });
+  return [...ids];
+};
+
+export const searchTandas = (
+  db: Database.Database,
+  params: TandaSearchParams,
+): TandaSearchRow[] => {
+  const ids = resolveTandaSearchIds(db, params);
+  if (ids.length === 0) return [];
   const rows = db
     .prepare(
       `select tandas.id, tandas.name, tandas.rating, tandas.instrumental,
@@ -581,10 +611,10 @@ export const searchTandas = (
                 join tracks t on t.id = tt.track_id
                 where tt.tanda_id = tandas.id) as track_count
        from tandas
-       ${whereSql}
+       where tandas.id in (select value from json_each(?))
        order by tandas.updated_at desc`,
     )
-    .all(...values) as {
+    .all(JSON.stringify(ids)) as {
     id: string;
     name: string;
     rating: number | null;
@@ -610,29 +640,7 @@ export const searchTandaCount = (
   db: Database.Database,
   params: TandaSearchParams,
 ): number => {
-  const trackCandidateIds = getScoredSearchTracks(db, {
-    ...params,
-    query: params.query,
-    styles: params.styles,
-    rating: params.rating,
-    minScore: params.minScore ?? 0.19,
-    bpmRange: params.bpmRange ?? 5,
-  }).map((entry) => entry.track.id);
-  const structured = parseTandaStructuredQuery(params.query);
-  const allowNameFallback = trackCandidateIds.length === 0
-    && structured.textQuery.length > 0
-    && parseScopedSearchQuery(structured.textQuery).scope === "all"
-    && structured.instrumental === null
-    && !buildEnergySearchWhere(params).sql;
-  const { whereSql, values } = buildTandaSearchWhere({
-    ...params,
-    trackCandidateIds: allowNameFallback ? undefined : trackCandidateIds,
-    candidateIds: allowNameFallback ? null : undefined,
-  });
-  const row = db
-    .prepare(`select count(*) as count from tandas ${whereSql}`)
-    .get(...values) as { count: number };
-  return row.count;
+  return resolveTandaSearchIds(db, params).length;
 };
 
 export const saveTanda = (

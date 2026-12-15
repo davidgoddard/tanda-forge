@@ -48,6 +48,38 @@ describe("tanda search helpers", () => {
     expect(result.values).toContain("%trio%");
   });
 
+  it("matches tanda metadata without requiring a constituent track match", () => {
+    const result = buildTandaSearchWhere({
+      query: "Golden Age",
+      styles: ["Tango"],
+      size: null,
+      rating: { mode: "atLeast", stars: 4 },
+      tandaMetadataOnly: true,
+    });
+    expect(result.whereSql).toContain("lower(coalesce(tandas.name, '')) like ?");
+    expect(result.whereSql).not.toContain("join tracks t on t.id = tt.track_id");
+    expect(result.whereSql).toContain("style_name in (?)");
+    expect(result.whereSql).toContain("coalesce(tandas.rating, 0) >= ?");
+    expect(result.values).toContain("%golden%");
+    expect(result.values).toContain("%age%");
+    expect(result.values).toContain("Tango");
+    expect(result.values).toContain(4);
+  });
+
+  it("uses a complete matching-track result without also requiring tanda metadata", () => {
+    const result = buildTandaSearchWhere({
+      query: "Pugliese",
+      styles: ["Tango"],
+      size: null,
+      rating: { mode: "atLeast", stars: 4 },
+      trackCandidateIds: ["matching-track"],
+    });
+    expect(result.whereSql).toContain("matching_tt.track_id in");
+    expect(result.whereSql).not.toContain("tandas.rating");
+    expect(result.whereSql).not.toContain("tanda_styles");
+    expect(result.values).toEqual([JSON.stringify(["matching-track"])]);
+  });
+
   it("applies instrumental searches to constituent tracks and removes the structured token from text search", () => {
     const result = buildTandaSearchWhere({
       query: "instrumental:false",
