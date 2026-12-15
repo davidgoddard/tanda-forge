@@ -5123,7 +5123,7 @@ body:has(.audio-similarity-page.open) #track-editor.open { z-index: 140; }
 .analysis-feature-panel h5 {
   margin: 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--form-text-scale, 1));
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }

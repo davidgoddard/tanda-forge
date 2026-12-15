@@ -158,7 +158,7 @@ user guide.
 
 ### 🌈 Optional track energy
 
-See the musical shape of a playlist at a glance. When enabled, Tanda Forge uses the optional
+See the musical shape of a playlist at a glance or search for a track with more dynamic energy - A Pugliese perhaps. When enabled, Tanda Forge uses the optional
 Tango Audio Engine to derive two complementary dimensions: **kinetic energy**, which reflects the
 music’s invitation to keep moving, and **expressive intensity**, which reflects contrast and change.
 
