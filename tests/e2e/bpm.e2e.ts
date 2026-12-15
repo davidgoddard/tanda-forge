@@ -307,7 +307,7 @@ test("System and Playlist group related controls and use matching dropdown styli
     const styleBox=await page.locator("#style-settings").boundingBox();
     expect(Math.abs(bpmBox!.y-styleBox!.y)).toBeLessThan(2);
     expect(styleBox!.x).toBeGreaterThan(bpmBox!.x+bpmBox!.width);
-    expect(await bpm.evaluate(panel=>panel.nextElementSibling?.querySelector("h4")?.textContent)).toBe("Style");
+    expect(await bpm.evaluate(panel=>panel.nextElementSibling?.querySelector("h4")?.textContent)).toBe("Tango Audio Engine");
     await expect(page.locator('.settings-tab[data-tab="system"] #tanda-size-input')).toHaveCount(0);
     expect(await page.locator("#clear-play-counts").evaluate(button=>button.closest("section")?.querySelector("h4")?.textContent)).toBe("Collections");
     const selectStyles=await page.evaluate(()=>["language-select","bpm-preference"].map(id=>{

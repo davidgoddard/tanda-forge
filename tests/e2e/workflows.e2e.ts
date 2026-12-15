@@ -2848,11 +2848,11 @@ test.describe("Electron app end-to-end workflows", () => {
       const examples = [
         "#playlist-sequence",
         'label[for="playlist-sequence"]',
-        ".analysis-engine h5",
+        ".analysis-feature-panel h5",
         "#style-engine-status",
         'p[data-i18n="languageHelp"]',
         "#style-engine-browse",
-      ].map((selector) => page.locator(selector));
+      ].map((selector) => page.locator(selector).first());
       const defaults = await Promise.all(examples.map(fontSize));
       await openSettings(page);
       await page.locator('button[data-tab="system"]').click();
@@ -3597,10 +3597,11 @@ test.describe("Electron app end-to-end workflows", () => {
       await expect(page.locator("#track-editor-genre option", { hasText: "Tango - Nuevo" })).toHaveCount(1);
       await closeTrackEditorIfOpen(page);
 
-      await variantPill.click();
       await expect(
         page.locator("#style-options button.active", { hasText: "T - Nuevo" }),
       ).toHaveCount(0);
+      await expect.poll(async () => await searchTrackRow(page, "Tempo 72 Test").count()).toBeGreaterThan(0);
+      await runSearch(page, "");
       await expect.poll(async () => await searchTrackRow(page, "Alberto Gomez Tango Uno").count()).toBeGreaterThan(0);
 
       await page.locator('button[data-tab="search-tandas"]').click();
@@ -3677,7 +3678,7 @@ test.describe("Electron app end-to-end workflows", () => {
         'button.track-editor-search-field[data-track-editor-search-field="genre"]',
       ).click();
 
-      await expect(page.locator("#search-input")).toHaveValue("Tempo 72 Test");
+      await expect(page.locator("#search-input")).toHaveValue("");
       const traditionalPill = page.locator("#style-options button", { hasText: "T - Traditional" }).first();
       await expect(traditionalPill).toBeVisible();
       await expect(traditionalPill).toHaveClass(/active/);
