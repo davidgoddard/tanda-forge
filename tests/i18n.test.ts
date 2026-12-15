@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   SUPPORTED_LANGUAGES,
   translate,
@@ -305,5 +307,66 @@ describe("renderer i18n", () => {
       "statusTrackUpdateFailed",
     ] as const;
     for (const key of keys) expect(translations.is[key], key).not.toBe(translations.en[key]);
+  });
+
+  it("does not leave English-only prose in the Icelandic map", () => {
+    const invariantKeys = new Set([
+      "systemGroupBpm",
+      "bpmUserLabel",
+      "trackEditorBpmLabel",
+      "audioSimilarityMetaBpm",
+      "appTitle",
+      "nowPlayingTime",
+      "undeleteTrackLabel",
+      "defaultStyleTango",
+      "defaultStyleMilonga",
+      "diagnosticsPathsFfmpeg",
+      "diagnosticsPathsFfprobe",
+    ]);
+    const englishOnly = Object.keys(translations.en).filter((key) => {
+      const typedKey = key as keyof typeof translations.en;
+      const prose = translations.en[typedKey].replace(/\{[^}]+\}/g, "");
+      return translations.is[typedKey] === translations.en[typedKey]
+        && /[A-Za-z]{3}/.test(prose)
+        && !invariantKeys.has(key);
+    });
+    expect(englishOnly).toEqual([]);
+  });
+
+  it("requires visible HTML prose and accessibility labels to use translation keys", () => {
+    const html = readFileSync("app/src/renderer/index.html", "utf8");
+    const untranslatedAttributes = [...html.matchAll(/<[^>]+>/gs)]
+      .map((match) => match[0])
+      .filter((tag) => /(?:placeholder|title|aria-label)="[A-Za-z]/.test(tag))
+      .filter((tag) => !tag.includes("data-i18n-attr"));
+    expect(untranslatedAttributes).toEqual([]);
+
+    const withoutSvg = html.replace(/<svg[\s\S]*?<\/svg>/g, "");
+    const untranslatedText = [...withoutSvg.matchAll(/<([a-z][\w-]*)\b([^>]*)>([^<]*[A-Za-z][^<]*)<\/\1>/g)]
+      .map((match) => ({ attributes: match[2], text: match[3].trim() }))
+      .filter(({ attributes }) => !/data-i18n(?:=|-attr)/.test(attributes))
+      .filter(({ text }) => !/^\d+(?:\.\d+)?\s*s$/.test(text));
+    expect(untranslatedText).toEqual([]);
+  });
+
+  it("does not assign raw prose directly in production renderer code", () => {
+    const collectSources = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
+      .flatMap((entry) => {
+        const filename = join(directory, entry.name);
+        if (entry.isDirectory()) return entry.name === "locales" ? [] : collectSources(filename);
+        return /\.(?:ts|js)$/.test(entry.name) && entry.name !== "manual-audio-route-test.ts" ? [filename] : [];
+      });
+    const violations: string[] = [];
+    const proseAssignment = /(?:textContent|innerText|placeholder|\.title)\s*=\s*["']([^"']*[A-Za-z]{2,}[^"']*)["']/g;
+    const proseAttribute = /setAttribute\(\s*["'](?:aria-label|title|placeholder)["']\s*,\s*["']([^"']*[A-Za-z]{2,}[^"']*)["']/g;
+    for (const filename of collectSources("app/src/renderer")) {
+      const source = readFileSync(filename, "utf8");
+      for (const pattern of [proseAssignment, proseAttribute]) {
+        for (const match of source.matchAll(pattern)) {
+          if (!/^\\u[0-9A-Fa-f]+$/.test(match[1])) violations.push(`${filename}: ${match[1]}`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
   });
 });

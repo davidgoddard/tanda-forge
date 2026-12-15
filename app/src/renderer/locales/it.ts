@@ -119,7 +119,7 @@ export const it: TranslationMap = {
     ratingFilterActive: "Valutazione: {comparison} {stars}",
 
     appTitle: "Tanda Forge",
-    appSubtitle: "Version: {version} © David Goddard 2026",
+    appSubtitle: "Versione: {version} © David Goddard 2026",
     releaseUpdateTitle: "Nuova versione disponibile",
     releaseUpdateMessage: "Nuova versione disponibile: {version}. Aprire la pagina delle release?",
     releaseUpdateOpen: "Apri release",
@@ -281,9 +281,9 @@ export const it: TranslationMap = {
     confirmCloseWhilePlaying:
       "La musica sta suonando. Chiudere l'app e fermare la riproduzione?",
     confirmCloseWhileBackupRunning:
-      "A system backup is still running. Closing the app now will stop it. Close the app?",
+      "È ancora in corso un backup di sistema. Chiudere ora l'app lo interromperà. Chiudere l'app?",
     confirmCloseWhilePlayingAndBackupRunning:
-      "Music is still playing and a system backup is still running. Closing the app now will stop both. Close the app?",
+      "La musica è ancora in riproduzione ed è in corso un backup di sistema. Chiudere ora l'app interromperà entrambi. Chiudere l'app?",
     confirmDataLocationChange:
       "Cambiare posizione dati in {path}? Questo crea un nuovo database.",
     confirmLegacyImport:
@@ -318,7 +318,7 @@ export const it: TranslationMap = {
     actionMore: "Altre azioni",
     actionSendClipboard: "Invia agli appunti",
     actionSendClipboardShort: "C",
-    duplicateFull: "In playlist",
+    duplicateFull: "Nella playlist",
     duplicatePartial: "Parziale sovrapposizione in playlist",
     duplicateJumpHint: "Fai clic per trovare il duplicato nella playlist",
     duplicateReasonWholeTanda: "La tanda completa esiste gia in playlist.",

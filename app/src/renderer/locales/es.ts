@@ -119,7 +119,7 @@ export const es: TranslationMap = {
     ratingFilterActive: "Valoración: {comparison} {stars}",
 
     appTitle: "Tanda Forge",
-    appSubtitle: "Version: {version} © David Goddard 2026",
+    appSubtitle: "Versión: {version} © David Goddard 2026",
     releaseUpdateTitle: "Nueva version disponible",
     releaseUpdateMessage: "Nueva version disponible: {version}. Abrir la pagina de lanzamientos?",
     releaseUpdateOpen: "Abrir lanzamientos",

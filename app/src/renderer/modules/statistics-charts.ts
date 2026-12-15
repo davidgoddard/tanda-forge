@@ -378,7 +378,7 @@ export const createStatisticsCharts = (
             }
           });
           const title = document.createElementNS(svgNs, "title");
-          title.textContent = `${entry.title} · ${dimension.title} ${score === null ? "unavailable" : Math.round(score)}`;
+          title.textContent = `${entry.title} · ${dimension.title} ${score === null ? t("energyUnavailable") : Math.round(score)}`;
           block.setAttribute("aria-label", title.textContent);
           block.append(title);
           strip.append(block);
@@ -585,7 +585,7 @@ export const createStatisticsCharts = (
       const styleDetail = styleRows
         .map((styleRow) => `${styleRow.style}: ${formatTime(styleRow.seconds)}`)
         .join(", ");
-      item.title = `${row.label}: ${formatTime(row.totalSeconds)} (${row.tandaCount} tanda)\n${styleDetail}`;
+      item.title = `${row.label}: ${formatTime(row.totalSeconds)} (${row.tandaCount})\n${styleDetail}`;
       if (onHighlightOrchestra) {
         item.addEventListener("pointerenter", () => {
           hoveredOrchestra = row.label;
