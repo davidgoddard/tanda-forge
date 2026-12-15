@@ -70,6 +70,18 @@ describe("shared playback-safe analysis queue",()=>{
     expect(db.prepare("select derived_style from tracks where id='a'").get()).toEqual({derived_style:null});
     service.stop();
   });
+  it("reports and retries the whole style queue when energy analysis is enabled",()=>{
+    const db=database();
+    setStyleConfig(db,{...config,preference:"default-only"});
+    setLibrarySetting(db,"track-energy-enabled",true);
+    const service=serviceFor(db);
+    service.analyse("style");
+    expect(service.status("style")).toMatchObject({pending:1,queueProgress:{processed:0,total:1,failed:0}});
+    db.exec("update tracks set style_pending=0,style_error='failed'");
+    service.retry("style");
+    expect(service.status("style")).toMatchObject({pending:1,queueProgress:{processed:0,total:1,failed:0}});
+    service.stop();
+  });
   it("calibrates energy once after the shared scan queue becomes idle",async()=>{
     const db=database();
     db.exec(`insert into tracks(id,root_id,full_path,file_hash,created_at)

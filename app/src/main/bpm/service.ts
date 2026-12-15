@@ -25,6 +25,8 @@ const energySettingEnabled = (db:Database.Database) => {
     return Boolean(exists)&&getLibrarySetting(db,ENERGY_SETTING_KEY)===true;
   } catch { return false; }
 };
+const styleUsesUnstyledScope = (db:Database.Database, preference:BpmPreference) =>
+  preference==="default-only"&&!energySettingEnabled(db);
 
 const median = (values:number[]) => {
   const sorted=[...values].sort((a,b)=>a-b), middle=Math.floor(sorted.length/2);
@@ -94,7 +96,7 @@ export class BpmService {
     const db=this.database();
     const unavailable=kind==="style"&&!this.enginePath();
     const config=kind==="bpm"?getBpmConfig(db):getStyleConfig(db);
-    const scope=kind==="style"&&config.preference==="default-only"?`and (${unstyledAnalysisScopeSql})`:"";
+    const scope=kind==="style"&&styleUsesUnstyledScope(db,config.preference)?`and (${unstyledAnalysisScopeSql})`:"";
     const counts=db.prepare(`select count(*) total,coalesce(sum(${kind}_pending>0 ${scope}),0) pending,
       coalesce(sum(${kind}_analysis_key is not null and ${kind}_error is null and ${kind}_pending=0),0) completed,
       coalesce(sum(${kind}_error is not null and ${kind}_pending=0),0) failed from tracks t join library_roots r on r.id=t.root_id
@@ -115,9 +117,9 @@ export class BpmService {
     if(kind==="style") this.styleProgress=undefined;
   }
   analyse(kind:Kind="bpm") {
-    if(kind==="style"&&getStyleConfig(this.database()).preference==="default-only"&&
-      !energySettingEnabled(this.database())) {
-      replaceStyleQueueWithUnstyled(this.database());
+    const db=this.database();
+    if(kind==="style"&&styleUsesUnstyledScope(db,getStyleConfig(db).preference)) {
+      replaceStyleQueueWithUnstyled(db);
       this.cancelEngine();
       this.revision++;
     } else this.queue(kind,false);
@@ -126,7 +128,7 @@ export class BpmService {
   private queue(kind:Kind,failedOnly:boolean) {
     // Incrementing pending also invalidates a result already in flight when reanalysis is requested.
     const db=this.database();
-    const scope=kind==="style"&&getStyleConfig(db).preference==="default-only"?`and (${unstyledAnalysisScopeSql})`:"";
+    const scope=kind==="style"&&styleUsesUnstyledScope(db,getStyleConfig(db).preference)?`and (${unstyledAnalysisScopeSql})`:"";
     db.exec(`update tracks as t set ${kind}_pending=${kind}_pending+1
       where deleted_at is null and root_id in (select id from library_roots where kind='music')
       ${failedOnly?`and ${kind}_error is not null`:""} ${scope}`);
@@ -142,7 +144,7 @@ export class BpmService {
     const energyEnabled=energySettingEnabled(db)&&!style.paused;
     const applyStyle=style.enabled&&!style.paused;
     const bpmEnabled=bpm.enabled&&!bpm.paused,styleEnabled=(applyStyle||energyEnabled)&&!!enginePath;
-    const styleEligible=applyStyle&&style.preference==="default-only"&&!energyEnabled
+    const styleEligible=applyStyle&&styleUsesUnstyledScope(db,style.preference)
       ? `t.style_pending>0 and (${unstyledAnalysisScopeSql})` : "t.style_pending>0";
     if(!bpmEnabled&&!styleEnabled) return;
     const jobs: Promise<void>[] = [];
