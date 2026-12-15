@@ -312,6 +312,13 @@ test("System and Playlist group related controls and use matching dropdown styli
     expect(await page.locator(".analysis-feature-panel h5").evaluateAll(headings =>
       headings.every(heading => getComputedStyle(heading).textTransform === "uppercase")
     )).toBe(true);
+    const analysisCheckboxStyles=await page.locator("#style-enabled, #energy-enabled").evaluateAll(checkboxes =>
+      checkboxes.map(checkbox => {
+        const style=getComputedStyle(checkbox);
+        return {width:style.width,height:style.height,accentColor:style.accentColor};
+      })
+    );
+    expect(analysisCheckboxStyles[1]).toEqual(analysisCheckboxStyles[0]);
     await expect(page.locator('.settings-tab[data-tab="system"] #tanda-size-input')).toHaveCount(0);
     expect(await page.locator("#clear-play-counts").evaluate(button=>button.closest("section")?.querySelector("h4")?.textContent)).toBe("Collections");
     const selectStyles=await page.evaluate(()=>["language-select","bpm-preference"].map(id=>{

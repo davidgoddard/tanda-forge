@@ -4550,7 +4550,7 @@ button.style-timeline-entry {
   box-shadow: 0 0 0 1px rgba(255, 122, 122, 0.35);
 }
 
-.settings-field input[type="checkbox"] {
+.settings-checkbox input[type="checkbox"] {
   width: 1.05rem;
   height: 1.05rem;
   accent-color: var(--accent-strong);
