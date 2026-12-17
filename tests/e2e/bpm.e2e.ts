@@ -7,13 +7,13 @@ const createMockEngine = (directory: string) => {
   const engine = path.join(directory, "mock éngine");
   fs.writeFileSync(engine,`#!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo 'tango-audio-engine 0.52.0 (native-only)'
+  echo 'tango-audio-engine 0.53.0 (native-only)'
 elif [ "$(head -c 4 "$1")" = RIFF ]; then
   case "$1" in
     *pulsé.wav) label=review ;;
     *) label=tango ;;
   esac
-  echo '{"schema":1,"engineVersion":"0.52.0","modelVersion":"test","policy":"cap-5","candidate":"math-fusion","label":"'"$label"'","reason":"fixture","reportedBpm":120}'
+  echo '{"schema":1,"engineVersion":"0.53.0","modelVersion":"test","policy":"cap-5","candidate":"math-fusion","label":"'"$label"'","reason":"fixture","reportedBpm":120}'
 else
   echo '{"error":"Invalid fixture audio"}'
   exit 1
@@ -148,12 +148,12 @@ test("external engine supplies BPM and style, reanalyses, and handles future imp
     await expect(page.locator("#style-open-review")).toBeDisabled();
     await expect(page.locator('[data-collection-id="style-review"]')).toHaveCount(0);
     await page.locator("#style-engine-browse").click();
-    await expect(page.locator("#style-engine-status")).toContainText("Installed: 0.52.0");
+    await expect(page.locator("#style-engine-status")).toContainText("Installed: 0.53.0");
     await expect(page.locator("#style-engine-downloads")).toBeVisible();
     await expect(page.locator("#style-engine-check-release")).toBeEnabled();
     await expect(page.locator("#style-engine-test")).toBeEnabled();
     await page.locator("#style-engine-test").click();
-    await expect(page.locator("#style-engine-test-result")).toContainText("Test passed. Tango Audio Engine 0.52.0 and FFmpeg are ready.");
+    await expect(page.locator("#style-engine-test-result")).toContainText("Test passed. Tango Audio Engine 0.53.0 and FFmpeg are ready.");
     await expect(page.locator("#style-open-review")).toHaveText("Review");
     await page.locator("#language-select").selectOption("fr");
     await expect(page.locator("#style-open-review")).toHaveText("Vérifier");
@@ -232,7 +232,7 @@ test("external engine supplies BPM and style, reanalyses, and handles future imp
     const root=launched.tempRoot;
     await launched.close({cleanup:false});
     launched=await relaunchSeededApp(root);page=launched.page;
-    expect(await page.evaluate(()=>window.tanda!.testStyleEngine())).toMatchObject({filename:engine,version:"0.52.0"});
+    expect(await page.evaluate(()=>window.tanda!.testStyleEngine())).toMatchObject({filename:engine,version:"0.53.0"});
   } finally {await launched.close();}
 });
 

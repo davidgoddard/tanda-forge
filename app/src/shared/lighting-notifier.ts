@@ -28,6 +28,11 @@ export const createLightingNotifier = (
   };
 };
 
+export type LightingEnergy = { kineticEnergy?: number | null; expressiveEnergy?: number | null };
+export type LightingEnergySource = () => LightingEnergy | null | undefined;
+const validEnergy = (value: number | null | undefined): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? value : undefined;
+
 type PlaybackAudio = Pick<HTMLAudioElement, "currentTime" | "duration" | "paused" | "ended" | "playbackRate"> & {
   addEventListener: HTMLAudioElement["addEventListener"];
   removeEventListener: HTMLAudioElement["removeEventListener"];
@@ -38,7 +43,7 @@ export const createLightingPlaybackNotifier = (
   endpoint = LIGHTING_PLAYBACK_ENDPOINT,
   timers: Pick<typeof globalThis, "setInterval" | "clearInterval"> = globalThis,
 ) => {
-  let active: { audio: PlaybackAudio; path: string; kind: "tango" | "cortina"; sessionId: string; sequence: number; timer: ReturnType<typeof setInterval>; listeners: Array<[string, EventListener]> } | null = null;
+  let active: { audio: PlaybackAudio; path: string; kind: "tango" | "cortina"; energy?: LightingEnergySource; sessionId: string; sequence: number; timer: ReturnType<typeof setInterval>; listeners: Array<[string, EventListener]> } | null = null;
   let pending: { method: string; headers: Record<string, string>; body: string } | null = null;
   let sending = false;
   let lastWarningAt = -Infinity;
@@ -88,13 +93,18 @@ export const createLightingPlaybackNotifier = (
     const transport = state ?? (item.audio.ended ? "ended" : item.audio.paused ? "paused" : "playing");
     const duration = Number.isFinite(item.audio.duration) ? Math.max(0, item.audio.duration) : 0;
     const position = Number.isFinite(item.audio.currentTime) ? Math.max(0, item.audio.currentTime) : 0;
+    const suppliedEnergy = item.kind === "tango" ? item.energy?.() : undefined;
+    const kineticEnergy = validEnergy(suppliedEnergy?.kineticEnergy);
+    const expressiveEnergy = validEnergy(suppliedEnergy?.expressiveEnergy);
     enqueue({
       method: "POST",
       headers: { "content-type": "text/plain;charset=UTF-8" },
       body: JSON.stringify({ schemaVersion: 1, event: "playback", sessionId: item.sessionId,
         sequence: item.sequence++, kind: item.kind, state: transport, path: item.path,
         positionSeconds: position, durationSeconds: duration, playbackRate: Math.max(0, item.audio.playbackRate || 1),
-        sentAtUnixMs: Date.now() }),
+        sentAtUnixMs: Date.now(),
+        ...(kineticEnergy === undefined ? {} : { kineticEnergy }),
+        ...(expressiveEnergy === undefined ? {} : { expressiveEnergy }) }),
     });
   };
 
@@ -107,11 +117,11 @@ export const createLightingPlaybackNotifier = (
   };
 
   return {
-    start(audio: PlaybackAudio, path: string, kind: "tango" | "cortina" = "tango") {
-      if (active?.audio === audio) { publish(); return; }
+    start(audio: PlaybackAudio, path: string, kind: "tango" | "cortina" = "tango", energy?: LightingEnergySource) {
+      if (active?.audio === audio) { active.energy = energy; publish(); return; }
       detach("stopped");
       const listeners: Array<[string, EventListener]> = [];
-      active = { audio, path, kind, sessionId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
+      active = { audio, path, kind, energy, sessionId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
         sequence: 0, timer: 0 as unknown as ReturnType<typeof setInterval>, listeners };
       for (const name of ["play", "pause", "seeking", "seeked", "ratechange", "ended"]) {
         const listener = () => { if (active?.audio !== audio) return; publish(name === "ended" ? "ended" : undefined); if (name === "ended") detach(); };

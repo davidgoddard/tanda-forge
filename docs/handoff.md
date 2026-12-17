@@ -26,7 +26,10 @@ Search that archive only when historical context is needed; do not read it in fu
   or both in one scan. Track energy is default-off and exposes kinetic and
   expressive colours, similarity search, statistics lanes, and cohesion hints
   for tanda completion and playlist auto-fill. Manual energy edits remain
-  authoritative; disabling the feature removes energy from app behaviour.
+  authoritative; disabling the feature removes energy from app behaviour. Engine 0.53 adds
+  amplitude-normalized pulse-attack diagnostics and an accented-drive route to kinetic energy;
+  the existing continuous-propulsion route remains intact. Engine 0.52 remains compatible for
+  style analysis and original energy scoring, so the optional energy revision is not a forced upgrade.
 - `feature/remote-display-boards` integrates current main and adds authenticated
   LAN display support, desktop image mirroring and bounded device-sized JPEGs.
   The Pi Zero W setup was exercised on real hardware; see

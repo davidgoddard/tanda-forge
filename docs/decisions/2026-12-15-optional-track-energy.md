@@ -22,6 +22,12 @@ similarity searches, and contributes as a preference to tanda completion and pla
 Manual energy changes are the DJ’s chosen interpretation and are not replaced by later derived
 values. When the feature is disabled, energy is absent from display, search and generation.
 
+Kinetic scoring recognises two routes to propulsion: continuous/repetitive pulse drive and
+recurring accented drive. The accented route requires amplitude-normalized, pulse-aligned onset
+evidence from Tango Audio Engine 0.53: a rapid local rise, simultaneous participation across a
+meaningful share of frequency bands, and recurrence on a one-, two- or four-pulse metrical lane.
+This prevents absolute loudness or isolated dramatic accents from acting as kinetic shortcuts.
+
 ## Rationale / alternatives
 
 A single combined score concealed the distinction between rhythmic propulsion and expressive

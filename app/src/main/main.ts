@@ -35,7 +35,7 @@ import {
   verifyCachedFiles,
 } from "./diagnostics";
 import { BpmService } from "./bpm/service";
-import { ENGINE_VERSION, EngineValidationError, validateEngine } from "./style/engine";
+import { EngineValidationError, isEngineVersionSupported, validateEngine } from "./style/engine";
 import { getStyleConfig, getTrackStyle, setStyleConfig, saveTrackStyle } from "./style/store";
 import { setBpmConfig, getTrackBpm, saveTrackBpm } from "./bpm/store";
 import { getResolvedFfmpegPath as bpmFfmpegPath } from "./library/analysis";
@@ -995,7 +995,7 @@ const registerIpc = () => {
   ipc.handle("style:engine-test", () => checkEngine(getTangoAudioEnginePath()));
   ipc.handle("style:engine-release", async () => {
     const release = await getEngineRelease(app.getVersion());
-    return release && { ...release, compatible: release.version === ENGINE_VERSION };
+    return release && { ...release, compatible: isEngineVersionSupported(release.version) };
   });
   ipc.handle("style:engine-open-github", (_event, page: unknown) => {
     if (page === "repo") return shell.openExternal(ENGINE_REPO_URL);

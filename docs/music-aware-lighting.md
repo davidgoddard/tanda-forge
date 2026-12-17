@@ -14,9 +14,21 @@ Status: implemented for the first DMX-only milestone on the `music-aware-lightin
   exponential retry backoff starting at 10 seconds and capped at 60 seconds,
   discarding stale snapshots accumulated during a failed request.
 - **MAL-TF-006:** Cortina events are identified as `cortina`, allowing Lighting to preserve its higher-priority lights-up behavior without analysing them as tango music.
+- **MAL-TF-007:** When analysed track energy is enabled, tango events may include the current
+  effective `kineticEnergy` and `expressiveEnergy` scores. Each is a finite number from 0 to 100.
+  Missing, invalid, disabled and cortina energy is omitted rather than defaulted.
 
 ## Contract
 
 Events are posted to `http://127.0.0.1:8080/api/playback` as schema version 1. `positionSeconds` is the browser media element's actual time, so configured silence trimming and seeks are reflected. `path` is the original library path rather than an optional compressed companion/cache path.
+
+The existing schema remains backward compatible. Tango events optionally add `kineticEnergy` and
+`expressiveEnergy`. Tanda Forge reads the effective scores at notification time, so a manual edit to
+the playing track is reflected by later pause, seek and periodic notifications. Manual scores remain
+authoritative under Tanda Forge's normal energy rules.
+
+Lighting does not depend on these optional values. Users can leave Tanda Forge track energy disabled
+and configure Lighting with a compatible Tango Audio Engine and its own reference calibration.
+Tanda Forge never starts analysis for Lighting, and Lighting remains entirely optional.
 
 Lighting and Tanda Forge must run on the same machine for this first version. No path translation or remote file access is attempted.

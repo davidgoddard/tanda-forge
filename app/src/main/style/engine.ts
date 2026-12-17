@@ -2,7 +2,10 @@ import { execFile, spawn } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-export const ENGINE_VERSION = "0.52.0";
+export const ENGINE_VERSION = "0.53.0";
+export const SUPPORTED_ENGINE_VERSIONS = ["0.52.0", ENGINE_VERSION] as const;
+export const isEngineVersionSupported = (version: string) =>
+  (SUPPORTED_ENGINE_VERSIONS as readonly string[]).includes(version);
 export class EngineValidationError extends Error {
   constructor(message: string, readonly version: string) { super(message); }
 }
@@ -17,12 +20,15 @@ export type EngineResult = {
     observable?: boolean;
     acousticOK?: boolean;
     power?: number[];
+    pulseAttack?: {
+      onset?: { contrast?: number; sharpness?: number; broadband?: number; coverage?: number };
+    };
   };
 };
 
 export function parseEngineResult(stdout: string): EngineResult {
   const result = JSON.parse(stdout);
-  if (!result || result.schema !== 1 || result.engineVersion !== ENGINE_VERSION ||
+  if (!result || result.schema !== 1 || !isEngineVersionSupported(result.engineVersion) ||
       result.policy !== "cap-5" || result.candidate !== "math-fusion" ||
       !["tango", "vals", "milonga", "review"].includes(result.label) ||
       typeof result.modelVersion !== "string" || !result.modelVersion ||
@@ -41,8 +47,11 @@ export async function validateEngine(executable: string, ffmpeg: string) {
   const { stdout } = await probe(executable, ["--version"], options);
   const version = /^tango-audio-engine (\d+\.\d+\.\d+(?:[-+][\w.+-]+)?)(?: \([^\r\n]*\))?$/.exec(stdout.trim())?.[1];
   if (!version) throw new Error("Unrecognized Tango Audio Engine version");
-  if (version !== ENGINE_VERSION) {
-    throw new EngineValidationError(`Expected Tango Audio Engine ${ENGINE_VERSION}`, version);
+  if (!isEngineVersionSupported(version)) {
+    throw new EngineValidationError(
+      `Expected Tango Audio Engine ${SUPPORTED_ENGINE_VERSIONS.join(" or ")}`,
+      version,
+    );
   }
   try {
     await probe(ffmpeg, ["-version"], options);

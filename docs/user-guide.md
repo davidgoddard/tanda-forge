@@ -822,13 +822,22 @@ Tanda Forge uses the optional standalone
 [Tango Audio Engine rhythm classifier](https://github.com/davidgoddard/tango-audio-engine).
 Obtain a compatible executable for your platform from the
 [engine’s GitHub releases](https://github.com/davidgoddard/tango-audio-engine/releases)
-when a build is available. This integration supports Tango Audio Engine 0.52.0.
+when a build is available. This integration supports Tango Audio Engine 0.52.0 and 0.53.0.
+Existing 0.52 installations continue to provide style analysis and the original optional energy
+scoring. Engine 0.53 adds the accented-drive energy diagnostics; upgrading is unnecessary when you
+do not use that optional outcome.
 
 The configured analyser can produce two independent, optional outcomes in one scan:
 
 - **Track style** predicts Tango, Vals or Milonga and applies the selected style policy.
 - **Track energy** derives kinetic energy and expressive intensity for display, searching,
   tanda completion and playlist auto-fill.
+
+If you use the optional music-aware Lighting application, Tanda Forge also supplies its existing
+effective energy scores with tango playback notifications when track energy is enabled. This lets
+Lighting prefer the DJ's manually adjusted interpretation. Lighting does not require this setting:
+when configured with a compatible Tango Audio Engine it can calculate its own fallback scores.
+Lighting remains optional and never affects playback when it is unavailable.
 
 For a dancer-oriented explanation of the two dimensions, the colour scale, measured properties,
 and worked examples from traditional and electronic tracks, see

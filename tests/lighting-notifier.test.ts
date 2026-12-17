@@ -35,6 +35,11 @@ describe("createLightingNotifier", () => {
 });
 
 describe("createLightingPlaybackNotifier", () => {
+  const audio = (overrides: Partial<HTMLAudioElement> = {}) => ({
+    currentTime: 1, duration: 100, paused: false, ended: false, playbackRate: 1,
+    addEventListener: vi.fn(), removeEventListener: vi.fn(), ...overrides,
+  }) as unknown as HTMLAudioElement;
+
   it("announces only the explicitly attached main audio with session identity and positions", async () => {
     vi.useFakeTimers();
     const send = vi.fn().mockResolvedValue(undefined);
@@ -94,6 +99,66 @@ describe("createLightingPlaybackNotifier", () => {
 
     notifier.stop();
     warning.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("adds current valid energy scores without changing the existing contract", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn().mockResolvedValue(undefined);
+    let energy = { kineticEnergy: 0, expressiveEnergy: 100 };
+    const notifier = createLightingPlaybackNotifier(send);
+
+    notifier.start(audio(), "/music/tango.mp3", "tango", () => energy);
+    await Promise.resolve();
+    expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+      schemaVersion: 1, event: "playback", kind: "tango", kineticEnergy: 0, expressiveEnergy: 100,
+    });
+
+    energy = { kineticEnergy: 42, expressiveEnergy: 76 };
+    notifier.publish("paused");
+    for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    expect(JSON.parse(send.mock.calls.at(-1)![1].body)).toMatchObject({
+      state: "paused", kineticEnergy: 42, expressiveEnergy: 76,
+    });
+    notifier.stop();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["disabled or unanalysed", () => undefined],
+    ["invalid and out of range", () => ({ kineticEnergy: Number.NaN, expressiveEnergy: 101 })],
+    ["negative", () => ({ kineticEnergy: -1, expressiveEnergy: Number.POSITIVE_INFINITY })],
+  ])("omits unavailable energy for %s tracks", async (_label, energy) => {
+    vi.useFakeTimers();
+    const send = vi.fn().mockResolvedValue(undefined);
+    const notifier = createLightingPlaybackNotifier(send);
+    notifier.start(audio(), "/music/tango.mp3", "tango", energy);
+    await Promise.resolve();
+    const payload = JSON.parse(send.mock.calls[0][1].body);
+    expect(payload).not.toHaveProperty("kineticEnergy");
+    expect(payload).not.toHaveProperty("expressiveEnergy");
+    notifier.stop();
+    vi.useRealTimers();
+  });
+
+  it("does not inherit tango energy when playback changes to a cortina", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn().mockResolvedValue(undefined);
+    const tangoAudio = audio();
+    const cortinaAudio = audio();
+    const cortinaEnergy = vi.fn(() => ({ kineticEnergy: 88, expressiveEnergy: 77 }));
+    const notifier = createLightingPlaybackNotifier(send);
+    notifier.start(tangoAudio, "/music/tango.mp3", "tango", () => ({ kineticEnergy: 40, expressiveEnergy: 60 }));
+    for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    notifier.start(cortinaAudio, "/music/cortina.mp3", "cortina", cortinaEnergy);
+    for (let index = 0; index < 12; index += 1) await Promise.resolve();
+    const cortinaPayload = send.mock.calls.map(call => JSON.parse(call[1].body))
+      .find(payload => payload.kind === "cortina");
+    expect(cortinaPayload).toBeDefined();
+    expect(cortinaPayload).not.toHaveProperty("kineticEnergy");
+    expect(cortinaPayload).not.toHaveProperty("expressiveEnergy");
+    expect(cortinaEnergy).not.toHaveBeenCalled();
+    notifier.stop();
     vi.useRealTimers();
   });
 });

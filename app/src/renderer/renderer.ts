@@ -2687,6 +2687,15 @@ const {
   get t() { return t; },
   get notifyLighting() { return notifyLighting; },
   get notifyLightingPlayback() { return notifyLightingPlayback; },
+  getTrackEnergyScores: (trackId) => {
+    if (!energyFeatureEnabled) return null;
+    const track = trackCache.get(trackId);
+    if (!track) return null;
+    return {
+      kineticEnergy: track.kinetic_energy_score ?? track.energy_score,
+      expressiveEnergy: track.expressive_energy_score,
+    };
+  },
   get updateNowPlayingDisplay() { return updateNowPlayingDisplay; },
   get previewNowPlayingTrack() { return previewNowPlayingTrack; },
   get stopCompressedCompanion() { return stopCompressedCompanion; },
