@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { ensureBpmSchema, setBpmConfig } from "../app/src/main/bpm/store";
 import { ensureStyleAnalysisSchema, setStyleConfig } from "../app/src/main/style/store";
-import { BpmService } from "../app/src/main/bpm/service";
+import { BpmService, rescoreEnergy } from "../app/src/main/bpm/service";
 import { ensureLibrarySettingsSchema, setLibrarySetting } from "../app/src/main/library/settings-store";
 
 const workerState=vi.hoisted(()=>({calls:[] as any[],result:{} as any,beforeReply:undefined as (()=>void)|undefined}));
@@ -51,7 +51,7 @@ const serviceFor=(db:any,blocked=()=>false)=>new BpmService(()=>db,()=>"ffmpeg",
     workerState.beforeReply?.();
     const result=workerState.result;
     if(result.error) throw Error(result.error);
-    return {schema:1,engineVersion:"0.52.0",modelVersion:"test",
+    return {schema:1,engineVersion:"0.53.0",modelVersion:"test",
       reportedBpm:result.bpm,label:result.style.toLowerCase(),reason:"test",diagnostics:result.diagnostics};
   });
 beforeEach(()=>{vi.useFakeTimers();workerState.calls=[];workerState.result={bpm:64,style:"Vals",warnings:[]};workerState.beforeReply=undefined;});
@@ -94,7 +94,7 @@ describe("shared playback-safe analysis queue",()=>{
     service.permit(true);service.analyse("style");
     const running=service.tick();
     await vi.waitFor(()=>expect(jobs).toHaveLength(2));
-    const result={schema:1,engineVersion:"0.52.0",modelVersion:"test",reportedBpm:64,label:"tango",reason:"test",
+    const result={schema:1,engineVersion:"0.53.0",modelVersion:"test",reportedBpm:64,label:"tango",reason:"test",
       diagnostics:{observable:true,acousticOK:true,power:Array(133).fill(1)}};
     jobs[0]!(result);
     await vi.waitFor(()=>expect(db.prepare("select sum(style_pending) as pending from tracks").get()).toEqual({pending:1}));
@@ -143,7 +143,7 @@ describe("shared playback-safe analysis queue",()=>{
       (_engine,file,_ffmpeg,signal)=>new Promise((resolve,reject)=>{
         expect(jobs.has(file)).toBe(false);
         jobs.set(file,{signal,finish:()=>resolve({
-          schema:1,engineVersion:"0.52.0",modelVersion:"test",reportedBpm:64,label:"tango",reason:"test",
+          schema:1,engineVersion:"0.53.0",modelVersion:"test",reportedBpm:64,label:"tango",reason:"test",
         })});
         signal.addEventListener("abort",()=>reject(new Error("cancelled")),{once:true});
       }));
@@ -220,5 +220,42 @@ describe("shared playback-safe analysis queue",()=>{
     expect(service.status("style").queueProgress).toEqual({processed:1,total:1,failed:0});
     expect(service.status().failed).toBe(0);expect(service.status("style").completed).toBe(1);
     expect(db.prepare("select bpm,genre from tracks where id='a'").get()).toEqual({bpm:72,genre:"Milonga"});service.stop();
+  });
+});
+
+describe("energy scoring",()=>{
+  it("recognises recurring accented drive without replacing manual scores",()=>{
+    const db=database();
+    const response=(base:number,accent:number,strongOnset=false)=>{
+      const power=Array(133).fill(1);
+      for(const index of [83,89,4,26]) power[index]=base;
+      power[35]=accent;
+      power[87]=0;power[88]=accent;
+      power[90]=0;power[91]=accent;
+      return JSON.stringify({schema:1,engineVersion:"0.53.0",modelVersion:"test",reportedBpm:90,
+        diagnostics:{observable:true,acousticOK:true,power,pulseAttack:{onset:{
+          ...(strongOnset
+            ? {contrast:.3,sharpness:.25,broadband:.33,coverage:.18}
+            : {contrast:.18,sharpness:.16,broadband:.2,coverage:.02}),
+        }}}});
+    };
+    db.exec("delete from energy_scores;delete from tracks");
+    for(let index=0;index<11;index++) {
+      const id=`track-${index}`;
+      db.prepare("insert into tracks(id,root_id,full_path,file_hash,created_at,style_engine_result) values(?,?,?,?,?,?)")
+        .run(id,"music","track.wav",id,"now",response(index>=9?0:index,index>=9?10:index,index===10));
+      db.prepare("insert into energy_scores values(?,?,?,?,?,?)")
+        .run(id,index===0?"user-dual-v1":"engine-dual-v1",index===0?17:50,"before",index===0?17:50,index===0?23:50);
+    }
+
+    rescoreEnergy(db);
+
+    const accented=db.prepare("select method,kinetic_score from energy_scores where track_id='track-10'").get();
+    const soft=db.prepare("select kinetic_score from energy_scores where track_id='track-9'").get();
+    expect(accented.method).toBe("engine-dual-v2-accented-drive");
+    expect(accented.kinetic_score).toBeGreaterThan(65);
+    expect(accented.kinetic_score).toBeGreaterThan(soft.kinetic_score+25);
+    expect(db.prepare("select method,kinetic_score,expressive_score from energy_scores where track_id='track-0'").get())
+      .toEqual({method:"user-dual-v1",kinetic_score:17,expressive_score:23});
   });
 });

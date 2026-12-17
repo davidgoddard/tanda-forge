@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseEngineResult, runEngine } from "../app/src/main/style/engine";
 
 const response = {
-  schema: 1, engineVersion: "0.52.0", modelVersion: "test",
+  schema: 1, engineVersion: "0.53.0", modelVersion: "test",
   policy: "cap-5", candidate: "math-fusion", reason: "test", reportedBpm: 64.3,
 };
 
@@ -13,7 +13,11 @@ describe("Tango Audio Engine response", () => {
   it.each(["tango", "vals", "milonga", "review"])("accepts %s", (label) => {
     expect(parseEngineResult(JSON.stringify({ ...response, label })).label).toBe(label);
   });
-  it.each([{ schema: 2 }, { engineVersion: "0.53.0" }, { policy: "other" },
+  it("continues to accept the 0.52 engine contract", () => {
+    expect(parseEngineResult(JSON.stringify({ ...response, engineVersion: "0.52.0", label: "tango" })))
+      .toMatchObject({ engineVersion: "0.52.0", label: "tango" });
+  });
+  it.each([{ schema: 2 }, { engineVersion: "0.54.0" }, { policy: "other" },
     { reportedBpm: "64" }, { label: "waltz" }])("rejects incompatible fields %j", (changes) => {
     expect(() => parseEngineResult(JSON.stringify({ ...response, label: "tango", ...changes }))).toThrow();
   });

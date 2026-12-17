@@ -84,6 +84,14 @@ The kinetic result is derived mainly from:
 - **Tempo:** a deliberately small contribution, so faster does not automatically mean more
   kinetic.
 
+Tango Audio Engine 0.53 adds a second, accented-drive route to a high kinetic result. It measures
+how abruptly a pulse-aligned event rises after normalising each frequency band against its own
+recent level, what proportion of bands rise together, and whether the event recurs on a one-, two-
+or four-pulse metrical lane. This allows a sharply articulated ensemble attack to express
+propulsion even when the sound is not absolutely loud and the intervening pulses are weaker. The
+accented route is accepted only when the normalized onset evidence is present; beat-to-beat
+variation by itself remains expressive rather than kinetic.
+
 These properties approximate rhythmic propulsion. Loudness is not used as a shortcut for energy.
 A loud but rhythmically diffuse recording can therefore remain low in kinetic energy.
 

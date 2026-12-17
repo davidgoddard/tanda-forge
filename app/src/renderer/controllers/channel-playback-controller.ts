@@ -9,6 +9,7 @@ import { computeFadeDurationMs,computeCortinaFadeLevel } from "../../shared/audi
 import { resolveClickStartTransitionFadeMs,shouldPlayStandaloneTrackFromClick } from "../../shared/playlist-flow.js";
 import { type OutputMode } from "../state/renderer-ui-store.js";
 import { displayArtistName } from "../../shared/tanda-utils.js";
+import type { LightingEnergy } from "../../shared/lighting-notifier.js";
 
 type TrackRow = import("../../shared/types").TrackRow;
 
@@ -32,6 +33,7 @@ interface ChannelPlaybackControllerDependencies {
   readonly t: (key: string, params?: Record<string, string | number>) => string;
   readonly notifyLighting: (up: boolean) => void;
   readonly notifyLightingPlayback: ReturnType<typeof createLightingPlaybackNotifier>;
+  readonly getTrackEnergyScores: (trackId: string) => LightingEnergy | null;
   readonly updateNowPlayingDisplay: () => void;
   readonly previewNowPlayingTrack: (channel: OutputChannel, track: TrackRow) => void;
   readonly stopCompressedCompanion: (state: PlaybackState) => Promise<void>;
@@ -95,6 +97,9 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
     state: PlaybackState,
     track: TrackRow | null,
   ) => deps.playbackCompressionController.ensureMainCompressedCompanion(state, track);
+
+  const lightingEnergySource = (trackId: string, options?: PlayOptions) =>
+    options?.isCortinaPlayback ? undefined : () => deps.getTrackEnergyScores(trackId);
 
   let mainPlaybackRequestsInFlight = 0;
   const playOnChannel = async (...args: Parameters<typeof playOnChannelImpl>): Promise<boolean> => {
@@ -169,6 +174,7 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
           state.active,
           state.originalSourcePath ?? filePath,
           options?.isCortinaPlayback ? "cortina" : "tango",
+          lightingEnergySource(trackId, options),
         );
         deps.updateNowPlayingDisplay();
         return true;
@@ -586,6 +592,7 @@ export const createChannelPlaybackController = (deps: ChannelPlaybackControllerD
         next,
         state.originalSourcePath ?? filePath,
         options?.isCortinaPlayback ? "cortina" : "tango",
+        lightingEnergySource(trackId, options),
       );
       const transitionFadeMs =
         Number.isFinite(options?.transitionFadeMs) && (options?.transitionFadeMs ?? 0) > 0

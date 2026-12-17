@@ -19,6 +19,8 @@ export const bpmWorkerPath = (directory: string) => path.join(
 export const BPM_ALGORITHM = "stft-windowed-recurrence-v3";
 export const STYLE_ALGORITHM = "tango-audio-engine/cap-5";
 const ENERGY_SETTING_KEY = "track-energy-enabled";
+const ENERGY_METHOD_V1 = "engine-dual-v1";
+const ENERGY_METHOD_V2 = "engine-dual-v2-accented-drive";
 const energySettingEnabled = (db:Database.Database) => {
   try {
     const exists=db.prepare("select 1 as present from sqlite_master where type='table' and name='library_settings'").get();
@@ -40,27 +42,44 @@ const energyFeatures = (engine:EngineResult) => {
   const p=engine.diagnostics?.power;
   if (!engine.diagnostics?.observable || !engine.diagnostics.acousticOK || !Array.isArray(p) || p.length < 133) return null;
   const range=(p90:number,p10:number)=>p[p90]-p[p10];
+  const onset=engine.diagnostics.pulseAttack?.onset;
+  const pulseAttack=onset&&[onset.contrast,onset.sharpness,onset.broadband,onset.coverage]
+    .every(value=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1) ? onset : null;
   return { tempo:engine.reportedBpm??90, kinetic:[p[83],p[89],p[4],p[26]],
-    expressive:[p[3],p[35],p[17],p[82],range(88,87),range(6,5),range(91,90),p[130]] };
+    accented:[p[35],range(88,87),range(91,90)],
+    expressive:[p[3],p[35],p[17],p[82],range(88,87),range(6,5),range(91,90),p[130]], pulseAttack };
 };
-const rescoreEnergy = (db:Database.Database) => {
+export const rescoreEnergy = (db:Database.Database) => {
   const rows=(db.prepare("select id,style_engine_result from tracks where style_engine_result is not null").all() as Array<{id:string;style_engine_result:string}>)
     .flatMap(row=>{try { const features=energyFeatures(JSON.parse(row.style_engine_result)); return features?[{id:row.id,...features}]:[]; } catch { return []; }});
   if (!rows.length) return;
   const kineticStats=[0,1,2,3].map(index=>robust(rows.map(row=>row.kinetic[index])));
+  const accentedStats=[0,1,2].map(index=>robust(rows.map(row=>row.accented[index])));
   const expressiveStats=[0,1,2,3,4,5,6,7].map(index=>robust(rows.map(row=>row.expressive[index])));
   const z=(value:number,stats:{centre:number;spread:number})=>Math.max(-3,Math.min(3,(value-stats.centre)/stats.spread));
   const raw=rows.map(row=>({id:row.id,
-    kinetic:.08*Math.max(-2,Math.min(2,(row.tempo-90)/25))+.38*z(row.kinetic[0],kineticStats[0])+.27*z(row.kinetic[1],kineticStats[1])+.17*z(row.kinetic[2],kineticStats[2])+.1*z(row.kinetic[3],kineticStats[3]),
+    kineticBase:.08*Math.max(-2,Math.min(2,(row.tempo-90)/25))+.38*z(row.kinetic[0],kineticStats[0])+.27*z(row.kinetic[1],kineticStats[1])+.17*z(row.kinetic[2],kineticStats[2])+.1*z(row.kinetic[3],kineticStats[3]),
+    kineticAccent:.5*z(row.accented[0],accentedStats[0])+.25*z(row.accented[1],accentedStats[1])+.25*z(row.accented[2],accentedStats[2]),
     expressive:.28*z(row.expressive[0],expressiveStats[0])+.18*z(row.expressive[1],expressiveStats[1])+.12*z(row.expressive[2],expressiveStats[2])+.12*z(row.expressive[3],expressiveStats[3])+.1*z(row.expressive[4],expressiveStats[4])+.08*z(row.expressive[5],expressiveStats[5])+.07*z(row.expressive[6],expressiveStats[6])+.05*z(row.expressive[7],expressiveStats[7]),
+    pulseAttack:row.pulseAttack,
   }));
-  const kinetic=robust(raw.map(row=>row.kinetic)), expressive=robust(raw.map(row=>row.expressive));
+  const baseScale=robust(raw.map(row=>row.kineticBase)), accentScale=robust(raw.map(row=>row.kineticAccent));
+  const accentedReady=raw.every(row=>row.pulseAttack!==null);
+  const ramp=(value:number,low:number,high:number)=>Math.max(0,Math.min(1,(value-low)/(high-low)));
+  const combined=raw.map(row=>({...row,kinetic:Math.max(
+    (row.kineticBase-baseScale.centre)/baseScale.spread,
+    accentedReady&&row.pulseAttack ? (row.kineticAccent-accentScale.centre)/accentScale.spread*Math.min(1,
+      Math.min(ramp(row.pulseAttack.contrast!,.24,.32),ramp(row.pulseAttack.sharpness!,.18,.3),
+        ramp(row.pulseAttack.broadband!,.2,.4),ramp(row.pulseAttack.coverage!,.05,.2))/.5) : -Infinity,
+  )}));
+  const kinetic=robust(combined.map(row=>row.kinetic)), expressive=robust(raw.map(row=>row.expressive));
   const score=(value:number,stats:{centre:number;spread:number})=>Math.max(0,Math.min(100,50+20*(value-stats.centre)/stats.spread));
   const put=db.prepare(`insert into energy_scores(track_id,method,score,computed_at,kinetic_score,expressive_score) values(?,?,?,?,?,?)
     on conflict(track_id) do update set method=excluded.method,score=excluded.score,computed_at=excluded.computed_at,
       kinetic_score=excluded.kinetic_score,expressive_score=excluded.expressive_score where energy_scores.method not like 'user-%'`);
   const now=new Date().toISOString();
-  for (const row of raw) { const k=score(row.kinetic,kinetic); put.run(row.id,"engine-dual-v1",k,now,k,score(row.expressive,expressive)); }
+  const method=accentedReady?ENERGY_METHOD_V2:ENERGY_METHOD_V1;
+  for (const row of combined) { const k=score(row.kinetic,kinetic); put.run(row.id,method,k,now,k,score(row.expressive,expressive)); }
 };
 type Kind = "bpm" | "style" | "energy";
 type Item = {id:string; full_path:string; file_hash:string; file_size:number; file_mtime_ms:number; bpm_pending:number;style_pending:number};
@@ -83,7 +102,7 @@ export class BpmService {
     private analyzeWithEngine=runEngine) {}
   permit(allowed:boolean) { this.permittedUntil=allowed ? Date.now()+5000 : 0; }
   async waitUntilIdle() { while (this.active.size) await new Promise(resolve => setTimeout(resolve,25)); }
-  start() { this.timer=setInterval(()=>{void this.tick();},2000); this.timer.unref(); }
+  start() { this.timer=setInterval(()=>{void this.tick();},2000);this.timer.unref(); }
   cancelEngine() { for (const job of this.active.values()) job.controller?.abort(); }
   stop() {
     this.stopped=true; this.cancelEngine();
