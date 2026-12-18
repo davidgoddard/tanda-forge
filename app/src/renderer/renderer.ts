@@ -7022,6 +7022,7 @@ const { init } = createRendererStartup({
       selectedStyles = [];
       ratingFilter = { mode: "any", stars: 1 };
       if (searchInput) searchInput.value = "";
+      localStorage.setItem(TANDA_SEARCH_SIZE_KEY, "");
       if (searchTandaSizeInput) searchTandaSizeInput.value = "";
       renderRatingFilter();
       void loadStyles();
